@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flixquest/services/daddylive_service.dart';
+import 'package:flixquest/services/live_tv_service.dart';
 
 void main() {
   test('turns API and client details into concise connection copy', () {

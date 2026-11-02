@@ -19,9 +19,9 @@ class WellnessPlaybackSegment {
       .clamp(0, 24 * 60 * 60 * 1000);
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'startedAtUtc': startedAtUtc.millisecondsSinceEpoch,
-        'endedAtUtc': endedAtUtc.millisecondsSinceEpoch,
-      };
+    'startedAtUtc': startedAtUtc.millisecondsSinceEpoch,
+    'endedAtUtc': endedAtUtc.millisecondsSinceEpoch,
+  };
 
   factory WellnessPlaybackSegment.fromMap(Map<String, dynamic> map) {
     return WellnessPlaybackSegment(
@@ -66,6 +66,7 @@ class WellnessViewingSession {
     this.episodeNumber,
     this.posterPath,
     this.backdropPath,
+    this.episodeStillPath,
     this.releaseYear,
     this.provider,
     this.genres = const <String>[],
@@ -97,6 +98,7 @@ class WellnessViewingSession {
   final List<WellnessPlaybackSegment> segments;
   final String? posterPath;
   final String? backdropPath;
+  final String? episodeStillPath;
   final int? releaseYear;
   final String? provider;
   final List<String> genres;
@@ -126,10 +128,10 @@ class WellnessViewingSession {
       durationMs <= 0 ? 0 : (progressEndMs / durationMs).clamp(0.0, 1.0);
 
   String get uniqueTitleKey => switch (mediaType) {
-        WellnessMediaType.movie => 'movie:$contentId',
-        WellnessMediaType.episode => 'episode:$contentId',
-        WellnessMediaType.live => 'live:$contentId',
-      };
+    WellnessMediaType.movie => 'movie:$contentId',
+    WellnessMediaType.episode => 'episode:$contentId',
+    WellnessMediaType.live => 'live:$contentId',
+  };
 
   String get uniqueSeriesKey =>
       seriesId == null ? uniqueTitleKey : 'tv:$seriesId';
@@ -163,6 +165,7 @@ class WellnessViewingSession {
       segments: segments,
       posterPath: posterPath,
       backdropPath: backdropPath,
+      episodeStillPath: episodeStillPath,
       releaseYear: releaseYear,
       provider: provider,
       genres: genres,
@@ -176,79 +179,74 @@ class WellnessViewingSession {
   }
 
   Map<String, dynamic> toMap() => <String, dynamic>{
-        'id': id,
-        'owner_id': ownerId,
-        'device_id': deviceId,
-        'media_type': mediaType.name,
-        'source': source.name,
-        'content_id': contentId,
-        'series_id': seriesId,
-        'title': title,
-        'subtitle': subtitle,
-        'season_number': seasonNumber,
-        'episode_number': episodeNumber,
-        'started_at_utc': startedAtUtc.millisecondsSinceEpoch,
-        'ended_at_utc': endedAtUtc.millisecondsSinceEpoch,
-        'timezone_offset_minutes': timezoneOffsetMinutes,
-        'watched_ms': watchedMs,
-        'duration_ms': durationMs,
-        'progress_end_ms': progressEndMs,
-        'completed': completed ? 1 : 0,
-        'segments_json': jsonEncode(
-          segments.map((segment) => segment.toMap()).toList(growable: false),
-        ),
-        'poster_path': posterPath,
-        'backdrop_path': backdropPath,
-        'release_year': releaseYear,
-        'provider': provider,
-        'genres_json': jsonEncode(genres),
-        'languages_json': jsonEncode(languages),
-        'countries_json': jsonEncode(countries),
-        'network_bytes': networkBytes,
-        'updated_at_utc': updatedAtUtc.millisecondsSinceEpoch,
-        'deleted_at_utc': deletedAtUtc?.millisecondsSinceEpoch,
-        'synced': synced ? 1 : 0,
-      };
-
-  Map<String, dynamic> toLaravelMap() => {
-    ...toCloudMap()..remove('updatedAtUtc')..remove('deletedAtUtc'),
     'id': id,
-    'updated_at_utc': updatedAtUtc.millisecondsSinceEpoch > 0 ? updatedAtUtc.millisecondsSinceEpoch : 1,
+    'owner_id': ownerId,
+    'device_id': deviceId,
+    'media_type': mediaType.name,
+    'source': source.name,
+    'content_id': contentId,
+    'series_id': seriesId,
+    'title': title,
+    'subtitle': subtitle,
+    'season_number': seasonNumber,
+    'episode_number': episodeNumber,
+    'started_at_utc': startedAtUtc.millisecondsSinceEpoch,
+    'ended_at_utc': endedAtUtc.millisecondsSinceEpoch,
+    'timezone_offset_minutes': timezoneOffsetMinutes,
+    'watched_ms': watchedMs,
+    'duration_ms': durationMs,
+    'progress_end_ms': progressEndMs,
+    'completed': completed ? 1 : 0,
+    'segments_json': jsonEncode(
+      segments.map((segment) => segment.toMap()).toList(growable: false),
+    ),
+    'poster_path': posterPath,
+    'backdrop_path': backdropPath,
+    'episode_still_path': episodeStillPath,
+    'release_year': releaseYear,
+    'provider': provider,
+    'genres_json': jsonEncode(genres),
+    'languages_json': jsonEncode(languages),
+    'countries_json': jsonEncode(countries),
+    'network_bytes': networkBytes,
+    'updated_at_utc': updatedAtUtc.millisecondsSinceEpoch,
     'deleted_at_utc': deletedAtUtc?.millisecondsSinceEpoch,
+    'synced': synced ? 1 : 0,
   };
 
   Map<String, dynamic> toCloudMap() => <String, dynamic>{
-        'schemaVersion': 1,
-        'deviceId': deviceId,
-        'mediaType': mediaType.name,
-        'source': source.name,
-        'contentId': contentId,
-        if (seriesId != null) 'seriesId': seriesId,
-        'title': title,
-        if (subtitle != null) 'subtitle': subtitle,
-        if (seasonNumber != null) 'seasonNumber': seasonNumber,
-        if (episodeNumber != null) 'episodeNumber': episodeNumber,
-        'startedAtUtc': startedAtUtc.millisecondsSinceEpoch,
-        'endedAtUtc': endedAtUtc.millisecondsSinceEpoch,
-        'timezoneOffsetMinutes': timezoneOffsetMinutes,
-        'watchedMs': watchedMs,
-        'durationMs': durationMs,
-        'progressEndMs': progressEndMs,
-        'completed': completed,
-        'segments': segments.map((segment) => segment.toMap()).toList(),
-        if (posterPath != null) 'posterPath': posterPath,
-        if (backdropPath != null) 'backdropPath': backdropPath,
-        if (releaseYear != null) 'releaseYear': releaseYear,
-        if (provider != null) 'provider': provider,
-        'genres': genres,
-        'languages': languages,
-        'countries': countries,
-        // Optional so documents stay readable by builds that predate it.
-        if (networkBytes != null) 'networkBytes': networkBytes,
-        'updatedAtUtc': updatedAtUtc.millisecondsSinceEpoch,
-        if (deletedAtUtc != null)
-          'deletedAtUtc': deletedAtUtc!.millisecondsSinceEpoch,
-      };
+    'schemaVersion': 1,
+    'deviceId': deviceId,
+    'mediaType': mediaType.name,
+    'source': source.name,
+    'contentId': contentId,
+    if (seriesId != null) 'seriesId': seriesId,
+    'title': title,
+    if (subtitle != null) 'subtitle': subtitle,
+    if (seasonNumber != null) 'seasonNumber': seasonNumber,
+    if (episodeNumber != null) 'episodeNumber': episodeNumber,
+    'startedAtUtc': startedAtUtc.millisecondsSinceEpoch,
+    'endedAtUtc': endedAtUtc.millisecondsSinceEpoch,
+    'timezoneOffsetMinutes': timezoneOffsetMinutes,
+    'watchedMs': watchedMs,
+    'durationMs': durationMs,
+    'progressEndMs': progressEndMs,
+    'completed': completed,
+    'segments': segments.map((segment) => segment.toMap()).toList(),
+    if (posterPath != null) 'posterPath': posterPath,
+    if (backdropPath != null) 'backdropPath': backdropPath,
+    if (episodeStillPath != null) 'episodeStillPath': episodeStillPath,
+    if (releaseYear != null) 'releaseYear': releaseYear,
+    if (provider != null) 'provider': provider,
+    'genres': genres,
+    'languages': languages,
+    'countries': countries,
+    // Optional so documents stay readable by builds that predate it.
+    if (networkBytes != null) 'networkBytes': networkBytes,
+    'updatedAtUtc': updatedAtUtc.millisecondsSinceEpoch,
+    if (deletedAtUtc != null)
+      'deletedAtUtc': deletedAtUtc!.millisecondsSinceEpoch,
+  };
 
   factory WellnessViewingSession.fromMap(Map<String, dynamic> map) {
     List<String> decodeStrings(Object? raw) {
@@ -265,9 +263,11 @@ class WellnessViewingSession {
           : raw as List<dynamic>? ?? const <dynamic>[];
       return list
           .whereType<Map>()
-          .map((item) => WellnessPlaybackSegment.fromMap(
-                Map<String, dynamic>.from(item),
-              ))
+          .map(
+            (item) => WellnessPlaybackSegment.fromMap(
+              Map<String, dynamic>.from(item),
+            ),
+          )
           .toList(growable: false);
     }
 
@@ -313,8 +313,10 @@ class WellnessViewingSession {
         integer('ended_at_utc', 'endedAtUtc'),
         isUtc: true,
       ),
-      timezoneOffsetMinutes:
-          integer('timezone_offset_minutes', 'timezoneOffsetMinutes'),
+      timezoneOffsetMinutes: integer(
+        'timezone_offset_minutes',
+        'timezoneOffsetMinutes',
+      ),
       watchedMs: integer('watched_ms', 'watchedMs'),
       durationMs: integer('duration_ms', 'durationMs'),
       progressEndMs: integer('progress_end_ms', 'progressEndMs'),
@@ -324,6 +326,9 @@ class WellnessViewingSession {
           map['poster_path']?.toString() ?? map['posterPath']?.toString(),
       backdropPath:
           map['backdrop_path']?.toString() ?? map['backdropPath']?.toString(),
+      episodeStillPath:
+          map['episode_still_path']?.toString() ??
+          map['episodeStillPath']?.toString(),
       releaseYear: integer('release_year', 'releaseYear') == 0
           ? null
           : integer('release_year', 'releaseYear'),
@@ -346,13 +351,11 @@ class WellnessViewingSession {
 }
 
 class WellnessPlaybackTracker {
-  WellnessPlaybackTracker({required this.id, DateTime? createdAt, this.libraryGeneration})
-      : createdAtUtc = (createdAt ?? DateTime.now()).toUtc();
+  WellnessPlaybackTracker({required this.id, DateTime? createdAt})
+    : createdAtUtc = (createdAt ?? DateTime.now()).toUtc();
 
   final String id;
   final DateTime createdAtUtc;
-  // Captured by players so a delayed save cannot cross an account transition.
-  final int? libraryGeneration;
   final List<WellnessPlaybackSegment> _segments = <WellnessPlaybackSegment>[];
   DateTime? _activeStartedAtUtc;
 
@@ -365,10 +368,9 @@ class WellnessPlaybackTracker {
     if (startedAt == null) return;
     final endedAt = (now ?? DateTime.now()).toUtc();
     if (endedAt.isAfter(startedAt)) {
-      _segments.add(WellnessPlaybackSegment(
-        startedAtUtc: startedAt,
-        endedAtUtc: endedAt,
-      ));
+      _segments.add(
+        WellnessPlaybackSegment(startedAtUtc: startedAt, endedAtUtc: endedAt),
+      );
     }
     _activeStartedAtUtc = null;
   }
@@ -378,16 +380,13 @@ class WellnessPlaybackTracker {
     final startedAt = _activeStartedAtUtc;
     final endedAt = (now ?? DateTime.now()).toUtc();
     if (startedAt != null && endedAt.isAfter(startedAt)) {
-      result.add(WellnessPlaybackSegment(
-        startedAtUtc: startedAt,
-        endedAtUtc: endedAt,
-      ));
+      result.add(
+        WellnessPlaybackSegment(startedAtUtc: startedAt, endedAtUtc: endedAt),
+      );
     }
     return List<WellnessPlaybackSegment>.unmodifiable(result);
   }
 
-  int watchedMs([DateTime? now]) => snapshot(now).fold<int>(
-        0,
-        (total, segment) => total + segment.watchedMs,
-      );
+  int watchedMs([DateTime? now]) =>
+      snapshot(now).fold<int>(0, (total, segment) => total + segment.watchedMs);
 }

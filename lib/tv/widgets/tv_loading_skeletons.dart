@@ -33,7 +33,7 @@ class TvCollectionGridSkeleton extends StatelessWidget {
         itemBuilder: (context, index) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: SkeletonBlock(radius: TvDesign.cardRadius)),
+            const Expanded(child: SkeletonBlock(radius: TvDesign.cardRadius)),
             const SizedBox(height: 8),
             SkeletonBlock.line(width: index.isEven ? 104 : 132, height: 13),
             const SizedBox(height: 6),
@@ -64,8 +64,8 @@ class TvLiveSkeleton extends StatelessWidget {
           children: <Widget>[
             SkeletonBlock.line(width: 240, height: compact ? 30 : 34),
             SizedBox(height: compact ? 14 : 18),
-            Row(
-              children: const <Widget>[
+            const Row(
+              children: <Widget>[
                 SkeletonBlock(width: 220, height: 40, radius: 20),
                 SizedBox(width: 28),
                 SkeletonBlock(width: 290, height: 40, radius: 20),
@@ -172,7 +172,7 @@ class TvUpdateSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SkeletonPulse(
         label: tr('tv_checking_for_updates'),
-        child: Column(
+        child: const Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             SkeletonBlock(height: 96, radius: TvDesign.cardRadius),

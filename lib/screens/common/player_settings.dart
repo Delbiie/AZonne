@@ -1,4 +1,7 @@
+import '../../desktop/platform.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../sources/ui/sources_settings_screen.dart';
+import '../../l10n/tx.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
@@ -6,12 +9,9 @@ import 'package:provider/provider.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../functions/subtitle_style.dart';
-import '../../services/streaming_dnd_service.dart';
 import '../../mobile/widgets/page_kit.dart';
 import '../../mobile/widgets/settings_kit.dart';
 import '/provider/settings_provider.dart';
-import 'provider_choose.dart';
-import 'sublanguage_choose.dart';
 
 class PlayerSettings extends StatefulWidget {
   const PlayerSettings({super.key});
@@ -20,94 +20,7 @@ class PlayerSettings extends StatefulWidget {
   State<PlayerSettings> createState() => _PlayerSettingsState();
 }
 
-class _PlayerSettingsState extends State<PlayerSettings>
-    with WidgetsBindingObserver {
-  bool _dndSupported = false;
-  bool _dndAccessGranted = false;
-  bool _dndBusy = false;
-  bool _enableDndAfterGrant = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refreshDndAccess();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshDndAccess();
-  }
-
-  Future<void> _refreshDndAccess() async {
-    final status = await StreamingDndService.status();
-    if (!mounted) return;
-    final granted = status['accessGranted'] == true;
-    setState(() {
-      _dndSupported = status['supported'] == true;
-      _dndAccessGranted = granted;
-    });
-    if (_enableDndAfterGrant) {
-      _enableDndAfterGrant = false;
-      if (granted) {
-        context.read<SettingsProvider>().doNotDisturbWhileStreaming = true;
-      }
-    }
-  }
-
-  Future<void> _setStreamingDnd(bool enabled) async {
-    final settings = context.read<SettingsProvider>();
-    if (!enabled) {
-      settings.doNotDisturbWhileStreaming = false;
-      return;
-    }
-    setState(() => _dndBusy = true);
-    try {
-      final status = await StreamingDndService.status();
-      if (!mounted) return;
-      if (status['accessGranted'] == true) {
-        setState(() => _dndAccessGranted = true);
-        settings.doNotDisturbWhileStreaming = true;
-        return;
-      }
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr('streaming_dnd')),
-          content: Text(tr('streaming_dnd_permission_description')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr('cancel')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr('streaming_dnd_open_settings')),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || proceed != true) return;
-      _enableDndAfterGrant = true;
-      final opened = await StreamingDndService.requestAccess();
-      if (!mounted) return;
-      if (!opened) {
-        _enableDndAfterGrant = false;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('streaming_dnd_unavailable'))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _dndBusy = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
+class _PlayerSettingsState extends State<PlayerSettings> {
   Future<void> _pickSubtitleColor({
     required Color initialColor,
     required String title,
@@ -120,10 +33,6 @@ class _PlayerSettingsState extends State<PlayerSettings>
       enableAlpha: true,
     );
     if (picked != null) onSaved(picked);
-  }
-
-  void _push(Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   }
 
   @override
@@ -142,7 +51,7 @@ class _PlayerSettingsState extends State<PlayerSettings>
 
     return Scaffold(
       backgroundColor: palette.page,
-      appBar: PageAppBar(title: tr('player_settings')),
+      appBar: PageAppBar(title: tx('Playback')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -154,6 +63,11 @@ class _PlayerSettingsState extends State<PlayerSettings>
               AppSpace.xxxl + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
+              // What Play does: auto-play, quality caps, audio language.
+              const SourcesSettingsPanel(
+                sections: <SourcesSection>{SourcesSection.play},
+              ),
+              const SizedBox(height: AppSpace.xxl),
               SettingsGroup(
                 title: tr('subtitle'),
                 children: [
@@ -185,8 +99,8 @@ class _PlayerSettingsState extends State<PlayerSettings>
                                   fontFamily: subtitleFontFamily(
                                     settingValues.subtitleTextStyle,
                                   ),
-                                  fontSize:
-                                      settingValues.subtitleFontSize.toDouble(),
+                                  fontSize: settingValues.subtitleFontSize
+                                      .toDouble(),
                                 ),
                               ),
                             ),
@@ -211,10 +125,9 @@ class _PlayerSettingsState extends State<PlayerSettings>
                     onTap: () => _pickSubtitleColor(
                       initialColor: foregroundColor,
                       title: tr('text_color'),
-                      onSaved: (color) => settingValues
-                          .subtitleForegroundColor = serializeSubtitleColor(
-                        color,
-                      ),
+                      onSaved: (color) =>
+                          settingValues.subtitleForegroundColor =
+                              serializeSubtitleColor(color),
                     ),
                   ),
                   ListRow(
@@ -224,10 +137,9 @@ class _PlayerSettingsState extends State<PlayerSettings>
                     onTap: () => _pickSubtitleColor(
                       initialColor: backgroundColor,
                       title: tr('background_color'),
-                      onSaved: (color) => settingValues
-                          .subtitleBackgroundColor = serializeSubtitleColor(
-                        color,
-                      ),
+                      onSaved: (color) =>
+                          settingValues.subtitleBackgroundColor =
+                              serializeSubtitleColor(color),
                     ),
                   ),
                   ChoiceRow<String>(
@@ -239,17 +151,17 @@ class _PlayerSettingsState extends State<PlayerSettings>
                       'regular': tr('regular'),
                       'bold': tr('bold'),
                     },
-                    onChanged: (value) => setState(
-                      () => settingValues.subtitleTextStyle = value,
-                    ),
+                    onChanged: (value) =>
+                        setState(() => settingValues.subtitleTextStyle = value),
                   ),
+                  // Which subtitles turn on: language_policy.dart (4.5.0).
                   ListRow(
                     icon: PhosphorIcons.closedCaptioning(),
-                    label: tr('subtitle_language'),
-                    value: subtitleLanguageName(
-                      settingValues.defaultSubtitleLanguage,
+                    label: tx('When subtitles turn on'),
+                    subtitle: tx(
+                      'Off for English or German audio. Other languages (e.g. Japanese anime): the app language, else English or German',
                     ),
-                    onTap: () => _push(const SubLangChoose()),
+                    showsNext: false,
                   ),
                   SwitchRow(
                     icon: PhosphorIcons.translate(),
@@ -263,55 +175,34 @@ class _PlayerSettingsState extends State<PlayerSettings>
               ),
               const SizedBox(height: AppSpace.xxl),
               SettingsGroup(
-                title: tr('general'),
+                title: tx('Player'),
                 children: [
-                  ListRow(
-                    icon: PhosphorIcons.arrowsDownUp(),
-                    label: tr('provider_precedence'),
-                    onTap: () => _push(const ProviderChooseScreen()),
-                  ),
-                  SwitchRow(
-                    icon: PhosphorIcons.lightning(),
-                    label: tr('auto_load_sources'),
-                    subtitle: tr('auto_load_sources_description'),
-                    value: settingValues.autoLoadSources,
-                    onChanged: (value) => setState(
-                      () => settingValues.autoLoadSources = value,
-                    ),
-                  ),
-                  SwitchRow(
-                    icon: PhosphorIcons.arrowsOut(),
-                    label: tr('auto_full_screen'),
-                    value: settingValues.defaultViewMode,
-                    onChanged: (value) => setState(
-                      () => settingValues.defaultViewMode = value,
-                    ),
-                  ),
-                  SwitchRow(
-                    icon: PhosphorIcons.sparkle(),
-                    label: tr('player_ambient_glow'),
-                    subtitle: tr('player_ambient_glow_description'),
-                    value: settingValues.playerAmbientGlowEnabled,
-                    onChanged: (value) =>
-                        settingValues.playerAmbientGlowEnabled = value,
-                  ),
-                  SwitchRow(
-                    icon: PhosphorIcons.pictureInpicture(),
-                    label: tr('auto_pip_on_leave'),
-                    subtitle: tr('auto_pip_on_leave_description'),
-                    value: settingValues.autoPipOnLeave,
-                    onChanged: (value) => settingValues.autoPipOnLeave = value,
-                  ),
-                  if (_dndSupported)
+                  if (!isDesktop)
                     SwitchRow(
-                      icon: PhosphorIcons.bellSlash(),
-                      label: tr('streaming_dnd'),
-                      subtitle: tr(_dndAccessGranted
-                          ? 'streaming_dnd_description'
-                          : 'streaming_dnd_access_required'),
-                      value: settingValues.doNotDisturbWhileStreaming &&
-                          _dndAccessGranted,
-                      onChanged: _dndBusy ? null : _setStreamingDnd,
+                      icon: PhosphorIcons.sparkle(),
+                      label: tr('player_ambient_glow'),
+                      subtitle: tr('player_ambient_glow_description'),
+                      value: settingValues.playerAmbientGlowEnabled,
+                      onChanged: (value) =>
+                          settingValues.playerAmbientGlowEnabled = value,
+                    ),
+                  // 4.5.0 mini player.
+                  ListRow(
+                    icon: PhosphorIcons.arrowDown(),
+                    label: tx('Mini player'),
+                    subtitle: tx(
+                      'Swipe down on the full-screen video to keep watching in a small window while you browse',
+                    ),
+                    showsNext: false,
+                  ),
+                  if (!isDesktop)
+                    SwitchRow(
+                      icon: PhosphorIcons.pictureInpicture(),
+                      label: tr('auto_pip_on_leave'),
+                      subtitle: tr('auto_pip_on_leave_description'),
+                      value: settingValues.autoPipOnLeave,
+                      onChanged: (value) =>
+                          settingValues.autoPipOnLeave = value,
                     ),
                   SwitchRow(
                     icon: PhosphorIcons.skipForward(),
@@ -336,93 +227,54 @@ class _PlayerSettingsState extends State<PlayerSettings>
               SettingsGroup(
                 title: tr('playback_settings_group'),
                 children: [
-                  ChoiceRow<int>(
-                    icon: PhosphorIcons.arrowsClockwise(),
-                    label: tr('seek_second'),
-                    value: settingValues.defaultSeekDuration,
-                    options: const {
-                      5: '5s',
-                      10: '10s',
-                      15: '15s',
-                      20: '20s',
-                      30: '30s',
-                    },
-                    onChanged: (value) => setState(
-                      () => settingValues.defaultSeekDuration = value,
+                  if (!isDesktop)
+                    ChoiceRow<int>(
+                      icon: PhosphorIcons.arrowsClockwise(),
+                      label: tr('seek_second'),
+                      value: settingValues.defaultSeekDuration,
+                      options: const {
+                        5: '5s',
+                        10: '10s',
+                        15: '15s',
+                        20: '20s',
+                        30: '30s',
+                      },
+                      onChanged: (value) => setState(
+                        () => settingValues.defaultSeekDuration = value,
+                      ),
                     ),
-                  ),
-                  ChoiceRow<double>(
-                    icon: PhosphorIcons.personSimpleRun(),
-                    label: tr('hold_right_speed'),
-                    subtitle: tr('hold_right_speed_description'),
-                    value: settingValues.fastHoldSpeed,
-                    options: {
-                      0: tr('player_off'),
-                      1.25: '1.25x',
-                      1.5: '1.5x',
-                      1.75: '1.75x',
-                      2: '2x',
-                    },
-                    onChanged: (value) => settingValues.fastHoldSpeed = value,
-                  ),
-                  ChoiceRow<double>(
-                    icon: PhosphorIcons.personSimpleWalk(),
-                    label: tr('hold_left_speed'),
-                    subtitle: tr('hold_left_speed_description'),
-                    value: settingValues.slowHoldSpeed,
-                    options: {
-                      0: tr('player_off'),
-                      0.25: '0.25x',
-                      0.5: '0.5x',
-                      0.75: '0.75x',
-                    },
-                    onChanged: (value) => settingValues.slowHoldSpeed = value,
-                  ),
-                  ChoiceRow<int>(
-                    icon: PhosphorIcons.hourglassMedium(),
-                    label: tr('buffer_amount'),
-                    value: settingValues.defaultMaxBufferDuration,
-                    options: const {
-                      15000: '15s',
-                      30000: '30s',
-                      45000: '45s',
-                      60000: '60s',
-                      90000: '90s',
-                      120000: '120s',
-                      150000: '150s',
-                      180000: '180s',
-                    },
-                    onChanged: (value) => setState(
-                      () => settingValues.defaultMaxBufferDuration = value,
+                  if (!isDesktop)
+                    ChoiceRow<int>(
+                      icon: PhosphorIcons.hourglassMedium(),
+                      label: tr('buffer_amount'),
+                      value: settingValues.defaultMaxBufferDuration,
+                      options: const {
+                        15000: '15s',
+                        30000: '30s',
+                        45000: '45s',
+                        60000: '60s',
+                        90000: '90s',
+                        120000: '120s',
+                        150000: '150s',
+                        180000: '180s',
+                      },
+                      onChanged: (value) => setState(
+                        () => settingValues.defaultMaxBufferDuration = value,
+                      ),
                     ),
-                  ),
-                  ChoiceRow<int>(
-                    icon: PhosphorIcons.filmStrip(),
-                    label: tr('video_resolution'),
-                    value: settingValues.defaultVideoResolution,
-                    options: {
-                      0: tr('auto'),
-                      360: '360p',
-                      480: '480p',
-                      720: '720p',
-                      1080: '1080p',
-                    },
-                    onChanged: (value) => setState(
-                      () => settingValues.defaultVideoResolution = value,
+                  if (!isDesktop)
+                    ChoiceRow<int>(
+                      icon: PhosphorIcons.clock(),
+                      label: tr('player_time_display'),
+                      value: settingValues.playerTimeDisplay,
+                      options: {
+                        1: tr('elapsed_total'),
+                        2: tr('elapsed_remaining'),
+                      },
+                      onChanged: (value) => setState(
+                        () => settingValues.playerTimeDisplay = value,
+                      ),
                     ),
-                  ),
-                  ChoiceRow<int>(
-                    icon: PhosphorIcons.clock(),
-                    label: tr('player_time_display'),
-                    value: settingValues.playerTimeDisplay,
-                    options: {
-                      1: tr('elapsed_total'),
-                      2: tr('elapsed_remaining'),
-                    },
-                    onChanged: (value) => setState(
-                      () => settingValues.playerTimeDisplay = value,
-                    ),
-                  ),
                 ],
               ),
             ],

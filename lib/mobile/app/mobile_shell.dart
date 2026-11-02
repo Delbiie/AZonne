@@ -1,5 +1,14 @@
+import '../../desktop/experience/account_screen.dart';
+import '../../desktop/experience/desktop_experience.dart';
+import '../../desktop/experience/desktop_sidebar.dart';
+import '../../desktop/experience/settings_hub.dart';
+import '../../desktop/experience/library_screen.dart';
+import '../../screens/wellness/wellness_screen.dart';
 import 'dart:async';
 
+import '../../local/ui/local_files_screen.dart';
+import '../../addons/ui/addon_browser_screen.dart';
+import '../../design/app_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,14 +17,13 @@ import '../../constants/app_constants.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../provider/settings_provider.dart';
-import '../../services/adsterra_playback_ads_service.dart';
 import '../../services/app_session_state_store.dart';
 import '../screens/discover_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/my_flixquest_screen.dart';
 import '../screens/new_and_hot_screen.dart';
 import '../screens/search_screen.dart';
-import '../widgets/telegram_channel_prompt.dart';
+import '../../desktop/platform.dart';
 import 'mobile_nav_bar.dart';
 import 'mobile_tabs.dart';
 
@@ -66,6 +74,7 @@ class _MobileShellState extends State<MobileShell>
       initial: initial,
       initialHomeFilter: homeFilterForDefault(defaultHome),
     )..addListener(_onTabChanged);
+    MobileTabController.primary = _tabs;
     _fade = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 180),
@@ -73,14 +82,6 @@ class _MobileShellState extends State<MobileShell>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<SettingsProvider>().analytics.trackNavigation(
-            destination: _tabs.current.id,
-            surface: 'standard',
-            source: 'restored',
-          );
-      // A player-exit popup owed by a session closed from the player.
-      unawaited(AdsterraPlaybackAdsService.instance
-          .showOwedPlayerExitOnLaunch(context));
     });
   }
 
@@ -101,15 +102,14 @@ class _MobileShellState extends State<MobileShell>
     if (_restoredTab.value == tab.id) return;
     setState(() => _restoredTab.value = tab.id);
     _fade.forward(from: 0);
-    context
-        .read<SettingsProvider>()
-        .analytics
-        .trackNavigation(destination: tab.id, surface: 'standard');
     unawaited(_session.rememberHandheldDestination(tab.id));
   }
 
   @override
   void dispose() {
+    if (MobileTabController.primary == _tabs) {
+      MobileTabController.primary = null;
+    }
     _tabs
       ..removeListener(_onTabChanged)
       ..dispose();
@@ -141,11 +141,63 @@ class _MobileShellState extends State<MobileShell>
         child: Builder(
           builder: (context) {
             final media = MediaQuery.of(context);
-            // Tablets get the rail from Material's medium width; phones
-            // only once they are as wide as before.
-            final rail = media.size.width >= AppBreakpoints.tablet ||
-                (AppBreakpoints.isTablet(context) && media.size.width >= 600);
+            final nav = AppDesign.of(context).nav;
+            final top = nav == NavStyle.top;
+            final rail = !top && media.size.width >= AppBreakpoints.tablet;
+            final sidebar = rail &&
+                isDesktop &&
+                media.size.width >= DesktopNavSidebar.minWindowWidth;
             final bodies = _tabStack(current);
+            if (isDesktop) {
+              return Scaffold(
+                backgroundColor: AppPalette.of(context).page,
+                body: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedPadding(
+                        duration: DesktopExperience.duration,
+                        curve: Curves.easeOutCubic,
+                        padding: EdgeInsets.only(
+                          left: DesktopExperience.of(context).isTv ? 80 : 224,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => MediaQuery(
+                            data: media.copyWith(size: constraints.biggest),
+                            child: DesktopSidebarScope(child: bodies),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      child: AzonneSidebar(
+                        current: current,
+                        onSelect: _tabs.select,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            if (top) {
+              return Scaffold(
+                backgroundColor: AppPalette.of(context).page,
+                body: Column(
+                  children: <Widget>[
+                    MobileTopTabs(current: current, onSelect: _tabs.select),
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeTop: true,
+                        child: bodies,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
             return Scaffold(
               backgroundColor: AppPalette.of(context).page,
               // The page runs under the translucent bar; tabs pad their ends
@@ -157,11 +209,26 @@ class _MobileShellState extends State<MobileShell>
               body: rail
                   ? Row(
                       children: <Widget>[
-                        MobileNavRail(current: current, onSelect: _tabs.select),
+                        if (sidebar)
+                          DesktopNavSidebar(
+                            current: current,
+                            onSelect: _tabs.select,
+                          )
+                        else
+                          MobileNavRail(
+                            current: current,
+                            onSelect: _tabs.select,
+                          ),
                         Expanded(
                           child: MediaQuery(
-                            data: _besideRail(context, media),
-                            child: bodies,
+                            data: _besideRail(
+                              context,
+                              media,
+                              sidebar ? DesktopNavSidebar.width : null,
+                            ),
+                            child: sidebar
+                                ? DesktopSidebarScope(child: bodies)
+                                : bodies,
                           ),
                         ),
                       ],
@@ -176,13 +243,17 @@ class _MobileShellState extends State<MobileShell>
 
   /// [media] as the tabs beside the rail should see it: as wide as the space
   /// left, and without the inset on the rail's side, which the rail covers.
-  MediaQueryData _besideRail(BuildContext context, MediaQueryData media) {
+  MediaQueryData _besideRail(
+    BuildContext context,
+    MediaQueryData media, [
+    double? extent,
+  ]) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     EdgeInsets clear(EdgeInsets insets) =>
         rtl ? insets.copyWith(right: 0) : insets.copyWith(left: 0);
     return media.copyWith(
       size: Size(
-        media.size.width - MobileNavRail.extentOf(context),
+        media.size.width - (extent ?? MobileNavRail.extentOf(context)),
         media.size.height,
       ),
       padding: clear(media.padding),
@@ -195,7 +266,7 @@ class _MobileShellState extends State<MobileShell>
         key: _tabsKey,
         fit: StackFit.expand,
         children: <Widget>[
-          for (final tab in MobileTab.values)
+          for (final tab in MobileTab.available)
             if (tab == current || _bodies.containsKey(tab))
               Offstage(
                 key: ValueKey<MobileTab>(tab),
@@ -221,11 +292,17 @@ class _AppTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (tab) {
-      MobileTab.home => const TelegramChannelPrompt(child: HomeScreen()),
+      MobileTab.home => const HomeScreen(),
       MobileTab.newAndHot => const NewAndHotScreen(),
       MobileTab.discover => const DiscoverScreen(),
       MobileTab.search => const SearchScreen(),
-      MobileTab.mine => const MyFlixQuestScreen(),
+      MobileTab.addons => const AddonBrowserScreen(),
+      MobileTab.mine =>
+        isDesktop ? const AzonneAccountScreen() : const MyAZonneScreen(),
+      MobileTab.local => const LocalFilesScreen(asTab: true),
+      MobileTab.library => const AzonneLibraryScreen(),
+      MobileTab.settings => const SettingsHub(),
+      MobileTab.statistics => const WellnessScreen(),
     };
   }
 }

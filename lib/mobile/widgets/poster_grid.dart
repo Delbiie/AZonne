@@ -1,14 +1,31 @@
 import 'package:flutter/material.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
+
+import '../../design/app_design.dart';
+import '../../design/design_cards.dart';
 
 import '../../catalog/media_item.dart';
 import '../../design/app_tokens.dart';
 import 'media_rows.dart' show recencyBadge;
-import 'poster_card.dart';
 
 /// How many posters a browse grid fits at [context]'s width: three on a
 /// phone, five from tablet width and six on a wide screen.
 int posterGridColumns(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
+  if (isDesktop) {
+    return DesktopExperience.of(context).columns(
+      width - 2 * AppSpace.gutter(context),
+      landscape: AppDesign.of(context).cards == CardShape.landscape,
+    );
+  }
+  if (AppDesign.of(context).cards == CardShape.landscape) {
+    return width >= AppBreakpoints.wide
+        ? 4
+        : width >= AppBreakpoints.tablet
+            ? 3
+            : 2;
+  }
   return width >= AppBreakpoints.wide
       ? 6
       : width >= AppBreakpoints.tablet
@@ -20,9 +37,9 @@ int posterGridColumns(BuildContext context) {
 SliverGridDelegate posterGridDelegate(BuildContext context) =>
     SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: posterGridColumns(context),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: PosterCard.aspectRatio,
+      mainAxisSpacing: DesignCards.spacing(context),
+      crossAxisSpacing: DesignCards.spacing(context),
+      childAspectRatio: DesignCards.aspectOf(context),
     );
 
 /// A page's titles as 2:3 posters, [posterGridColumns] across, with nothing
@@ -45,8 +62,9 @@ class PosterGrid extends StatelessWidget {
       gridDelegate: posterGridDelegate(context),
       itemCount: items.length,
       itemBuilder: (context, index) => LayoutBuilder(
-        builder: (context, constraints) => PosterCard(
-          item: items[index],
+        builder: (context, constraints) => DesignCards.card(
+          context,
+          items[index],
           width: constraints.maxWidth,
           badge: recencyBadge(items[index]),
         ),

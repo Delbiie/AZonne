@@ -1,3 +1,4 @@
+import '../../gamepad/pad_tap.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -9,20 +10,24 @@ import 'package:provider/provider.dart';
 import '../../catalog/catalog_controller.dart';
 import '../../catalog/discover_query.dart';
 import '../../catalog/media_item.dart';
+import '../../design/app_design.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
-import '../../widgets/common_widgets.dart' show appStreamingServices;
 import '../app/mobile_tabs.dart';
+import '../../widgets/common_widgets.dart' show AppStreamingService;
 import '../widgets/page_kit.dart';
 import '../widgets/pill_button.dart';
+import '../widgets/settings_kit.dart';
 import 'collection_screen.dart';
+
+part 'discover_design.dart';
 
 /// Counts what a discover request would find; null when it can't tell.
 typedef DiscoverCounter = Future<int?> Function(String url);
 
-/// Browse with filters: FlixQuest's Discover for movies or series, laid out
+/// Browse with filters: AZonne's Discover for movies or series, laid out
 /// as choices to tap rather than form controls, with a button that says how
 /// many titles the choices find.
 ///
@@ -187,21 +192,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final active = _active(query);
     final url = _url;
     final changed = active.isNotEmpty || query.sort != 0;
+    final kind = AppDesign.of(context).kind;
+    // iOS lists one-of-many choices with a checkmark; Prime Video, the
+    // Apple TV app and Disney+ show genres as tiles.
+    final grouped = kind == DesignKind.apple;
+    final tiles = kind == DesignKind.prime ||
+        kind == DesignKind.apple ||
+        kind == DesignKind.disney;
 
-    final page = Scaffold(
+    return Scaffold(
       backgroundColor: palette.page,
-      appBar: AppBar(
-        backgroundColor: palette.page,
-        surfaceTintColor: Colors.transparent,
-        // Level with the choices below; a phone's gutter is the default.
-        titleSpacing: AppBreakpoints.isTablet(context) ? gutter : null,
-        title: Text(
-          tr('browse_with_filters'),
-          style: AppType.sectionHeader.copyWith(
-            fontFamily: AppType.bold,
-            color: palette.foreground,
-          ),
-        ),
+      appBar: PageAppBar(
+        title: tr('browse_with_filters'),
         actions: <Widget>[
           AnimatedOpacity(
             duration: const Duration(milliseconds: 160),
@@ -254,27 +256,60 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             padding: const EdgeInsets.only(top: AppSpace.xl),
             sliver: SliverList.list(
               children: <Widget>[
-                _Section(
-                  title: tr('sort_by'),
-                  child: _SortGrid(
-                    selected: query.sort,
-                    onSelect: (index) => _change((query) => query.sort = index),
+                if (grouped)
+                  _Grouped(
+                    _CheckList(
+                      title: tr('sort_by'),
+                      labels: <String>[
+                        for (final k in _sortKeys) tr(k),
+                      ],
+                      selected: query.sort,
+                      onSelect: (i) => _change((query) => query.sort = i),
+                    ),
+                  )
+                else
+                  _Section(
+                    title: tr('sort_by'),
+                    child: kind == DesignKind.classic
+                        ? _SortGrid(
+                            selected: query.sort,
+                            onSelect: (index) =>
+                                _change((query) => query.sort = index),
+                          )
+                        : Wrap(
+                            spacing: AppSpace.sm,
+                            children: <Widget>[
+                              for (var i = 0; i < _sortKeys.length; i++)
+                                _Choice(
+                                  label: tr(_sortKeys[i]),
+                                  selected: query.sort == i,
+                                  check: false,
+                                  onTap: () =>
+                                      _change((query) => query.sort = i),
+                                ),
+                            ],
+                          ),
                   ),
-                ),
                 _Section(
                   title: tr('genres'),
-                  child: Wrap(
-                    spacing: AppSpace.sm,
-                    runSpacing: 0,
-                    children: <Widget>[
-                      for (final genre in query.genreOptions)
-                        TogglePill(
-                          label: tr(genre.label),
-                          selected: query.genres.contains(genre.value),
-                          onTap: () => _toggle(query.genres, genre.value),
+                  child: tiles
+                      ? _GenreTiles(
+                          options: query.genreOptions,
+                          selected: query.genres,
+                          onToggle: (id) => _toggle(query.genres, id),
+                        )
+                      : Wrap(
+                          spacing: AppSpace.sm,
+                          runSpacing: 0,
+                          children: <Widget>[
+                            for (final genre in query.genreOptions)
+                              _Choice(
+                                label: tr(genre.label),
+                                selected: query.genres.contains(genre.value),
+                                onTap: () => _toggle(query.genres, genre.value),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
                 _Section(
                   title: tr('streaming_on'),
@@ -291,26 +326,53 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     onSelect: (year) => _change((query) => query.year = year),
                   ),
                 ),
-                _Section(
-                  title: tr('minimum_ratings'),
-                  child: Wrap(
-                    spacing: AppSpace.sm,
-                    runSpacing: 0,
-                    children: <Widget>[
-                      for (final threshold in DiscoverQuery.ratingThresholds)
-                        TogglePill(
-                          label: threshold == 0
-                              ? tr('any')
-                              : _ratingsLabel(threshold),
-                          selected: query.minimumRatings == threshold,
-                          onTap: () => _change(
-                            (query) => query.minimumRatings = threshold,
+                if (grouped)
+                  _Grouped(
+                    _CheckList(
+                      title: tr('minimum_ratings'),
+                      labels: <String>[
+                        for (final t in DiscoverQuery.ratingThresholds)
+                          t == 0 ? tr('any') : _ratingsLabel(t),
+                      ],
+                      selected: DiscoverQuery.ratingThresholds
+                          .indexOf(query.minimumRatings),
+                      onSelect: (i) => _change((query) => query.minimumRatings =
+                          DiscoverQuery.ratingThresholds[i]),
+                    ),
+                  )
+                else
+                  _Section(
+                    title: tr('minimum_ratings'),
+                    child: Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: 0,
+                      children: <Widget>[
+                        for (final threshold in DiscoverQuery.ratingThresholds)
+                          _Choice(
+                            label: threshold == 0
+                                ? tr('any')
+                                : _ratingsLabel(threshold),
+                            selected: query.minimumRatings == threshold,
+                            onTap: () => _change(
+                              (query) => query.minimumRatings = threshold,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                if (!movie)
+                if (!movie && grouped)
+                  _Grouped(
+                    _CheckList(
+                      title: tr('tv_series_status'),
+                      labels: <String>[
+                        for (final s in DiscoverQuery.seriesStatuses)
+                          tr(s.label),
+                      ],
+                      selected: query.status,
+                      onSelect: (i) => _change((query) => query.status = i),
+                    ),
+                  )
+                else if (!movie)
                   _Section(
                     title: tr('tv_series_status'),
                     child: Wrap(
@@ -320,7 +382,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         for (var i = 0;
                             i < DiscoverQuery.seriesStatuses.length;
                             i++)
-                          TogglePill(
+                          _Choice(
                             label: tr(DiscoverQuery.seriesStatuses[i].label),
                             selected: query.status == i,
                             onTap: () => _change((query) => query.status = i),
@@ -339,17 +401,31 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         onShow: _showResults,
       ),
     );
-    if (!AppBreakpoints.isTablet(context)) return page;
-    // A form, not a shelf: on a tablet it keeps to a column, as Settings
-    // does, instead of stretching every choice across the screen.
-    return ColoredBox(
-      color: palette.page,
-      child: ReadableWidth(maxWidth: 840, child: page),
-    );
   }
 }
 
 /// The choices made so far, each with an × to take it back.
+const _sortKeys = <String>[
+  'most_popular',
+  'least_popular',
+  'highest_rated',
+  'lowest_rated',
+];
+
+/// A grouped list within the page's margins and the sections' rhythm.
+class _Grouped extends StatelessWidget {
+  const _Grouped(this.child);
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final gutter = AppSpace.gutter(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 30),
+      child: child,
+    );
+  }
+}
+
 class _ActiveFilters extends StatelessWidget {
   const _ActiveFilters({required this.filters});
 
@@ -373,7 +449,7 @@ class _ActiveFilters extends StatelessWidget {
             label: label,
             onTap: remove,
             excludeSemantics: true,
-            child: GestureDetector(
+            child: PadGestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: remove,
               child: Center(
@@ -436,7 +512,6 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
     final gutter = AppSpace.gutter(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 30),
@@ -445,13 +520,7 @@ class _Section extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: Semantics(
-              header: true,
-              child: Text(
-                title.toUpperCase(),
-                style: AppType.kicker.copyWith(color: palette.mutedText),
-              ),
-            ),
+            child: _Heading(title),
           ),
           const SizedBox(height: AppSpace.md),
           if (padded)
@@ -541,8 +610,8 @@ class _SortGrid extends StatelessWidget {
   }
 }
 
-/// The services as their logos on dark plates; a chosen one gets an ink ring
-/// and a check.
+/// The services as monogram tiles; a chosen one gets an ink ring and a
+/// check.
 class _ServiceGrid extends StatelessWidget {
   const _ServiceGrid({required this.selected, required this.onToggle});
 
@@ -567,10 +636,7 @@ class _ServiceGrid extends StatelessWidget {
               _ServiceTile(
                 width: width,
                 name: service.label,
-                logo: appStreamingServices
-                    .where((known) => known.name == service.label)
-                    .firstOrNull
-                    ?.imagePath,
+                id: service.value,
                 selected: selected.contains(service.value),
                 ring: palette.foreground,
                 onTap: () => onToggle(service.value),
@@ -586,7 +652,7 @@ class _ServiceTile extends StatelessWidget {
   const _ServiceTile({
     required this.width,
     required this.name,
-    required this.logo,
+    required this.id,
     required this.selected,
     required this.ring,
     required this.onTap,
@@ -594,21 +660,22 @@ class _ServiceTile extends StatelessWidget {
 
   final double width;
   final String name;
-  final String? logo;
+  final String id;
   final bool selected;
   final Color ring;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final logo = this.logo;
-    const ink = Color(0xFF141516);
+    final palette = AppPalette.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final service = AppStreamingService(name, int.tryParse(id) ?? 0);
     return Semantics(
       button: true,
       selected: selected,
       label: name,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PadGestureDetector(
         onTap: onTap,
         // The ring sits outside the plate with a gap, so it reads against
         // the page in every theme, light plate or not.
@@ -625,45 +692,53 @@ class _ServiceTile extends StatelessWidget {
             ),
           ),
           child: DecoratedBox(
+            // The service as text in the design's colours: a monogram over
+            // its name. No logos (they are other companies' brands).
             decoration: BoxDecoration(
-              // A fixed light plate: the logos are app icons.
-              color: AppPalette.logoPlate,
               borderRadius: BorderRadius.circular(AppRadii.card),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[
+                  Color.lerp(palette.raisedSurface, accent, .16)!,
+                  palette.raisedSurface,
+                ],
+              ),
             ),
             child: Stack(
               children: <Widget>[
                 Positioned.fill(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                      horizontal: 8,
+                      vertical: 6,
                     ),
-                    child: logo == null
-                        ? Center(
-                            child: Text(
-                              name,
-                              textAlign: TextAlign.center,
-                              style: AppType.cardTitle.copyWith(color: ink),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            service.monogram,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: AppType.bold,
+                              fontSize: width * .2,
+                              height: 1.05,
+                              color: palette.foreground,
                             ),
-                          )
-                        : Image.asset(logo, fit: BoxFit.contain),
-                  ),
-                ),
-                if (name.endsWith('Kids'))
-                  const PositionedDirectional(
-                    start: 6,
-                    bottom: 5,
-                    child: Text(
-                      'KIDS',
-                      style: TextStyle(
-                        color: ink,
-                        fontFamily: AppType.bold,
-                        fontSize: 9,
-                        height: 1,
-                        letterSpacing: 1.2,
+                          ),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            style: AppType.metadata
+                                .copyWith(color: palette.mutedText),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                ),
                 if (selected)
                   PositionedDirectional(
                     top: 4,
@@ -671,14 +746,14 @@ class _ServiceTile extends StatelessWidget {
                     child: Container(
                       width: 18,
                       height: 18,
-                      decoration: const BoxDecoration(
-                        color: ink,
+                      decoration: BoxDecoration(
+                        color: palette.foreground,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         PhosphorIcons.check(PhosphorIconsStyle.bold),
                         size: 11,
-                        color: const Color(0xFFFFFFFF),
+                        color: palette.page,
                       ),
                     ),
                   ),
@@ -711,7 +786,7 @@ class _YearRail extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: AppSpace.sm),
         itemBuilder: (context, index) {
           final year = years[index];
-          return TogglePill(
+          return _Choice(
             label: year.isEmpty ? tr('any') : year,
             selected: year == selected,
             onTap: () => onSelect(year),

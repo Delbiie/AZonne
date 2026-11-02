@@ -1,4 +1,8 @@
+import '../../gamepad/pad_tap.dart';
+import '../../l10n/content_language.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../widgets/decode_size.dart';
+import 'package:flixquest/design/design_cards.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -17,12 +21,12 @@ import '../../models/tv.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../screens/common/hero_photoview.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../widgets/details_parts.dart';
 import '../widgets/media_art.dart';
 import '../widgets/page_kit.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/section_header.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 enum _Kind { movies, series }
 
@@ -53,7 +57,8 @@ class PersonScreen extends StatefulWidget {
   State<PersonScreen> createState() => _PersonScreenState();
 }
 
-class _PersonScreenState extends State<PersonScreen> {
+class _PersonScreenState extends State<PersonScreen>
+    with FollowsContentLanguage {
   late Future<PersonDetails> _details;
   late Future<ExternalLinks> _links;
   late Future<PersonImages> _images;
@@ -123,6 +128,12 @@ class _PersonScreenState extends State<PersonScreen> {
 
   void _retry() => setState(_load);
 
+  /// 4.7.0 item L: biography and credits again in the new app language.
+  @override
+  void onContentLanguageChanged() {
+    if (_started) setState(_load);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
@@ -153,12 +164,6 @@ class _PersonScreenState extends State<PersonScreen> {
           SliverToBoxAdapter(child: _header(context)),
           SliverToBoxAdapter(child: _biography(context)),
           SliverToBoxAdapter(child: _socialLinks(context)),
-          SliverToBoxAdapter(
-            child: RemoteHostedAdsBanner(
-              placement: 'person_detail',
-              variant: HostedBannerVariant.tall,
-            ),
-          ),
           ..._filmography(context),
           SliverToBoxAdapter(child: _photos(context)),
           SliverToBoxAdapter(
@@ -202,6 +207,7 @@ class _PersonScreenState extends State<PersonScreen> {
                     : CachedNetworkImage(
                         imageUrl: url,
                         fit: BoxFit.cover,
+                        memCacheWidth: decodeWidth(context, portrait),
                         placeholder: (_, __) =>
                             ColoredBox(color: palette.raisedSurface),
                         errorWidget: (_, __, ___) => ColoredBox(
@@ -236,7 +242,7 @@ class _PersonScreenState extends State<PersonScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSpace.sm),
-                FutureBuilder<PersonDetails>(
+                SettledFutureBuilder<PersonDetails>(
                   future: _details,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
@@ -313,7 +319,7 @@ class _PersonScreenState extends State<PersonScreen> {
     final gutter = AppSpace.gutter(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, AppSpace.xl, gutter, 0),
-      child: FutureBuilder<PersonDetails>(
+      child: SettledFutureBuilder<PersonDetails>(
         future: _details,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -345,7 +351,7 @@ class _PersonScreenState extends State<PersonScreen> {
           return Semantics(
             button: true,
             onTapHint: _bioOpen ? tr('read_less') : tr('read_more'),
-            child: GestureDetector(
+            child: PadGestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _bioOpen = !_bioOpen),
               child: AnimatedSize(
@@ -367,7 +373,7 @@ class _PersonScreenState extends State<PersonScreen> {
 
   Widget _socialLinks(BuildContext context) {
     final gutter = AppSpace.gutter(context);
-    return FutureBuilder<ExternalLinks>(
+    return SettledFutureBuilder<ExternalLinks>(
       future: _links,
       builder: (context, snapshot) {
         final links = snapshot.data;
@@ -422,7 +428,7 @@ class _PersonScreenState extends State<PersonScreen> {
         )
       else
         SliverToBoxAdapter(
-          child: FutureBuilder<List<MediaItem>>(
+          child: SettledFutureBuilder<List<MediaItem>>(
             key: ValueKey<_Kind>(_kind),
             future: _titles(_kind),
             builder: (context, snapshot) {
@@ -468,7 +474,9 @@ class _PersonScreenState extends State<PersonScreen> {
                 );
               }
               return wrap(<Widget>[
-                for (final item in items) PosterCard(item: item, width: poster),
+                for (final item in items)
+                  DesignCards.card(context, item,
+                      width: poster, portrait: true),
               ]);
             },
           ),
@@ -501,7 +509,7 @@ class _PersonScreenState extends State<PersonScreen> {
         ];
       });
 
-  Widget _photos(BuildContext context) => FutureBuilder<PersonImages>(
+  Widget _photos(BuildContext context) => SettledFutureBuilder<PersonImages>(
         future: _images,
         builder: (context, snapshot) {
           final paths = <String>[

@@ -1,12 +1,12 @@
-import 'package:flixquest/widgets/adsterra_playback_gate.dart';
-import 'package:flixquest/data/ads/content_ads.dart';
-import 'package:flixquest/models/adsterra_playback_ads_config.dart';
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
+import '../../desktop/player/desktop_adapters.dart';
+import '../../desktop/platform.dart';
 import 'package:flixquest/widgets/playback_action.dart';
+import 'player/player_design.dart';
+import '../../l10n/tx.dart';
+import '../../gamepad/pad_core.dart';
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
-import '../../data/sync/library_scope.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flixquest/models/tv_stream_metadata.dart';
@@ -28,11 +28,13 @@ import '../../functions/subtitle_options.dart';
 import '/constants/app_constants.dart';
 import '/widgets/common_widgets.dart';
 import 'package:flutter/material.dart';
+import '../../design/design_theme.dart';
+import '../../settings/settings_migration.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:better_player_plus/better_player_plus.dart';
-import '../../functions/function.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../provider/settings_provider.dart';
 import '../../provider/offline_download_provider.dart';
 import '../../provider/app_dependency_provider.dart';
@@ -41,14 +43,13 @@ import '../../api/endpoints.dart';
 import '../../ui_components/app_ui_components.dart';
 import '../../services/stream_intro_service.dart';
 import '../../services/introdb_service.dart';
+import '../../skip/skip_segments.dart';
+import '../../sources/playback_prefs.dart';
 import '../../services/offline_download_service.dart';
-import '../../services/playback_wake_lock.dart';
 import '../../services/stream_size_estimator.dart';
 import '../movie/movie_video_loader.dart';
 import '../tv/tv_video_loader.dart';
 import 'player/player_data_management.dart';
-import 'player/player_background_save.dart';
-import 'player/player_preroll_ad.dart';
 import 'player/player_completion_detector.dart';
 import 'player/tv_subtitle_timing_panel.dart';
 import 'player/player_subtitle_timing_sheet.dart';
@@ -59,16 +60,27 @@ import 'player/player_movie_recommendations.dart';
 import 'player/player_next_episode_policy.dart';
 import 'player/player_sheet_ui.dart';
 import 'player/player_feedback_ui.dart';
-import 'player/stream_feedback_prompt.dart';
-import '../../services/stream_feedback_session.dart';
-import '../../services/stream_feedback_service.dart';
-import '../../services/automatic_stream_report.dart';
-import '../../services/streaming_dnd_service.dart';
-import '../../widgets/ad_block_playback_guard.dart';
 import '../../design/app_tokens.dart';
 import 'player/player_watch_page.dart';
 import 'player/player_strings.dart';
 import 'download_selection_sheets.dart';
+import '../../sources/bitrate.dart';
+import '../../sources/language_policy.dart';
+import '../../sources/audio_choice.dart';
+import '../../sources/ui/audio_track_picker.dart';
+import '../../sources/player_language.dart';
+import '../../services/external_subtitle_service.dart';
+import 'package:flixquest/functions/player_fullscreen.dart';
+import '../../sources/torrent_upgrade.dart';
+import '../../sources/ui/mini_player.dart';
+
+import '../../l10n/number_format.dart';
+import '../../catalog/play_queue.dart';
+import '../../mobile/queue_playback.dart';
+import 'player/player_queue_ui.dart';
+import 'player/player_language_sheet.dart';
+import '../../sources/language_alternatives.dart';
+import '../../design/toast.dart';
 
 class PlayerOne extends StatefulWidget {
   const PlayerOne(
@@ -89,8 +101,15 @@ class PlayerOne extends StatefulWidget {
       this.videoHeaders = const {},
       this.videoSizeTokens = const {},
       this.initialVideoLinks = const [],
+      this.prefetchedProviderResults = const {},
       this.useTvControls = false,
       this.onTvPlayerExit,
+      this.onSourceFailure,
+      this.startupTimeout = const Duration(seconds: 30),
+      this.rebufferMonitor,
+      this.sourceLabel,
+      this.languageHints,
+      this.handle,
       super.key});
   final Map<String, String> sources;
   final List<BetterPlayerSubtitlesSource> subs;
@@ -111,15 +130,42 @@ class PlayerOne extends StatefulWidget {
   final Map<String, Map<String, String>> videoHeaders;
   final Map<String, String> videoSizeTokens;
   final List<RegularVideoLinks> initialVideoLinks;
+  final Map<String, Future<ProviderLoaderResult>> prefetchedProviderResults;
   final bool useTvControls;
   final VoidCallback? onTvPlayerExit;
 
+  /// AZonne's automatic source fallback. Called when this source
+  /// failed for good (the player's own reloads and a provider refresh did
+  /// not help), did not start within [startupTimeout], or sat buffering
+  /// for twice that once playing. [position] is where to resume. Returns
+  /// whether another source takes over; when false the error shows.
+  final Future<bool> Function(String reason, Duration? position)?
+      onSourceFailure;
+  final Duration startupTimeout;
+
+  /// 4.7.5 W: the rebuffer counter (torrents: the lenient one).
+  final RebufferMonitor? rebufferMonitor;
+
+  /// Shown as the provider name for sources that are not built-in
+  /// providers (add-on streams).
+  final String? sourceLabel;
+
+  /// What the source says about its audio language (release tags); the
+  /// title's original language comes from the metadata.
+  final StreamLanguageHints? languageHints;
+
+  /// Shared with the playback host (4.5.0): position and watched time for
+  /// the resume cache, and the in-place switch of the torrent upgrade.
+  final PlayerHandle? handle;
+
   @override
-  State<PlayerOne> createState() => _PlayerOneState();
+  State<PlayerOne> createState() =>
+      // The PC build swaps in the media_kit player state; fixed per build.
+      // ignore: no_logic_in_create_state
+      isDesktop ? desktopPlayerOneState() : _PlayerOneState();
 }
 
 class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
-  late final StreamingDndSession _streamingDnd;
   late BetterPlayerController _betterPlayerController;
   bool _betterPlayerControllerInitialized = false;
   final StreamIntroService _introService = StreamIntroService();
@@ -137,21 +183,92 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   late final List<EpisodeMetadata> _contentMenuEpisodes;
   late final List<SeasonMetadata> _contentMenuSeasons;
   int duration = 0;
-  final _feedbackSession = StreamFeedbackSession();
-  final _automaticStreamReport = AutomaticStreamReport();
-  final _feedbackConnection = StreamFeedbackConnection();
-  bool _exitingPlayer = false;
-  bool _adBlockStopped = false;
-  String _automaticReportEndReason = 'route_disposed';
-  int _feedbackSourceSwitches = 0;
 
   final GlobalKey _betterPlayerKey = GlobalKey();
+
+  /// 4.5.0 mini player: the session this player can collapse into (null:
+  /// a route without the slot, or the TV player).
+  MiniPlayerSession? _miniSession;
+  bool _inMini = false;
+
+  /// The window was entered from the portrait watch page (4.5.1 item 4).
+  bool _miniFromPortrait = false;
+
+  /// The player gave up full screen (orientation, bars) for the window.
+  bool _miniReleasedFullscreen = false;
+  final ValueNotifier<double> _miniProgress = ValueNotifier<double>(0);
+  final ValueNotifier<bool> _miniPlaying = ValueNotifier<bool>(true);
+
+  /// Audio track and subtitles by the app language (language_policy.dart).
+  late final PlayerLanguagePolicy _language;
+  Timer? _languageRecheck;
+
+  static String? _firstOrNull(List<String>? l) =>
+      l == null || l.isEmpty ? null : l.first;
+
+  /// OpenSubtitles (through the scraper) in [langs], best one per language.
+  Future<List<BetterPlayerSubtitlesSource>> _fetchOnlineSubtitles(
+      List<String> langs) async {
+    if (widget.scraperApiUrl.isEmpty || langs.isEmpty) return const [];
+    final service = ExternalSubtitleService(widget.scraperApiUrl);
+    final movie = widget.movieMetadata;
+    final tv = widget.tvMetadata;
+    final found = movie?.movieId != null
+        ? await service.fetchMovieSubtitles(movie!.movieId!)
+        : (tv?.tvId != null &&
+                tv?.seasonNumber != null &&
+                tv?.episodeNumber != null)
+            ? await service.fetchTVSubtitles(
+                tv!.tvId!, tv.seasonNumber!, tv.episodeNumber!)
+            : const [];
+    final out = <BetterPlayerSubtitlesSource>[];
+    for (final lang in langs) {
+      final hit = found.where(
+          (s) => normalizeLanguage(s.language) == lang && !s.isHearingImpaired);
+      final any = hit.isNotEmpty
+          ? hit.first
+          : found
+              .where((s) => normalizeLanguage(s.language) == lang)
+              .firstOrNull;
+      if (any == null) continue;
+      try {
+        final src =
+            await ExternalSubtitleService.convertToBetterPlayerSource(any);
+        out.add(BetterPlayerSubtitlesSource(
+          type: src.type,
+          content: src.content,
+          name: '${src.name} · OpenSubtitles',
+          selectedByDefault: false,
+        ));
+        break; // the first wanted language found is enough
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  void _applyLanguagePolicy() {
+    if (_preRollActive) return;
+    unawaited(_language.applySoon(_betterPlayerController));
+    _languageRecheck?.cancel();
+    _languageRecheck = Timer(const Duration(milliseconds: 2500), () {
+      if (mounted) unawaited(_language.recheck(_betterPlayerController));
+    });
+  }
 
   int totalMinutesWatched = 0;
   bool isVideoPaused = false;
 
   int playbackDurationInSeconds = 0;
   Timer? _durationTimer;
+
+  // Source fallback (widget.onSourceFailure).
+  bool _contentStarted = false;
+  bool _sourceFailureReported = false;
+  int _startupWaitSeconds = 0;
+  Timer? _startupWatchdog;
+  Timer? _bufferStallTimer;
+  late final RebufferMonitor _rebuffers =
+      widget.rebufferMonitor ?? RebufferMonitor();
   // ignore: unused_field
   Timer? _resetTimer;
 
@@ -159,11 +276,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   bool _showNextEpisodeButton = false;
   bool _nextEpisodeButtonDismissed = false;
   bool _preRollActive = false;
-
-  /// The video ad playing as the pre-roll, if any. Its timeline is separate
-  /// from the content's: progress, subtitles and resume points ignore it.
-  late final PlayerPrerollAd _prerollAd =
-      PlayerPrerollAd(television: widget.useTvControls);
 
   /// A recently-watched save requested during the pre-roll, when the player's
   /// position belongs to the ad. It runs once the content starts.
@@ -181,6 +293,11 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   int _introDbRequestId = 0;
   bool _introDbLookupComplete = false;
   bool _introDbLookupSettled = false;
+  int _introDbAttempts = 0;
+
+  /// 4.7.0 item I: this episode is not the first of its season the user
+  /// watched, so its intro skips by itself ('Auto-skip intro').
+  bool _autoSkipIntro = false;
   bool _playbackCompletionHandled = false;
   final PlayerCompletionDetector _completionDetector = PlayerCompletionDetector(
     stalledEndTolerance: const Duration(seconds: 12),
@@ -188,6 +305,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   );
   Timer? _progressCheckTimer;
   OverlayEntry? _nextEpisodeOverlay;
+
+  /// The playlist entry this player is playing, when "Play all" started it.
+  QueueEntry? _queueEntry;
+  OverlayEntry? _queueOverlay;
+  Timer? _queueTimer;
+  int _queueCountdown = 0;
 
   /// The phone's next-episode card: which episode it offers, and the count
   /// once the episode has ended (null while it is only a teaser).
@@ -224,13 +347,16 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   late String? _currentProviderCode; // Track current provider
   final Map<String, ProviderVideoSource> _loadedProviders =
       {}; // Cache loaded providers
-  final Map<String, Future<ProviderLoaderResult>> _providerResults = {};
+  late final Map<String, Future<ProviderLoaderResult>> _providerResults;
+  final Map<String, Future<ProviderLoaderResult>> _fullProviderResults = {};
   final Map<String, List<RegularVideoLinks>> _rawVideoLinksByProvider = {};
   late Map<String, String> _activeSources;
   late List<BetterPlayerSubtitlesSource> _activeSubtitles;
   late Map<String, BetterPlayerVideoFormat?>? _activeVideoFormats;
   late Map<String, Map<String, String>> _activeVideoHeaders;
   late Map<String, String> _activeVideoSizeTokens;
+  final Map<String, int> _sizeRequestGenerations = {};
+  final Completer<void> _initialDataSourceReady = Completer<void>();
   final Map<String, int?> _streamSizeCacheByToken = {};
   final Set<String> _loadingProviders =
       {}; // Track which providers are being loaded
@@ -241,11 +367,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   DateTime? _lastWellnessCheckpointAt;
   DateTime? _analyticsPlayingStartedAt;
   DateTime? _analyticsBufferingStartedAt;
-  int _analyticsWatchedMs = 0;
-  int _analyticsBufferingMs = 0;
-  int _analyticsBufferCount = 0;
-  int _analyticsProviderSwitchCount = 0;
-  int _analyticsInitializationCount = 0;
   bool _analyticsWasPlayingBeforeBuffering = false;
   String? _lastAnalyticsError;
   DateTime? _lastAnalyticsErrorAt;
@@ -253,13 +374,91 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   int? _occasionalEffectsSuppressionId;
   bool _isContentMenuOpen = false;
 
+  PadRegistration? _padReg;
+
+  /// A PS5 / Xbox controller (Android): Cross, Square or the touchpad plays
+  /// and pauses, the D-pad left / right and L2 / R2 seek 10 s, Triangle opens
+  /// Language, R3 picture in picture; Circle leaves as Back does.
+  bool _onPad(PadEvent e) {
+    if (_inMini || !_isVideoInitializedSafely()) return false;
+    final c = _betterPlayerController.videoPlayerController;
+    if (c == null) return false;
+    void seek(int seconds) {
+      final d = c.value.duration ?? Duration.zero;
+      var to = c.value.position + Duration(seconds: seconds);
+      if (to < Duration.zero) to = Duration.zero;
+      if (d > Duration.zero && to > d) to = d;
+      unawaited(_betterPlayerController.seekTo(to));
+    }
+
+    if (e.repeat && !padRepeating.contains(e.button)) return true;
+    switch (e.button) {
+      case PadButton.cross:
+      case PadButton.square:
+      case PadButton.touchpad:
+        _miniPlayPause();
+      case PadButton.left:
+      case PadButton.l2:
+        seek(-10);
+      case PadButton.right:
+      case PadButton.r2:
+        seek(10);
+      case PadButton.triangle:
+        _showLanguageSheet();
+      case PadButton.r3:
+        unawaited(
+            _betterPlayerController.enablePictureInPicture(_betterPlayerKey));
+      default:
+        return false;
+    }
+    return true;
+  }
+
   @override
   void initState() {
-    _feedbackConnection.start();
+    _padReg = GamepadInput.instance.register(_onPad, context: context);
     settings = Provider.of<SettingsProvider>(context, listen: false);
-    _streamingDnd =
-        StreamingDndSession(settings, television: widget.useTvControls);
+    final tmdbId = widget.mediaType == MediaType.movie
+        ? widget.movieMetadata?.movieId
+        : widget.tvMetadata?.tvId;
+    _queueEntry = PlayQueue.instance
+        .claim(tmdbId: tmdbId != null && tmdbId > 0 ? tmdbId : null);
+    if (_queueEntry != null) {
+      debugPrint('[PlayQueue] player claimed "${_queueEntry!.title}"');
+    }
+    if (!widget.useTvControls) unawaited(PlayerFullscreen.enter());
+    final hints = widget.languageHints ?? const StreamLanguageHints();
+    final original = widget.movieMetadata?.originalLanguage ??
+        widget.tvMetadata?.originalLanguage ??
+        _firstOrNull(
+            widget.movieMetadata?.languages ?? widget.tvMetadata?.languages);
+    _language = PlayerLanguagePolicy(
+      appLanguage: settings.appLanguage,
+      hints: StreamLanguageHints(
+        titleLanguages: hints.titleLanguages,
+        multiAudio: hints.multiAudio,
+        hintLanguage: hints.hintLanguage,
+        evidenceKey: hints.evidenceKey,
+        originalLanguage: hints.originalLanguage ?? original,
+        isAnime: hints.isAnime ||
+            isAnimeTitle(
+              genres: widget.movieMetadata?.genres ??
+                  widget.tvMetadata?.genres ??
+                  const <String>[],
+              countries: widget.movieMetadata?.countries ??
+                  widget.tvMetadata?.countries ??
+                  const <String>[],
+            ),
+      ),
+      fetchOnline: _fetchOnlineSubtitles,
+      titleKey: widget.movieMetadata?.movieId != null
+          ? AudioChoiceStore.keyForMovie(widget.movieMetadata!.movieId!)
+          : widget.tvMetadata?.tvId != null
+              ? AudioChoiceStore.keyForSeries(widget.tvMetadata!.tvId!)
+              : null,
+    );
     _currentProviderCode = widget.currentProviderCode; // Initialize from widget
+    _providerResults = Map.of(widget.prefetchedProviderResults);
     _activeSources = Map.of(widget.sources);
     _activeSubtitles = List.of(widget.subs);
     _activeVideoFormats =
@@ -302,17 +501,16 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     _wellnessTracker = WellnessPlaybackTracker(
       id: _analyticsSessionId,
       createdAt: _analyticsSessionStartedAt,
-      libraryGeneration: LibraryScope.generation,
     );
 
     // Initialize episode selection with current season
     _episodeSelection = PlayerEpisodeSelection(widget.tvMetadata?.seasonNumber);
 
     WidgetsBinding.instance.addObserver(this);
-    // Playback owns the screen for the whole session on both surfaces. Held
-    // per player, so this one being disposed after a replacement (the next
-    // episode) has started cannot clear the replacement's hold.
-    PlaybackWakeLock.instance.hold(this);
+    // Playback owns the screen for the whole session on both surfaces. Better
+    // Player only holds a wakelock inside its own fullscreen route, which TV
+    // playback never enters.
+    unawaited(WakelockPlus.enable());
     betterPlayerBufferingConfiguration = buildPlayerBufferingConfiguration(
       maximumDurationMs: widget.settings.defaultMaxBufferDuration,
       television: widget.useTvControls,
@@ -337,20 +535,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           enableBrightnessSwipe: !widget.useTvControls,
           enableSeekSwipe: !widget.useTvControls,
           enableDoubleTapSeek: !widget.useTvControls,
-          fastHoldSpeed:
-              widget.useTvControls || widget.settings.fastHoldSpeed <= 0
-                  ? null
-                  : widget.settings.fastHoldSpeed,
-          slowHoldSpeed:
-              widget.useTvControls || widget.settings.slowHoldSpeed <= 0
-                  ? null
-                  : widget.settings.slowHoldSpeed,
           volumeSwipeSensitivity: 0.5,
           brightnessSwipeSensitivity: 0.5,
           seekSwipeSensitivity: 1.0,
         ),
-        onFullScreenChange: _saveRecentProgress,
+        onFullScreenChange: () {
+          widget.mediaType == MediaType.movie
+              ? insertRecentMovieData()
+              : insertRecentEpisodeData();
+        },
         enableFullscreen: true,
+        // 4.5.0: swipe down on the full-screen video: the mini player.
+        onSwipeDown: widget.useTvControls ? null : _collapseToMini,
         enableEpisodeSelection: hasEpisodeSelection,
         // Open immediately: addPostFrameCallback does not request a frame and
         // can leave these controls unresponsive while playback is idle.
@@ -366,7 +562,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         enableNextEpisodeButton: widget.mediaType == MediaType.tvShow &&
             widget.settings.enableNextEpisodeButton,
         introDbSkipButtonBuilder: _buildIntroDbSkipButton,
-        preRollOverlayBuilder: _buildPrerollOverlay,
         introDbSkipAvailable: _canSkipIntroDbSegment,
         onIntroDbSkip: _skipActiveIntroDbSegment,
         // The native MediaRouteButton currently crashes on some Android
@@ -381,6 +576,24 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         strings: playerControlsStrings(),
         languageLabelBuilder: languageDisplayName,
         emphasisFontFamily: 'FigtreeSB',
+        controlsStyle: designControlsStyle(),
+        pausedInfoBuilder: widget.mediaType == MediaType.movie
+            ? designXRay(
+                title: widget.movieMetadata!.movieName ?? '',
+                year: widget.movieMetadata!.releaseYear?.toString(),
+                genres: widget.movieMetadata!.genres,
+                languages: widget.movieMetadata!.languages,
+                countries: widget.movieMetadata!.countries,
+              )
+            : designXRay(
+                title: widget.tvMetadata!.seriesName ?? '',
+                episode:
+                    'S${widget.tvMetadata!.seasonNumber}:E${widget.tvMetadata!.episodeNumber} · ${widget.tvMetadata!.episodeName ?? ''}',
+                year: widget.tvMetadata!.airDate?.split('-').first,
+                genres: widget.tvMetadata!.genres,
+                languages: widget.tvMetadata!.languages,
+                countries: widget.tvMetadata!.countries,
+              ),
         onNextEpisodeTap: widget.useTvControls ||
                 widget.mediaType != MediaType.tvShow ||
                 !_hasNextEpisode()
@@ -388,8 +601,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             : () => unawaited(_playNextEpisodeFromControls()),
         backgroundColor: Colors.black,
         progressBarBackgroundColor: Colors.white24,
-        progressBarHandleColor: widget.colors.first,
-        controlBarColor: Colors.black.withValues(alpha: 0.48),
+        progressBarHandleColor: designPlayerAccent(widget.colors.first),
+        controlBarColor: designControlBar(),
         muteIcon: PhosphorIcons.speakerSimpleSlash(),
         unMuteIcon: PhosphorIcons.speakerHigh(),
         pauseIcon: PhosphorIcons.pause(PhosphorIconsStyle.fill),
@@ -418,7 +631,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         forwardSkipTimeInMilliseconds:
             Duration(seconds: widget.settings.defaultSeekDuration)
                 .inMilliseconds,
-        progressBarPlayedColor: widget.colors.first,
+        progressBarPlayedColor: designPlayerAccent(widget.colors.first),
         progressBarBufferedColor: Colors.white38,
         skipForwardIcon: PhosphorIcons.arrowClockwise(),
         skipBackIcon: PhosphorIcons.arrowCounterClockwise(),
@@ -443,6 +656,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         // A source that won't play is fixed from the controls, not a menu
         // away: Switch Provider sits with the other playback actions.
         quickActions: [
+          // 4.5.1 item 3: Language is its own control in every design.
+          BetterPlayerOverflowMenuItem(
+            PhosphorIcons.translate(),
+            tx('Language'),
+            _showLanguageSheet,
+          ),
+          if (_queueEntry != null && !widget.useTvControls)
+            BetterPlayerOverflowMenuItem(
+              PhosphorIcons.queue(),
+              tx('Up next'),
+              _showQueueSheet,
+            ),
           if (widget.availableProviders?.isNotEmpty == true)
             BetterPlayerOverflowMenuItem(
               PhosphorIcons.hardDrives(),
@@ -473,7 +698,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                 ),
               ]
             // Subtitle timing, searching online and uploading live in the
-            // Subtitles panel.
+            // Audio & Subtitles panel.
             : [
                 BetterPlayerOverflowMenuItem(
                   PhosphorIcons.arrowSquareOut(),
@@ -484,8 +709,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     BetterPlayerConfiguration betterPlayerConfiguration =
         BetterPlayerConfiguration(
             autoDetectFullscreenDeviceOrientation: !widget.useTvControls,
-            fullScreenByDefault:
-                widget.useTvControls ? false : widget.settings.defaultViewMode,
+            // Phones always start fullscreen, landscape and immersive.
+            fullScreenByDefault: !widget.useTvControls,
             autoPlay: true,
             fit: BoxFit.contain,
             // Ambient glow continuously samples the video frame and is costly
@@ -494,10 +719,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             autoDispose: true,
             controlsConfiguration: betterPlayerControlsConfiguration,
             showPlaceholderUntilPlay: true,
-            // PlaybackWakeLock keeps the screen on for the whole session.
-            // Better Player's own hold covers only its fullscreen route and
-            // clears the flag on the way out, under whatever else needs it.
-            allowedScreenSleep: true,
+            allowedScreenSleep: false,
             autoDetectFullscreenAspectRatio: !widget.useTvControls,
             errorBuilder: (context, _) =>
                 _buildCustomPlayerErrorWidget(context),
@@ -529,9 +751,14 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     _syncAutoPipSetting();
     _betterPlayerController.setBetterPlayerGlobalKey(_betterPlayerKey);
     _betterPlayerController.addEventsListener(_onAnalyticsPlayerEvent);
+    widget.handle?.switcher = _switchToUpgrade;
+    widget.handle?.switchBusy = _upgradeSwitchBusy;
+    unawaited(_language.attach(_betterPlayerController));
+    _startSourceWatchdog();
     // Attach listeners before setup so native initialization and pre-roll
     // transition events cannot race the first platform callback.
     unawaited(_setupInitialDataSource(dataSource));
+    unawaited(_startActiveProviderEnrichment());
 
     // Monitor every stream because some platform/provider combinations reach
     // the final timestamp without delivering Better Player's finished event.
@@ -585,31 +812,15 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final initialPosition =
         requestedPosition < Duration.zero ? Duration.zero : requestedPosition;
     try {
-      // The ad request runs alongside the intro lookup; neither waits on the
-      // other, and a missing ad never delays the content.
-      final adFuture = _prerollAd.load(_appDependencies.vastPreroll,
-          cancelled: () => !mounted || _adBlockStopped,
-          adFreeContent: ContentAdScope.adFreeAt(context));
       StreamIntroConfig intro = const StreamIntroConfig.disabled();
       try {
         intro = await _introService.fetch(_resolveScraperApiUrl());
       } catch (error) {
         debugPrint('[Player] Branded intro unavailable: $error');
       }
-      final prerollAd = await adFuture;
-      if (!mounted || _adBlockStopped) return;
+      if (!mounted) return;
 
-      if (prerollAd != null) {
-        // The ad replaces the branded intro for this session: one pre-roll
-        // keeps the wait before the content short.
-        _preRollActive = true;
-        _prerollAd.start(prerollAd, _betterPlayerController);
-        await _betterPlayerController.setupDataSourceWithPreRoll(
-          preRollDataSource: PlayerPrerollAd.dataSource(prerollAd.media),
-          betterPlayerDataSource: dataSource,
-          contentStartPosition: initialPosition,
-        );
-      } else if (intro.enabled && intro.url != null) {
+      if (intro.enabled && intro.url != null) {
         _preRollActive = true;
         await _betterPlayerController.setupDataSourceWithPreRoll(
           preRollDataSource: _buildIntroDataSource(intro.url!),
@@ -623,7 +834,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           initialPosition: initialPosition,
         );
       }
-      if (!mounted || _adBlockStopped) return;
+      if (!mounted) return;
       _applyPreferredAdaptiveQuality();
       duration = _betterPlayerController
               .videoPlayerController?.value.duration?.inSeconds ??
@@ -634,19 +845,14 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       );
       if (!_preRollActive) unawaited(_loadIntroDbTimings());
     } catch (error) {
-      if (_adBlockStopped) return;
       _preRollActive = false;
-      _prerollAd.finish('error');
-      _feedbackSession.recordFailure();
       debugPrint('[Player] Initial stream setup failed: $error');
+    } finally {
+      if (!_initialDataSourceReady.isCompleted) {
+        _initialDataSourceReady.complete();
+      }
     }
   }
-
-  Widget? _buildPrerollOverlay(
-    BuildContext context,
-    BetterPlayerController controller,
-  ) =>
-      _prerollAd.overlay(context, onExit: _exitPlayer);
 
   BetterPlayerDataSource _buildIntroDataSource(Uri url) {
     return BetterPlayerDataSource(
@@ -660,38 +866,22 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     );
   }
 
-  String get _analyticsMediaType =>
-      widget.mediaType == MediaType.movie ? 'movie' : 'tv';
-
-  dynamic get _analyticsContentId => widget.mediaType == MediaType.movie
-      ? widget.movieMetadata?.movieId
-      : widget.tvMetadata?.tvId;
-
-  String? get _analyticsContentTitle => widget.mediaType == MediaType.movie
-      ? widget.movieMetadata?.movieName
-      : widget.tvMetadata?.seriesName;
-
   String? get _analyticsProviderName {
     final code = _currentProviderCode;
     if (code == null || code.trim().isEmpty) return null;
     return _providerDisplayName(code);
   }
 
-  String get _analyticsSurface => widget.useTvControls ? 'tv' : 'standard';
-
-  int get _analyticsElapsedMs =>
-      DateTime.now().difference(_analyticsSessionStartedAt).inMilliseconds;
-
   void _onAnalyticsPlayerEvent(BetterPlayerEvent event) {
-    if (_adBlockStopped) return;
-    final feedbackValue = _betterPlayerController.videoPlayerController?.value;
-    _feedbackSession.onEvent(
-      event,
-      isAd: _preRollActive,
-      isPlaying: feedbackValue?.isPlaying ?? false,
-      isBuffering: feedbackValue?.isBuffering ?? false,
-      totalBytes: _betterPlayerController.networkBytesTransferred,
-    );
+    _onSourceWatchEvent(event);
+    // System picture in picture from the mini player shows the video full
+    // screen; the window hides meanwhile.
+    final type = event.betterPlayerEventType;
+    if (type == BetterPlayerEventType.pipStart && _inMini) {
+      _miniSession?.hidden = true;
+    } else if (type == BetterPlayerEventType.pipStop) {
+      _miniSession?.hidden = false;
+    }
     switch (event.betterPlayerEventType) {
       case BetterPlayerEventType.initialized:
         duration = _betterPlayerController
@@ -705,29 +895,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           'durationSeconds=$duration',
         );
         if (!_preRollActive) unawaited(_loadIntroDbTimings());
+        _applyLanguagePolicy();
         if (contentAfterPreRoll) {
-          // The content behind a pre-roll is its first initialization, not a
-          // provider switch or recovery.
-          _trackPlaybackEvent('content_initialized');
           if (_recentInsertPending) {
             _recentInsertPending = false;
-            _saveRecentProgress();
+            widget.mediaType == MediaType.movie
+                ? unawaited(insertRecentMovieData())
+                : unawaited(insertRecentEpisodeData());
           }
           break;
         }
-        _analyticsInitializationCount++;
-        _trackPlaybackEvent(
-          _analyticsInitializationCount == 1 ? 'initialized' : 'reinitialized',
-          startupMs:
-              _analyticsInitializationCount == 1 ? _analyticsElapsedMs : null,
-        );
         break;
       case BetterPlayerEventType.preRollEnded:
-        _prerollAd.finish(
-          event.parameters?[BetterPlayerController.preRollEndReasonParameter]
-                  as String? ??
-              'completed',
-        );
         _preRollActive = false;
         _completionDetector.reset();
         _playbackCompletionHandled = false;
@@ -736,28 +915,19 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         // the content has not been prepared yet.
         _awaitingContentAfterPreRoll = true;
         duration = 0;
-        _trackPlaybackEvent('pre_roll_ended');
         if (_betterPlayerController.videoPlayerController?.value.isPlaying ==
             true) {
           _wellnessTracker.play();
         }
         break;
       case BetterPlayerEventType.play:
-        if (_preRollActive) _prerollAd.onPlay();
         _analyticsPlayingStartedAt ??= DateTime.now();
         if (!_preRollActive) _wellnessTracker.play();
-        _trackPlaybackEvent('play');
-        _saveRecentProgress();
-        _saveWellnessSession();
         break;
       case BetterPlayerEventType.pause:
-        if (_preRollActive) _prerollAd.onPause();
         _analyticsWasPlayingBeforeBuffering = false;
         _stopAnalyticsWatchClock();
         _wellnessTracker.pause();
-        _trackPlaybackEvent('pause');
-        _saveRecentProgress();
-        _saveWellnessSession();
         break;
       case BetterPlayerEventType.bufferingStart:
         _analyticsWasPlayingBeforeBuffering =
@@ -765,33 +935,24 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _stopAnalyticsWatchClock();
         _wellnessTracker.pause();
         _analyticsBufferingStartedAt ??= DateTime.now();
-        _analyticsBufferCount++;
-        _trackPlaybackEvent('buffering_started');
         break;
       case BetterPlayerEventType.bufferingEnd:
-        final startedAt = _analyticsBufferingStartedAt;
-        final bufferingMs = startedAt == null
-            ? 0
-            : DateTime.now().difference(startedAt).inMilliseconds;
-        _analyticsBufferingMs += bufferingMs;
         _analyticsBufferingStartedAt = null;
         if (_analyticsWasPlayingBeforeBuffering) {
           _analyticsPlayingStartedAt = DateTime.now();
           _wellnessTracker.play();
         }
         _analyticsWasPlayingBeforeBuffering = false;
-        _trackPlaybackEvent('buffering_ended', bufferingMs: bufferingMs);
         break;
       case BetterPlayerEventType.exception:
         final error = event.parameters?['exception']?.toString() ??
-            'Unknown player error';
+            tx('Unknown player error');
         final now = DateTime.now();
         if (error != _lastAnalyticsError ||
             _lastAnalyticsErrorAt == null ||
             now.difference(_lastAnalyticsErrorAt!).inSeconds >= 10) {
           _lastAnalyticsError = error;
           _lastAnalyticsErrorAt = now;
-          _trackPlaybackEvent('error', error: error);
         }
         break;
       case BetterPlayerEventType.finished:
@@ -799,10 +960,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _handlePlaybackCompleted(source: 'native');
         break;
       case BetterPlayerEventType.setupDataSource:
-        // A provider switch replaces the sequence while the ad is showing.
-        if (!_betterPlayerController.isPreRollActive) {
-          _prerollAd.finish('closed');
-        }
         _completionDetector.reset();
         _playbackCompletionHandled = false;
         _introDbRequestId++;
@@ -812,26 +969,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _introDbCreditsActive = false;
         _introDbLookupComplete = false;
         _introDbLookupSettled = false;
+        _introDbAttempts = 0;
+        _autoSkipIntro = false;
         _skippedIntroDbSegments.clear();
         break;
-      case BetterPlayerEventType.changedResolution:
-        final name = event.parameters?['name']?.toString();
-        settings.analytics.trackQualityChanged(quality: name ?? 'automatic');
-        _trackPlaybackEvent('quality_changed', value: name ?? 'automatic');
-        break;
-      case BetterPlayerEventType.changedTrack:
-        final height = event.parameters?['height'];
-        final quality = height == null ? 'automatic' : '${height}p';
-        settings.analytics.trackQualityChanged(quality: quality);
-        _trackPlaybackEvent('quality_changed', value: quality);
-        break;
-      case BetterPlayerEventType.changedSubtitles:
-        final source = _betterPlayerController.betterPlayerSubtitlesSource;
-        final language = source?.type == BetterPlayerSubtitlesSourceType.none
-            ? 'off'
-            : source?.name ?? 'default';
-        settings.analytics.trackSubtitleLanguageChanged(language: language);
-        _trackPlaybackEvent('subtitle_changed', value: language);
+      case BetterPlayerEventType.hideFullscreen:
+        // Leaving Better Player's fullscreen route unconditionally clears the
+        // screen-on flag. The route pop completes the awaiting fullscreen
+        // continuation in a microtask, so re-asserting on the next frame lands
+        // after that cleanup and restores the player-lifetime hold.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(WakelockPlus.enable());
+        });
         break;
       case BetterPlayerEventType.pipStart:
         _inPictureInPicture = true;
@@ -863,7 +1012,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   void _stopAnalyticsWatchClock() {
     final startedAt = _analyticsPlayingStartedAt;
     if (startedAt == null) return;
-    _analyticsWatchedMs += DateTime.now().difference(startedAt).inMilliseconds;
     _analyticsPlayingStartedAt = null;
   }
 
@@ -873,36 +1021,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         true;
   }
 
-  void _trackPlaybackEvent(
-    String event, {
-    int? startupMs,
-    int? bufferingMs,
-    String? value,
-    String? error,
-  }) {
-    settings.analytics.trackPlaybackEvent(
-      mediaType: _analyticsMediaType,
-      contentId: _analyticsContentId,
-      contentTitle: _analyticsContentTitle,
-      surface: _analyticsSurface,
-      sessionId: _analyticsSessionId,
-      event: event,
-      sessionElapsedMs: _analyticsElapsedMs,
-      provider: _analyticsProviderName,
-      startupMs: startupMs,
-      bufferingMs: bufferingMs,
-      bufferCount: _analyticsBufferCount,
-      value: value,
-      error: error,
-    );
-  }
-
   void _startPlaybackMonitor() {
     _progressCheckTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!widget.useTvControls) {
-        AdsterraPlaybackAdsService.instance.notePlayerWatch(
-            context, Duration(milliseconds: _wellnessTracker.watchedMs()));
-      }
       bool initialized;
       try {
         initialized = _betterPlayerController.isVideoInitialized() == true;
@@ -918,6 +1038,15 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             _betterPlayerController.videoPlayerController!.value.duration;
         final isFullScreen = _betterPlayerController.isFullScreen;
         final value = _betterPlayerController.videoPlayerController!.value;
+        if (!_preRollActive && duration != null) {
+          widget.handle?.report(position, duration,
+              isPlaying: value.isPlaying && !value.isBuffering);
+          if (duration.inMilliseconds > 0) {
+            _miniProgress.value =
+                position.inMilliseconds / duration.inMilliseconds;
+          }
+        }
+        _miniPlaying.value = value.isPlaying;
 
         final now = DateTime.now();
         if (!_preRollActive &&
@@ -926,7 +1055,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             (_lastWellnessCheckpointAt == null ||
                 now.difference(_lastWellnessCheckpointAt!).inSeconds >= 30)) {
           _lastWellnessCheckpointAt = now;
-          _saveWellnessSession();
+          unawaited(_persistWellnessSession());
         }
 
         if (duration != null && duration.inMilliseconds > 0) {
@@ -943,6 +1072,13 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             return;
           }
 
+          if (!_introDbLookupComplete &&
+              !_introDbLoading &&
+              _introDbAttempts < 3 &&
+              duration > Duration.zero) {
+            _introDbAttempts++;
+            unawaited(_loadIntroDbTimings());
+          }
           _updateIntroDbSegment(position, duration);
 
           final completed = _completionDetector.observe(
@@ -1028,6 +1164,9 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final durationMs = _betterPlayerController
             .videoPlayerController?.value.duration?.inMilliseconds ??
         0;
+    // Ranges are checked against the duration: wait until it is known (the
+    // position monitor asks again).
+    if (durationMs <= 0) return;
     final isTv = widget.mediaType == MediaType.tvShow;
     final tmdbId =
         isTv ? widget.tvMetadata?.tvId : widget.movieMetadata?.movieId;
@@ -1050,14 +1189,28 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     _introDbLookupSettled = false;
     final requestId = ++_introDbRequestId;
     try {
-      final timings = await _introDbService.fetch(
-        tmdbId: tmdbId,
-        isTv: isTv,
-        season: widget.tvMetadata?.seasonNumber,
-        episode: widget.tvMetadata?.episodeNumber,
-        durationMs: durationMs > 0 ? durationMs : null,
-      );
+      // 4.7.0 item I: layered sources (IntroDB, AniSkip for anime, the
+      // intro skipped by hand earlier in the season, movie credits
+      // estimate), validated against the duration and cached.
+      final season = widget.tvMetadata?.seasonNumber;
+      final episode = widget.tvMetadata?.episodeNumber;
+      final SkipKey key = isTv && season != null && episode != null
+          ? SkipKey.episode(tmdbId, season, episode,
+              isAnime: _language.hints.isAnime)
+          : SkipKey.movie(tmdbId);
+      if (isTv && !key.valid) {
+        _introDbLookupComplete = true;
+        return;
+      }
+      var autoSkip = false;
+      if (key.isTv) {
+        final first = await SegmentResolver.instance.store.firstWatched(key);
+        autoSkip = PlaybackPrefs.instance.autoSkipIntro && first != episode;
+      }
+      final timings = IntroDbTimings(
+          await SegmentResolver.instance.resolve(key, durationMs));
       if (!mounted || requestId != _introDbRequestId) return;
+      _autoSkipIntro = autoSkip;
       setState(() {
         _introDbTimings = timings;
         _activeIntroDbSegment = null;
@@ -1100,11 +1253,28 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       }
       if (active == null &&
           contains &&
-          settings.enableIntroDbSkipButtons &&
-          _introDbTypeEnabled(segment.type) &&
           !_skippedIntroDbSegments.contains(_segmentKey(segment))) {
         active = segment;
       }
+    }
+    if (active != null &&
+        active.type == IntroDbSegmentType.intro &&
+        active.source != 'estimate' &&
+        _autoSkipIntro &&
+        (active.endMs ?? 0) - positionMs > 1500) {
+      _skippedIntroDbSegments.add(_segmentKey(active));
+      final to =
+          (active.endMs!).clamp(0, duration.inMilliseconds - 500).toInt();
+      debugPrint('[Player][skip] auto-skipping intro -> ${to}ms');
+      if (to > positionMs) {
+        unawaited(_betterPlayerController.seekTo(Duration(milliseconds: to)));
+      }
+      active = null;
+    }
+    if (active != null &&
+        !(settings.enableIntroDbSkipButtons &&
+            _introDbTypeEnabled(active.type))) {
+      active = null;
     }
     final creditsStateChanged = creditsActive != _introDbCreditsActive;
     _introDbCreditsActive = creditsActive;
@@ -1120,7 +1290,9 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         !_showNextEpisodeButton) {
       _showNextEpisodeButton = true;
       if (widget.useTvControls) {
-        _showTvNextEpisodePrompt(startCountdown: true, atCredits: true);
+        _showTvNextEpisodePrompt(
+            startCountdown: PlaybackPrefs.instance.autoSkipCredits,
+            atCredits: true);
       } else {
         _showNextEpisodeOverlay();
       }
@@ -1429,7 +1601,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }) {
     final selectedSource = VideoUtils.preferredVideoSource(
       sources,
-      widget.settings.defaultVideoResolution,
+      preferredPlaybackHeight(),
     )!;
     final link = selectedSource.value;
     final suppliedHeaders = videoHeaders[selectedSource.key];
@@ -1515,10 +1687,218 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     return separator < 0 ? sourceKey : sourceKey.substring(0, separator);
   }
 
+  VideoProvider? _providerByCode(String? code) {
+    if (code == null) return null;
+    for (final provider
+        in widget.availableProviders ?? const <VideoProvider>[]) {
+      if (provider.codeName == code) return provider;
+    }
+    return null;
+  }
+
+  Future<void> _startActiveProviderEnrichment() async {
+    final providerCode = _currentProviderCode;
+    final provider = _providerByCode(providerCode);
+    if (providerCode == null ||
+        provider?.type != VideoProviderType.scraperApi) {
+      await _initialDataSourceReady.future;
+      unawaited(_loadActiveSourceSizes(providerCode));
+      return;
+    }
+    final fullResult = _fullProviderResults[providerCode] ??=
+        widget.mediaType == MediaType.movie
+            ? ProviderLoader.loadMovieFromProvider(
+                provider: provider!,
+                movieId: widget.movieMetadata!.movieId!,
+                scraperApiUrl: _resolveScraperApiUrl(),
+                full: true,
+              )
+            : ProviderLoader.loadTVFromProvider(
+                provider: provider!,
+                tvId: widget.tvMetadata!.tvId!,
+                seasonNumber: widget.tvMetadata!.seasonNumber!,
+                episodeNumber: widget.tvMetadata!.episodeNumber!,
+                scraperApiUrl: _resolveScraperApiUrl(),
+                full: true,
+              );
+    await _initialDataSourceReady.future;
+    if (!mounted || providerCode != _currentProviderCode) return;
+    unawaited(_loadActiveSourceSizes(providerCode));
+    final result = await fullResult;
+    if (!mounted || providerCode != _currentProviderCode) return;
+    if (result.success && result.videoLinks?.isNotEmpty == true) {
+      _mergeActiveProviderResult(providerCode, result);
+    }
+    unawaited(_loadActiveSourceSizes(providerCode));
+  }
+
+  void _mergeActiveProviderResult(
+    String providerCode,
+    ProviderLoadResult result,
+  ) {
+    final merged = <RegularVideoLinks>[];
+    final seen = <String>{};
+    for (final link in [
+      ...(_rawVideoLinksByProvider[providerCode] ??
+          const <RegularVideoLinks>[]),
+      ...?result.videoLinks,
+    ]) {
+      final identity = _videoLinkIdentity(link);
+      if (identity != null && seen.add(identity)) merged.add(link);
+    }
+    if (merged.isEmpty) return;
+    _rawVideoLinksByProvider[providerCode] = merged;
+    final sources = VideoUtils.reverseVideoQualityMap(
+      VideoUtils.convertVideoLinksToMap(merged),
+    );
+    final formats = VideoUtils.reverseVideoQualityMap(
+      VideoUtils.convertVideoFormatsToMap(merged),
+    );
+    final headers = VideoUtils.reverseVideoQualityMap(
+      VideoUtils.convertVideoHeadersToMap(merged),
+    );
+    final tokens = VideoUtils.reverseVideoQualityMap(
+      VideoUtils.convertVideoSizeTokensToMap(merged),
+    );
+    final currentUrl = _betterPlayerController.betterPlayerDataSource?.url;
+    final selected = sources.entries
+        .firstWhere(
+          (entry) => entry.value == currentUrl,
+          orElse: () => sources.entries.first,
+        )
+        .key;
+    final mergedSubtitles = _mergeSubtitles(result.subtitleLinks ?? const []);
+    final allSubtitles = <BetterPlayerSubtitlesSource>[
+      ...mergedSubtitles,
+      ..._localSubtitles.appliedSubtitles,
+      ..._externalSubtitles.appliedSubtitles,
+    ];
+    _activeSources = sources;
+    _activeVideoFormats = formats;
+    _activeVideoHeaders = headers;
+    _activeVideoSizeTokens = tokens;
+    _activeSubtitles = mergedSubtitles;
+    _loadedProviders[providerCode] = ProviderVideoSource(
+      providerCode: providerCode,
+      providerName: _providerDisplayName(providerCode),
+      videoSources: sources,
+      videoFormats: formats,
+      videoHeaders: headers,
+      videoSizeTokens: tokens,
+      subtitles: mergedSubtitles,
+      rawVideoLinks: merged,
+    );
+    if (!_betterPlayerControllerInitialized ||
+        _betterPlayerController.betterPlayerDataSource == null) {
+      return;
+    }
+    _betterPlayerController.updateDataSourceMetadata(
+      resolutions: sources,
+      selectedResolution: selected,
+      resolutionVideoFormats: formats,
+      resolutionHeaders: headers,
+      resolutionDisplayNames: _resolutionNames(sources),
+      resolutionDescriptions: _resolutionDescriptions(sources),
+      subtitles: allSubtitles,
+    );
+    setState(() {});
+  }
+
+  String? _videoLinkIdentity(RegularVideoLinks link) {
+    final url = link.url?.trim();
+    if (url == null || url.isEmpty) return null;
+    final headers = (link.headers ?? const <String, String>{})
+        .entries
+        .map((entry) => '${entry.key.toLowerCase()}=${entry.value.trim()}')
+        .toList()
+      ..sort();
+    final format = link.isM3U8 == true
+        ? 'hls'
+        : link.isDash == true
+            ? 'dash'
+            : 'other';
+    return '$url|$format|${headers.join('&')}';
+  }
+
+  List<BetterPlayerSubtitlesSource> _mergeSubtitles(
+    List<RegularSubtitleLinks> additional,
+  ) {
+    final merged = List<BetterPlayerSubtitlesSource>.of(_activeSubtitles);
+    final keys = <String>{
+      for (final subtitle in merged)
+        '${subtitle.urls?.first ?? ''}|${subtitle.name ?? ''}',
+    };
+    for (final subtitle in additional) {
+      final url = subtitle.url?.trim();
+      final language = subtitle.language ?? tr('not_available');
+      if (url == null || url.isEmpty || !keys.add('$url|$language')) continue;
+      merged.add(BetterPlayerSubtitlesSource(
+        type: BetterPlayerSubtitlesSourceType.network,
+        urls: [url],
+        name: language,
+        headers: subtitle.headers,
+      ));
+    }
+    return merged;
+  }
+
+  Future<void> _loadActiveSourceSizes(String? providerCode) async {
+    if (!mounted ||
+        providerCode != _currentProviderCode ||
+        _activeVideoSizeTokens.isEmpty) {
+      return;
+    }
+    final cacheKey = providerCode ?? '';
+    final generation = (_sizeRequestGenerations[cacheKey] ?? 0) + 1;
+    _sizeRequestGenerations[cacheKey] = generation;
+    final tokens = Map<String, String>.of(_activeVideoSizeTokens);
+    await StreamSizeEstimator.load(
+      scraperApiUrl: _resolveScraperApiUrl(),
+      tokens: tokens,
+      cacheByToken: _streamSizeCacheByToken,
+      onEstimate: (_, __) {
+        if (!mounted ||
+            providerCode != _currentProviderCode ||
+            _sizeRequestGenerations[cacheKey] != generation) {
+          return;
+        }
+        _betterPlayerController.updateDataSourceMetadata(
+          resolutionDisplayNames: _resolutionNames(_activeSources),
+        );
+      },
+    );
+    if (mounted &&
+        providerCode == _currentProviderCode &&
+        _sizeRequestGenerations[cacheKey] == generation) {
+      _betterPlayerController.updateDataSourceMetadata(
+        resolutionDisplayNames: _resolutionNames(_activeSources),
+      );
+    }
+  }
+
+  Map<String, String> _resolutionNames(Map<String, String> sources) => {
+        for (final key in sources.keys)
+          key: () {
+            final token = _activeVideoSizeTokens[key];
+            final bytes = token == null ? null : _streamSizeCacheByToken[token];
+            final base = _resolutionDisplayName(key);
+            return bytes == null ? base : '$base (~${_formatBytes(bytes)})';
+          }(),
+      };
+
   Map<String, String> _resolutionDescriptions(Map<String, String> sources) => {
         for (final key in sources.keys)
           if (key.contains(' · ')) key: key.split(' · ').skip(1).join(' · '),
       };
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    final kb = bytes / 1024;
+    if (kb < 1024) return tx('{0} KB', [kb.toLocalFixed(1)]);
+    final mb = kb / 1024;
+    if (mb < 1024) return tx('{0} MB', [mb.toLocalFixed(1)]);
+    return tx('{0} GB', [(mb / 1024).toLocalFixed(1)]);
+  }
 
   String? _castArtworkUrl() {
     final path = widget.mediaType == MediaType.movie
@@ -1536,7 +1916,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       };
 
   void _applyPreferredAdaptiveQuality() {
-    final preferredHeight = widget.settings.defaultVideoResolution;
+    final preferredHeight = preferredPlaybackHeight();
     if (preferredHeight == 0) return;
 
     final tracks = _betterPlayerController.betterPlayerAsmsTracks
@@ -1587,7 +1967,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   void pauseDurationTimer() {
-    updateAndLogTotalStreamingDuration(playbackDurationInSeconds);
     _durationTimer?.cancel();
     _durationTimer = null;
   }
@@ -1607,7 +1986,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   Future<void> insertRecentMovieData() async {
-    if (!mounted) return;
     if (_deferRecentInsertDuringPreRoll()) return;
     await _dataManagement.insertRecentMovieData(
       context: context,
@@ -1618,22 +1996,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   Future<void> insertRecentEpisodeData() async {
-    if (!mounted) return;
     if (_deferRecentInsertDuringPreRoll()) return;
     await _dataManagement.insertRecentEpisodeData(
       context: context,
       betterPlayerController: _betterPlayerController,
       duration: duration,
       tvMetadata: widget.tvMetadata!,
-    );
-  }
-
-  void _saveRecentProgress() {
-    savePlayerDataInBackground(
-      widget.mediaType == MediaType.movie
-          ? insertRecentMovieData
-          : insertRecentEpisodeData,
-      operation: 'playback progress',
     );
   }
 
@@ -1781,29 +2149,14 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     debugPrint('[PlayerContentMenu] unable to open content menu: $error');
     debugPrintStack(stackTrace: stackTrace);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(tr('error_occured'))),
-    );
-  }
-
-  void _saveWellnessSession({
-    bool completed = false,
-    bool syncImmediately = false,
-  }) {
-    savePlayerDataInBackground(
-      () => _persistWellnessSession(
-        completed: completed,
-        syncImmediately: syncImmediately,
-      ),
-      operation: 'wellness session',
-    );
+    showToast(context, tr('error_occured'));
   }
 
   Future<void> _persistWellnessSession({
     bool completed = false,
     bool syncImmediately = false,
   }) async {
-    if (_preRollActive || _awaitingContentAfterPreRoll) return;
+    if (_preRollActive) return;
     // Requested before the first await so it reaches the player ahead of a
     // dispose that follows this call.
     final networkBytes = _flushNetworkUsage();
@@ -1865,27 +2218,23 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     }
   }
 
-  /// Captures the outgoing content now; persistence must not hold navigation.
-  void _handleContentSwitch() {
-    if (!mounted) return;
-    savePlayerDataInBackground(
-      () => _dataManagement.handleContentSwitch(
-        context: context,
-        mediaType: widget.mediaType!,
-        betterPlayerController: _betterPlayerController,
-        duration: duration,
-        playbackDurationInSeconds: playbackDurationInSeconds,
-        movieMetadata: widget.movieMetadata,
-        tvMetadata: widget.tvMetadata,
-      ),
-      operation: 'playback progress on content switch',
-    );
-    _saveWellnessSession(
+  /// Handles saving progress and analytics before switching to a new episode/movie
+  Future<void> _handleContentSwitch() async {
+    await _persistWellnessSession(
       completed: _playbackCompletionHandled,
       syncImmediately: true,
     );
+    if (!mounted) return;
+    await _dataManagement.handleContentSwitch(
+      context: context,
+      mediaType: widget.mediaType!,
+      betterPlayerController: _betterPlayerController,
+      duration: duration,
+      playbackDurationInSeconds: playbackDurationInSeconds,
+      movieMetadata: widget.movieMetadata,
+      tvMetadata: widget.tvMetadata,
+    );
 
-    _automaticReportEndReason = 'content_switch';
     // Reset playback duration timer for next content
     playbackDurationInSeconds = 0;
   }
@@ -1895,24 +2244,24 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final isInBackground = (state == AppLifecycleState.paused) ||
         (state == AppLifecycleState.inactive);
     if (isInBackground) {
-      _saveWellnessSession(
+      unawaited(_persistWellnessSession(
         completed: _playbackCompletionHandled,
         syncImmediately: true,
-      );
+      ));
       if (_isVideoInitializedSafely()) {
-        _saveRecentProgress();
+        widget.mediaType == MediaType.movie
+            ? insertRecentMovieData()
+            : insertRecentEpisodeData();
       }
     }
   }
 
   @override
   void dispose() {
-    _streamingDnd.dispose();
-    _sendAutomaticStreamReport();
-    _feedbackConnection.dispose();
+    GamepadInput.instance.unregister(_padReg);
+    _hideQueueCard();
     _hideContentSwitchLoading();
     _betterPlayerControllerInitialized = false;
-    _prerollAd.dispose();
     settings.removeListener(_syncAmbientGlowSetting);
     settings.removeListener(_syncAutoPipSetting);
     final suppressionId = _occasionalEffectsSuppressionId;
@@ -1925,73 +2274,166 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       });
     }
     // _resetTimer?.cancel();
+    _startupWatchdog?.cancel();
+    _bufferStallTimer?.cancel();
     _progressCheckTimer?.cancel();
     _tvNextEpisodeTimer?.cancel();
     _hideNextEpisodeOverlay();
 
     // Restore original brightness before disposing
     BetterPlayerBrightnessManager.restoreOriginalBrightness();
-    PlaybackWakeLock.instance.release(this);
+    unawaited(WakelockPlus.disable());
 
     _betterPlayerController.removeEventsListener(_onAnalyticsPlayerEvent);
+    final handle = widget.handle;
+    if (handle != null && handle.switcher == _switchToUpgrade) {
+      handle.switcher = null;
+      handle.switchBusy = null;
+    }
+    _language.detach();
     _stopAnalyticsWatchClock();
     _wellnessTracker.pause();
     final bufferingStartedAt = _analyticsBufferingStartedAt;
-    if (bufferingStartedAt != null) {
-      _analyticsBufferingMs +=
-          DateTime.now().difference(bufferingStartedAt).inMilliseconds;
-    }
-    settings.analytics.trackPlaybackSessionEnded(
-      mediaType: _analyticsMediaType,
-      contentId: _analyticsContentId,
-      contentTitle: _analyticsContentTitle,
-      surface: _analyticsSurface,
-      sessionId: _analyticsSessionId,
-      durationMs: _analyticsElapsedMs,
-      watchedMs: _analyticsWatchedMs,
-      bufferingMs: _analyticsBufferingMs,
-      bufferCount: _analyticsBufferCount,
-      providerSwitchCount: _analyticsProviderSwitchCount,
-      provider: _analyticsProviderName,
-    );
-    _saveWellnessSession(
+    if (bufferingStartedAt != null) {}
+    unawaited(_persistWellnessSession(
       completed: _playbackCompletionHandled,
       syncImmediately: true,
-    );
+    ));
 
     // Dispose the BetterPlayer controller to clean up resources
     _betterPlayerController.dispose();
     _introService.close();
     _introDbService.close();
 
-    // Reset orientation to portrait when leaving the player
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    _languageRecheck?.cancel();
+    _miniProgress.dispose();
+    _miniPlaying.dispose();
+    // Back to the app's orientations and system bars.
+    if (!widget.useTvControls && !_miniReleasedFullscreen) {
+      unawaited(PlayerFullscreen.exit());
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void _stopForAdBlocker() {
-    if (_adBlockStopped) return;
-    if (_isVideoInitializedSafely()) _saveRecentProgress();
-    _adBlockStopped = true;
-    _exitingPlayer = true;
-    _automaticReportEndReason = 'ad_blocked';
-    _durationTimer?.cancel();
-    _progressCheckTimer?.cancel();
-    _phoneNextEpisodeTimer?.cancel();
-    _tvNextEpisodeTimer?.cancel();
+  bool get _queueContinues =>
+      _queueEntry != null &&
+      PlayQueue.instance.current == _queueEntry &&
+      PlayQueue.instance.hasNext;
+
+  /// The Language sheet: this stream's audio tracks, the best source per
+  /// other language, every source.
+  void _showLanguageSheet() {
+    final handle = widget.handle;
+    final alternatives =
+        handle?.languageAlternatives?.call() ?? const <LanguageAlternative>[];
+    final allSources = handle?.chooseSource ??
+        (widget.availableProviders?.isNotEmpty == true
+            ? (widget.useTvControls
+                ? _showTvProviderMenu
+                : _showProviderSwitcher)
+            : null);
+    debugPrint('[Language] sheet: '
+        '${_betterPlayerController.betterPlayerAsmsAudioTracks?.length ?? 0} '
+        'tracks, ${alternatives.length} other languages');
+    unawaited(showPlayerSheet<void>(
+      context: _playerModalContext,
+      builder: (sheetContext) => PlayerLanguageSheet(
+        controller: _betterPlayerController,
+        alternatives: alternatives,
+        onClose: () => Navigator.pop(sheetContext),
+        onAlternative: handle?.playAlternative == null
+            ? null
+            : (a) {
+                debugPrint('[Language] user picked ${a.language} source '
+                    '${a.candidate.originName}');
+                _language.userChoseAudio = true;
+                unawaited(
+                    _language.choices.remember(_language.titleKey, a.language));
+                unawaited(handle!.playAlternative!(a.candidate.id));
+              },
+        onAllSources: allSources,
+      ),
+    ));
+  }
+
+  void _showQueueSheet() {
+    unawaited(showUpNextQueueSheet(
+      _playerModalContext,
+      onPlayNow: (i) {
+        PlayQueue.instance.playNextFirst(i);
+        _advanceQueue();
+      },
+    ));
+  }
+
+  /// Closes this player and starts the queue's next title.
+  void _advanceQueue() {
+    _hideQueueCard();
+    if (_queueEntry == null || PlayQueue.instance.current != _queueEntry) {
+      return;
+    }
+    debugPrint('[PlayQueue] player advances from "${_queueEntry!.title}"');
+    _queueEntry = null;
+    _exitPlayer();
+    QueuePlayback.continueAfterPlayer();
+  }
+
+  void _hideQueueCard() {
+    _queueTimer?.cancel();
+    _queueTimer = null;
+    _queueOverlay?.remove();
+    _queueOverlay = null;
+  }
+
+  /// At the end of a queued title: the next one's card, counting down.
+  void _showQueueCountdown() {
+    _hideQueueCard();
     _hideNextEpisodeOverlay();
-    _prerollAd.dispose();
-    // Force native teardown now, before any route transition or message.
-    _betterPlayerController.dispose(forceDispose: true);
+    final next = PlayQueue.instance.next;
+    if (!mounted || next == null) return;
+    if (widget.useTvControls || _inMini) {
+      _advanceQueue();
+      return;
+    }
+    _queueCountdown = _endCountdown;
+    _queueOverlay = OverlayEntry(
+      builder: (context) => _inPictureInPicture
+          ? const SizedBox.shrink()
+          : UpNextQueueCard(
+              entry: PlayQueue.instance.next ?? next,
+              countdown: _queueCountdown,
+              total: _endCountdown,
+              liftedBy: _playerControlsVisible ? 128 : 0,
+              onPlay: _advanceQueue,
+              onCancel: _hideQueueCard,
+            ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(_queueOverlay!);
+    _queueTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_queueCountdown <= 1) {
+        timer.cancel();
+        _advanceQueue();
+        return;
+      }
+      _queueCountdown--;
+      _queueOverlay?.markNeedsBuild();
+    });
   }
 
   void _handleVideoFinished() {
+    if (_queueContinues) {
+      // A playlist goes on to its next title, before a series' own next
+      // episode or a movie's recommendations.
+      debugPrint('[PlayQueue] finished "${_queueEntry!.title}" -> next '
+          '"${PlayQueue.instance.next?.title}"');
+      _showQueueCountdown();
+      return;
+    }
     if (widget.mediaType == MediaType.tvShow) {
       _restoreEpisodeSnapshotIfNeeded('video_finished');
     }
@@ -2110,14 +2552,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     }
     debugPrint('[Player] Playback completed via $source');
     _playbackCompletionHandled = true;
-    _feedbackSession.recordCompletion();
     _stopAnalyticsWatchClock();
     _wellnessTracker.pause();
-    _trackPlaybackEvent('finished', value: source);
-    _saveWellnessSession(
+    unawaited(_persistWellnessSession(
       completed: true,
       syncImmediately: true,
-    );
+    ));
 
     // Remove the near-end teaser before presenting the definitive completion
     // action. Native and fallback completion can arrive close together.
@@ -2202,7 +2642,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           subtitle: [
             if (episode.runtime != null) '${episode.runtime}m',
             if (episode.voteAverage != null && episode.voteAverage! > 0)
-              '★ ${episode.voteAverage!.toStringAsFixed(1)}',
+              '★ ${episode.voteAverage!.toLocalFixed(1)}',
           ].join('  •  '),
           icon: episode.episodeNumber == metadata.episodeNumber &&
                   episode.seasonNumber == metadata.seasonNumber
@@ -2304,7 +2744,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                 if (movie.releaseDate?.isNotEmpty == true)
                   movie.releaseDate!.split('-').first,
                 if (movie.voteAverage != null && movie.voteAverage! > 0)
-                  '★ ${movie.voteAverage!.toStringAsFixed(1)}',
+                  '★ ${movie.voteAverage!.toLocalFixed(1)}',
               ].join('  •  '),
               icon: PhosphorIcons.filmSlate(),
               onSelected: () => _playTvMovie(movie),
@@ -2441,11 +2881,11 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   Future<void> _startContent(Future<void> Function() action) async {
-    if (_startingContent || !mounted || _adBlockStopped) return;
+    if (_startingContent || !mounted) return;
     setState(() => _startingContent = true);
     _nextEpisodeOverlay?.markNeedsBuild();
     // Fullscreen controls live on a separate route. Show feedback above that
-    // route too while preparing the next content for navigation.
+    // route too while saving the current watch progress before navigation.
     _contentSwitchLoading = OverlayEntry(
       builder: (_) => const Positioned.fill(
         child: AbsorbPointer(
@@ -2487,7 +2927,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             _tvSubtitleTimingOpen = false;
           });
         }
-        _handleContentSwitch();
+        await _handleContentSwitch();
         if (!mounted) return;
         _hideContentSwitchLoading();
         _hideNextEpisodeOverlay();
@@ -2497,16 +2937,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         });
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-                television: widget.useTvControls,
-                content: _seriesAdContent,
-                builder: (context) => TVVideoLoader(
-                      download: false,
-                      useTvPlayer: widget.useTvControls,
-                      onTvPlayerExit: widget.onTvPlayerExit,
-                      metadata: _metadataForTvEpisode(episode),
-                      adStage: PlaybackAdStage.episodeSwitch,
-                    )),
+            builder: (context) => TVVideoLoader(
+              download: false,
+              useTvPlayer: widget.useTvControls,
+              onTvPlayerExit: widget.onTvPlayerExit,
+              metadata: _metadataForTvEpisode(episode),
+            ),
           ),
         );
       });
@@ -2514,7 +2950,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   Future<void> _playTvMovie(MovieRecommendation movie) =>
       _startContent(() async {
         if (mounted) setState(() => _tvMenu = null);
-        _handleContentSwitch();
+        await _handleContentSwitch();
         if (!mounted) return;
         _hideContentSwitchLoading();
         _hideNextEpisodeOverlay();
@@ -2529,33 +2965,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
               : DateTime.tryParse(movie.releaseDate!)?.year,
           isAdult: false,
           elapsed: 0,
-          genreIds: movie.genreIds,
         );
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-                television: widget.useTvControls,
-                content: AdContent(
-                    series: false, id: movie.movieId, genreIds: movie.genreIds),
-                builder: (context) => MovieVideoLoader(
-                      download: false,
-                      useTvPlayer: widget.useTvControls,
-                      onTvPlayerExit: widget.onTvPlayerExit,
-                      metadata: metadata,
-                      adStage: PlaybackAdStage.movieSwitch,
-                    )),
+            builder: (context) => MovieVideoLoader(
+              download: false,
+              useTvPlayer: widget.useTvControls,
+              onTvPlayerExit: widget.onTvPlayerExit,
+              metadata: metadata,
+            ),
           ),
         );
       });
-
-  /// The series this player is in, for the ad rules of its next episode.
-  AdContent? get _seriesAdContent {
-    final metadata = widget.tvMetadata;
-    final id = metadata?.tvId;
-    return id == null
-        ? null
-        : AdContent(series: true, id: id, genreIds: metadata?.genreIds);
-  }
 
   TVStreamMetadata _metadataForTvEpisode(EpisodeMetadata episode) {
     final current = widget.tvMetadata!;
@@ -2571,7 +2992,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       tvId: current.tvId,
       airDate: episode.airDate,
       genres: current.genres,
-      genreIds: current.genreIds,
       languages: current.languages,
       countries: current.countries,
       seasonEpisodes: current.seasonEpisodes,
@@ -2661,19 +3081,175 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   /// The player's last automatic recovery step: provider links expire, so
   /// resolve the current provider again and carry on from [position]. The
   /// playback error shows only if this fails too.
+  /// The source label after a torrent upgrade ("Torrentio · 4K").
+  String? _upgradedLabel;
+
+  /// 4.5.0 item 2: switches this player to the upgrade torrent at the
+  /// current position, in place (same controller, controls and fullscreen
+  /// route), keeping the subtitle choice; the audio track follows the
+  /// remembered / app-language rule again. On failure the built-in source
+  /// is restored where it was.
+  bool _upgradeSwitchBusy() => _isSwitchingProvider || _preRollActive;
+
+  Future<bool> _switchToUpgrade(UpgradeTarget target) async {
+    if (!mounted || _isSwitchingProvider || _preRollActive) return false;
+    final value = _betterPlayerController.videoPlayerController?.value;
+    if (value == null) return false;
+    final wasPlaying = value.isPlaying;
+    final position = value.position;
+    final previous = _betterPlayerController.betterPlayerDataSource;
+    final subtitle = _betterPlayerController.betterPlayerSubtitlesSource;
+    final keep = subtitle != null &&
+            subtitle.type != BetterPlayerSubtitlesSourceType.none &&
+            (subtitle.type == BetterPlayerSubtitlesSourceType.memory ||
+                subtitle.type == BetterPlayerSubtitlesSourceType.network)
+        ? subtitle
+        : null;
+    final subtitles = <BetterPlayerSubtitlesSource>[
+      ..._activeSubtitles,
+      ..._localSubtitles.appliedSubtitles,
+      ..._externalSubtitles.appliedSubtitles,
+    ];
+    _isSwitchingProvider = true;
+    try {
+      await _betterPlayerController.setupDataSource(
+        BetterPlayerDataSource(
+          BetterPlayerDataSourceType.network,
+          target.url,
+          headers: target.headers,
+          videoFormat: BetterPlayerVideoFormat.other,
+          subtitles: subtitles,
+          cacheConfiguration:
+              const BetterPlayerCacheConfiguration(useCache: false),
+        ),
+        initialPosition: position,
+        keepSubtitles: keep,
+      );
+      if (!mounted) return false;
+      if (!wasPlaying) await _betterPlayerController.pause();
+      _applyLanguagePolicy();
+      setState(() {
+        _currentProviderCode = null;
+        _upgradedLabel = target.label;
+        _activeSources = <String, String>{target.qualityLabel: target.url};
+        _activeVideoFormats = <String, BetterPlayerVideoFormat?>{
+          target.qualityLabel: BetterPlayerVideoFormat.other,
+        };
+        _activeVideoHeaders = <String, Map<String, String>>{
+          target.qualityLabel: target.headers,
+        };
+        _activeVideoSizeTokens = <String, String>{};
+      });
+      return true;
+    } catch (error) {
+      debugPrint('[Player] Upgrade switch failed: $error');
+      if (!mounted || previous == null) return false;
+      try {
+        await _betterPlayerController.setupDataSource(previous,
+            initialPosition: position, keepSubtitles: keep);
+        if (!wasPlaying) await _betterPlayerController.pause();
+      } catch (_) {}
+      return false;
+    } finally {
+      _isSwitchingProvider = false;
+    }
+  }
+
   Future<bool> _refreshCurrentProviderSource(Duration? position) async {
     final providerCode = _currentProviderCode;
     final known = widget.availableProviders
             ?.any((provider) => provider.codeName == providerCode) ==
         true;
-    if (!mounted || providerCode == null || !known) return false;
-    return _switchToProvider(
-      providerCode,
-      reload: true,
-      resumeAt: position,
-      refreshMenu: () {},
-      closeMenu: () {},
-    );
+    if (!mounted) return false;
+    if (providerCode != null && known) {
+      final refreshed = await _switchToProvider(
+        providerCode,
+        reload: true,
+        resumeAt: position,
+        refreshMenu: () {},
+        closeMenu: () {},
+      );
+      if (refreshed || !mounted) return refreshed;
+    }
+    final error =
+        _betterPlayerController.videoPlayerController?.value.errorDescription;
+    return _reportSourceFailure(error ?? tx('Playback failed'), position);
+  }
+
+  Future<bool> _reportSourceFailure(String reason, Duration? position) async {
+    final handler = widget.onSourceFailure;
+    if (handler == null || _sourceFailureReported || !mounted) return false;
+    _sourceFailureReported = true;
+    _startupWatchdog?.cancel();
+    _bufferStallTimer?.cancel();
+    final taken = await handler(reason, position);
+    if (!taken) _sourceFailureReported = false;
+    return taken;
+  }
+
+  /// Counts the seconds the content has not started (a pre-roll does not
+  /// count) and hands over to the next source after widget.startupTimeout.
+  void _startSourceWatchdog() {
+    if (widget.onSourceFailure == null) return;
+    _startupWatchdog = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _contentStarted || _sourceFailureReported) {
+        timer.cancel();
+        return;
+      }
+      if (_preRollActive) return;
+      _startupWaitSeconds++;
+      if (_startupWaitSeconds >= widget.startupTimeout.inSeconds) {
+        timer.cancel();
+        unawaited(_reportSourceFailure(
+          tx('Did not start in {0} s', [widget.startupTimeout.inSeconds]),
+          null,
+        ));
+      }
+    });
+  }
+
+  void _onSourceWatchEvent(BetterPlayerEvent event) {
+    if (widget.onSourceFailure == null) return;
+    switch (event.betterPlayerEventType) {
+      case BetterPlayerEventType.initialized:
+        if (!_preRollActive) _contentStarted = true;
+        break;
+      case BetterPlayerEventType.bufferingStart:
+        if (!_contentStarted || _preRollActive) break;
+        _rebuffers.bufferingStart();
+        _bufferStallTimer?.cancel();
+        _bufferStallTimer = Timer(widget.startupTimeout * 2, () {
+          if (!mounted) return;
+          final position =
+              _betterPlayerController.videoPlayerController?.value.position;
+          unawaited(_reportSourceFailure(
+            tx('Stuck buffering for {0} s',
+                [(widget.startupTimeout * 2).inSeconds]),
+            position,
+          ));
+        });
+        break;
+      case BetterPlayerEventType.bufferingEnd:
+        _bufferStallTimer?.cancel();
+        if (!_preRollActive && _rebuffers.bufferingEnd()) {
+          // Keeps stopping to buffer: hand over to a lighter stream at
+          // the same position.
+          _rebuffers.reset();
+          final position =
+              _betterPlayerController.videoPlayerController?.value.position;
+          unawaited(_reportSourceFailure(
+              tx('Buffering repeatedly ({0} times in {1} min)',
+                  [_rebuffers.limit, _rebuffers.window.inMinutes]),
+              position));
+        }
+        break;
+      case BetterPlayerEventType.play:
+      case BetterPlayerEventType.pause:
+        _bufferStallTimer?.cancel();
+        break;
+      default:
+        break;
+    }
   }
 
   /// Switches to [providerCode], or with [reload] resolves the current
@@ -2685,15 +3261,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     bool reload = false,
     Duration? resumeAt,
   }) async {
-    if (_adBlockStopped ||
-        _isSwitchingProvider ||
+    if (_isSwitchingProvider ||
         (!reload && providerCode == _currentProviderCode)) {
       return false;
     }
-    if (!reload) _feedbackSourceSwitches++;
-    final analyticsStopwatch = Stopwatch()..start();
-    final providerName = _providerDisplayName(providerCode);
-    final analyticsPurpose = reload ? 'source_refresh' : 'provider_switch';
     if (reload) {
       // The cached links are the ones that stopped working.
       _loadedProviders.remove(providerCode);
@@ -2775,7 +3346,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _rawVideoLinksByProvider[providerCode] = List.of(result.videoLinks!);
       }
 
-      if (!mounted || _adBlockStopped) return false;
+      if (!mounted) return false;
       final nextSource = source;
       replacementStarted = true;
       _preRollActive = false;
@@ -2788,7 +3359,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         ),
         initialPosition: position,
       );
-      if (!mounted || _adBlockStopped) return false;
       _applyPreferredAdaptiveQuality();
       if (!wasPlaying) await _betterPlayerController.pause();
       unawaited(_loadIntroDbTimings());
@@ -2805,54 +3375,13 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             .videoPlayerController?.value.duration?.inSeconds;
         if (switchedDuration != null) duration = switchedDuration;
       });
-      if (!reload) {
-        _analyticsProviderSwitchCount++;
-        settings.analytics.trackStreamServerChanged(
-          mediaType: _analyticsMediaType,
-          serverName: nextSource.providerName,
-          contentId: _analyticsContentId,
-          contentTitle: _analyticsContentTitle,
-        );
-      }
-      settings.analytics.trackProviderAttempt(
-        mediaType: _analyticsMediaType,
-        contentId: _analyticsContentId,
-        contentTitle: _analyticsContentTitle,
-        provider: nextSource.providerName,
-        purpose: analyticsPurpose,
-        success: true,
-        durationMs: analyticsStopwatch.elapsedMilliseconds,
-        sourceCount: nextSource.videoSources.length,
-        subtitleCount: nextSource.subtitles.length,
-      );
-      _trackPlaybackEvent(
-        '${analyticsPurpose}_succeeded',
-        value: nextSource.providerName,
-      );
       switched = true;
     } catch (error) {
-      settings.analytics.trackProviderAttempt(
-        mediaType: _analyticsMediaType,
-        contentId: _analyticsContentId,
-        contentTitle: _analyticsContentTitle,
-        provider: providerName,
-        purpose: analyticsPurpose,
-        success: false,
-        durationMs: analyticsStopwatch.elapsedMilliseconds,
-        sourceCount: 0,
-        subtitleCount: 0,
-        error: error.toString(),
-      );
-      _trackPlaybackEvent(
-        '${analyticsPurpose}_failed',
-        value: providerName,
-        error: error.toString(),
-      );
       debugPrint(
         '[Player] Provider ${reload ? 'refresh' : 'switch'} failed for '
         '$providerCode: $error',
       );
-      if (!mounted || _adBlockStopped) return false;
+      if (!mounted) return false;
       // A refresh has nothing to restore: the previous source is the one
       // that failed.
       if (!reload && replacementStarted && previousDataSource != null) {
@@ -2887,6 +3416,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         });
         if (switched) {
           closeMenu();
+          unawaited(_startActiveProviderEnrichment());
         } else {
           // A failed refresh ends on the error view, which takes the focus.
           if (widget.useTvControls && !reload) {
@@ -2902,13 +3432,112 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => AdBlockPlaybackGuard(
-        stopPlayback: _stopForAdBlocker,
-        television: widget.useTvControls,
-        child: _buildPlayback(context),
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = MiniPlayerScope.maybeOf(context);
+    final session = widget.useTvControls ? null : scope?.session;
+    if (session != _miniSession) {
+      _miniSession = session;
+      session?.hooks = MiniPlayerHooks(
+        onCollapsed: _onCollapsedToMini,
+        onExpanded: _onExpandedFromMini,
+        beforeClose: _beforeMiniClose,
+        progress: _miniProgress,
+        playing: _miniPlaying,
+        onPlayPause: _miniPlayPause,
       );
+    }
+    _inMini = scope?.inWindow ?? false;
+  }
 
-  Widget _buildPlayback(BuildContext context) {
+  /// Swipe down on the full-screen video: into the mini player.
+  void _collapseToMini() {
+    final session = _miniSession;
+    if (session == null || _inMini || !mounted) return;
+    // Only the full-screen controls call this; inline it is the portrait
+    // page's (a tap must bring that page back, not full screen).
+    _miniFromPortrait = !_betterPlayerController.isFullScreen;
+    unawaited(MiniPlayerController.instance.collapse(session));
+  }
+
+  /// Swipe down on the portrait watch page's video (4.5.1 item 4): the
+  /// same window; a tap brings back the portrait page, not full screen.
+  void _collapseFromPortrait() {
+    final session = _miniSession;
+    if (session == null || _inMini || !mounted) return;
+    debugPrint('[MiniPlayer] collapse from the portrait watch page');
+    _miniFromPortrait = true;
+    unawaited(MiniPlayerController.instance.collapse(session));
+  }
+
+  void _onCollapsedToMini() {
+    if (!mounted) return;
+    _betterPlayerController.setControlsEnabled(false);
+    // The full-screen route was popped by the collapse; Better Player
+    // clears its own state when its push completes.
+    if (!_miniReleasedFullscreen) {
+      _miniReleasedFullscreen = true;
+      // After the full-screen route's own restore (a frame later).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(PlayerFullscreen.exit());
+      });
+    }
+  }
+
+  void _onExpandedFromMini() {
+    if (!mounted) return;
+    _betterPlayerController.setControlsEnabled(true);
+    if (_miniFromPortrait) {
+      // Back to the portrait watch page it left; the system bars and
+      // orientation stay the app's.
+      _miniFromPortrait = false;
+      _miniReleasedFullscreen = false;
+      return;
+    }
+    if (_miniReleasedFullscreen) {
+      _miniReleasedFullscreen = false;
+      unawaited(PlayerFullscreen.enter());
+    }
+    // Back the way it left: full screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_betterPlayerController.isFullScreen) {
+        _betterPlayerController.enterFullScreen();
+      }
+    });
+  }
+
+  Future<void> _beforeMiniClose() async {
+    if (!mounted || !_isVideoInitializedSafely()) return;
+    try {
+      await _betterPlayerController.pause();
+    } catch (_) {}
+    widget.mediaType == MediaType.movie
+        ? await insertRecentMovieData()
+        : await insertRecentEpisodeData();
+  }
+
+  void _miniPlayPause() {
+    if (!_isVideoInitializedSafely()) return;
+    final playing =
+        _betterPlayerController.videoPlayerController?.value.isPlaying ?? false;
+    unawaited(playing
+        ? _betterPlayerController.pause()
+        : _betterPlayerController.play());
+    _miniPlaying.value = !playing;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_inMini) {
+      // In the mini player: the video only, the same controller.
+      return ColoredBox(
+        color: Colors.black,
+        child: BetterPlayer(
+          controller: _betterPlayerController,
+          key: _betterPlayerKey,
+        ),
+      );
+    }
     _handleScreenOrientation(context);
     if (_isPortraitInlineLayout(context)) {
       return PopScope(
@@ -3024,6 +3653,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
 
   Widget _buildPortraitInlineLayout(BuildContext context) {
     return PlayerWatchLayout(
+      // 4.5.1 item 4: swipe the portrait video down into the mini player.
+      onSwipeDown: _miniSession == null ? null : _collapseFromPortrait,
       video: BetterPlayer(
         controller: _betterPlayerController,
         key: _betterPlayerKey,
@@ -3419,7 +4050,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       details.add(movie.releaseDate!.split('-').first);
     }
     if (movie.voteAverage != null && movie.voteAverage! > 0) {
-      details.add('★ ${movie.voteAverage!.toStringAsFixed(1)}');
+      details.add('★ ${movie.voteAverage!.toLocalFixed(1)}');
     }
     return details.join(' · ');
   }
@@ -3434,7 +4065,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       return;
     }
     await _startContent(() async {
-      _handleContentSwitch();
+      await _handleContentSwitch();
       if (!mounted) return;
       _hideContentSwitchLoading();
       _hideNextEpisodeOverlay();
@@ -3442,87 +4073,36 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       _closePlayer();
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
-          builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-              television: widget.useTvControls,
-              content: _seriesAdContent,
-              builder: (context) => TVVideoLoader(
-                    download: false,
-                    metadata: _metadataForTvEpisode(next),
-                    adStage: PlaybackAdStage.episodeSwitch,
-                  )),
+          builder: (context) => TVVideoLoader(
+            download: false,
+            metadata: _metadataForTvEpisode(next),
+          ),
         ),
       );
     });
   }
 
-  StreamFeedbackContext get _streamFeedbackContext {
-    final value = _betterPlayerController.videoPlayerController?.value;
-    return StreamFeedbackContext(
-      mediaType: _analyticsMediaType,
-      surface: widget.useTvControls ? 'tv' : 'mobile',
-      tmdbId: widget.mediaType == MediaType.movie
-          ? widget.movieMetadata?.movieId
-          : widget.tvMetadata?.tvId,
-      seasonNumber: widget.tvMetadata?.seasonNumber,
-      episodeNumber: widget.tvMetadata?.episodeNumber,
-      provider: _currentProviderCode ?? 'unknown',
-      initialProvider: widget.currentProviderCode ?? 'unknown',
-      sourceSwitches: _feedbackSourceSwitches,
-      videoHeight: value?.size?.height.round(),
-      connectionType: _feedbackConnection.type,
-      networkChanges: _feedbackConnection.changes,
-    );
-  }
-
-  void _sendAutomaticStreamReport() {
-    if (!_automaticStreamReport.shouldReport) return;
-    unawaited(_automaticStreamReport.send(
-      measurement: _feedbackSession.freeze(),
-      context: _streamFeedbackContext,
-      endReason: _automaticReportEndReason,
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: _flushNetworkUsage,
-    ));
-  }
-
   void _exitPlayer() {
-    if (_exitingPlayer) return;
-    _exitingPlayer = true;
-    // Start saving while the context and video position are still available.
-    // The save captures them synchronously and can finish after this route pops.
-    if (_isVideoInitializedSafely()) {
-      _saveRecentProgress();
+    if (_inMini) {
+      unawaited(MiniPlayerController.instance.close(_miniSession));
+      return;
     }
-    final measurement = _feedbackSession.freeze();
-    final reportContext = _streamFeedbackContext;
-    final metadata = reportContext.parameters;
-    // The platform flush is requested before dispose; it never holds Back.
-    final networkBytes = _flushNetworkUsage();
-    unawaited(_automaticStreamReport.send(
-      measurement: measurement,
-      context: reportContext,
-      endReason: 'user_exit',
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: () => networkBytes,
-    ));
-    final parameters = networkBytes.then((bytes) => <String, Object>{
-          ...metadata,
-          ...measurement.parameters(totalBytes: bytes),
-        });
-    final watched = Duration(milliseconds: _wellnessTracker.watchedMs());
-    // Leaving a Kids or Family title opens no popup, owed or not.
-    final adFree = ContentAdScope.adFreeAt(context);
-    scheduleStreamFeedbackAfterExit(
+    final playerRoute = ModalRoute.of(context);
+    final onTvPlayerExit = widget.onTvPlayerExit;
+    Navigator.pop(
       context,
-      measurement: measurement,
-      parameters: parameters,
-      onReturned: widget.onTvPlayerExit,
-      beforePrompt: widget.useTvControls || adFree
-          ? null
-          : (context) => AdsterraPlaybackAdsService.instance
-              .playerExit(context, watched: watched),
+      _isVideoInitializedSafely()
+          ? widget.mediaType == MediaType.movie
+              ? insertRecentMovieData
+              : insertRecentEpisodeData
+          : null,
     );
-    Navigator.pop(context);
+    if (onTvPlayerExit == null) return;
+    if (playerRoute == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onTvPlayerExit());
+      return;
+    }
+    unawaited(playerRoute.completed.then((_) => onTvPlayerExit()));
   }
 
   void _showExternalPlayerSheet() {
@@ -3543,14 +4123,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     if (_activeSources.isEmpty) return;
     if (!mounted || _activeSources.isEmpty) return;
     final providerName = _currentProviderName();
-    final downloadApiBaseUrl = _resolveScraperApiUrl();
-    final providerCode = _currentProviderCode;
-    final downloadProvider = widget.availableProviders
-        ?.where((provider) => provider.codeName == providerCode)
-        .firstOrNull;
-    final rawDownloadLinks = List<RegularVideoLinks>.of(
-      _rawVideoLinksByProvider[providerCode] ?? const [],
-    );
     final sources = Map<String, String>.of(_activeSources);
     final formats = _activeVideoFormats == null
         ? <String, BetterPlayerVideoFormat?>{}
@@ -3605,23 +4177,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final subtitleTrack = _originalSubtitleTrack();
 
     try {
-      final downloadHeaders = headers[resolution] ??
-          VideoUtils.inferVideoHeaders(url) ??
-          const <String, String>{};
-      final audioSelection = await DownloadSelectionSheets.chooseAudio(
-        context,
-        tracks: OfflineDownloadService.instance.getAudioTracks(
-          url: url,
-          format: format,
-          headers: downloadHeaders,
-          maxVideoHeight: _downloadResolutionHeight(resolution),
-        ),
-        inPlayer: true,
-      );
-      if (!mounted) return;
-      if (audioSelection == null) {
-        return;
-      }
       await context.read<OfflineDownloadProvider>().enqueue(
             OfflineDownloadRequest(
               id: isMovie
@@ -3630,10 +4185,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
               url: url,
               format: format,
               title: isMovie
-                  ? movie?.movieName ?? 'Movie'
-                  : episode?.seriesName ?? 'TV episode',
+                  ? movie?.movieName ?? tx('Movie')
+                  : episode?.seriesName ?? tx('TV episode'),
               subtitle: isMovie
-                  ? 'From $providerName'
+                  ? tx('From {0}', [providerName])
                   : 'S${season.toString().padLeft(2, '0')} • '
                       'E${episodeNumber.toString().padLeft(2, '0')} '
                       '${episode?.episodeName ?? ''} • $providerName',
@@ -3643,14 +4198,9 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                   ? null
                   : '${TMDB_BASE_IMAGE_URL}w500$posterPath',
               maxVideoHeight: _downloadResolutionHeight(resolution),
-              headers: downloadHeaders,
-              audioTrack: audioSelection.track,
-              source: OfflineDownloadSource.forSelection(
-                provider: downloadProvider,
-                apiBaseUrl: downloadApiBaseUrl,
-                links: rawDownloadLinks,
-                url: url,
-              ),
+              headers: headers[resolution] ??
+                  VideoUtils.inferVideoHeaders(url) ??
+                  const {},
               contentId: isMovie ? movie?.movieId : episode?.tvId,
               seasonNumber: isMovie ? null : season,
               episodeNumber: isMovie ? null : episodeNumber,
@@ -3659,45 +4209,32 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
               subtitleTrackHeaders: subtitleTrack?.headers ?? const {},
             ),
           );
-      settings.analytics.trackDownload(
-        action: 'enqueue_from_player',
-        mediaType: _analyticsMediaType,
-        outcome: 'success',
-        provider: providerName,
-        quality: resolution,
-      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$resolution download added from $providerName'),
-        ),
-      );
+      showToast(context,
+          tx('{0} download added from {1}', [resolution, providerName]));
     } catch (error) {
-      settings.analytics.trackDownload(
-        action: 'enqueue_from_player',
-        mediaType: _analyticsMediaType,
-        outcome: isAlreadyDownloaded(error) ? 'already_downloaded' : 'error',
-        provider: providerName,
-        quality: resolution,
-        error: error.toString(),
-      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            offlineEnqueueErrorMessage(
-              error,
-              title:
-                  isMovie ? movie?.movieName ?? 'This movie' : 'This episode',
-            ),
-          ),
-        ),
-      );
+      showToast(
+          context,
+          offlineEnqueueErrorMessage(
+            error,
+            title: isMovie
+                ? movie?.movieName ?? tx('This movie')
+                : tx('This episode'),
+          ));
     }
   }
 
   String _providerDisplayName(String? code) {
-    if (code == null || code.trim().isEmpty) return tr('tv_current_provider');
+    if (code == null || code.trim().isEmpty) {
+      return _upgradedLabel ?? widget.sourceLabel ?? tr('tv_current_provider');
+    }
+    if (code == _currentProviderCode && widget.sourceLabel != null) {
+      final known = widget.availableProviders
+              ?.any((provider) => provider.codeName == code) ==
+          true;
+      if (!known) return widget.sourceLabel!;
+    }
     final loadedName = _loadedProviders[code]?.providerName;
     if (loadedName?.isNotEmpty == true) return loadedName!;
     for (final provider
@@ -3709,8 +4246,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
 
   String _currentProviderName() => _providerDisplayName(_currentProviderCode);
 
-  int? _downloadResolutionHeight(String resolution) =>
-      VideoUtils.videoQualityHeight(resolution);
+  int? _downloadResolutionHeight(String resolution) {
+    final match = RegExp(r'(\d{3,4})').firstMatch(resolution);
+    return int.tryParse(match?.group(1) ?? '');
+  }
 
   BetterPlayerSubtitlesSource? _originalSubtitleTrack() {
     BetterPlayerSubtitlesSource? fallback;
@@ -3759,9 +4298,11 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         return _SubtitleSwitcherSheet(
           controller: _betterPlayerController,
           options: options,
+          onSubtitleChosen: () => _language.userChose = true,
           onClose: () => Navigator.pop(sheetContext),
           onTiming: () => then(_showSubtitleTimingAdjuster),
           onSearchOnline: () => then(() {
+            _language.userChose = true;
             _externalSubtitles.showExternalSubtitlesMenu(
               context: context,
               colors: widget.colors,
@@ -3773,6 +4314,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             );
           }),
           onUpload: () => then(() {
+            _language.userChose = true;
             _localSubtitles.showLocalSubtitlesUpload(
               context: context,
               colors: widget.colors,
@@ -4190,7 +4732,9 @@ class _TvSkipButton extends StatelessWidget {
       );
 }
 
-/// Subtitle languages with timing, online search and file upload tools.
+/// Audio and subtitles in one panel, as Netflix has it: soundtracks beside
+/// the subtitle languages when there is more than one soundtrack, and the
+/// subtitle tools (timing, searching online, a file) along the bottom.
 class _SubtitleSwitcherSheet extends StatefulWidget {
   const _SubtitleSwitcherSheet({
     required this.controller,
@@ -4199,7 +4743,11 @@ class _SubtitleSwitcherSheet extends StatefulWidget {
     required this.onTiming,
     required this.onSearchOnline,
     required this.onUpload,
+    this.onSubtitleChosen,
   });
+
+  /// The viewer picked a subtitle (or Off) here: the automatic rule stops.
+  final VoidCallback? onSubtitleChosen;
 
   final BetterPlayerController controller;
   final List<SubtitleOption> options;
@@ -4215,6 +4763,26 @@ class _SubtitleSwitcherSheet extends StatefulWidget {
 class _SubtitleSwitcherSheetState extends State<_SubtitleSwitcherSheet> {
   SubtitleOption? _loadingOption;
 
+  // Tracks reported after the sheet opened show up without reopening it.
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addEventsListener(_onPlayerEvent);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeEventsListener(_onPlayerEvent);
+    super.dispose();
+  }
+
+  void _onPlayerEvent(BetterPlayerEvent e) {
+    if (e.betterPlayerEventType == BetterPlayerEventType.audioTracksChanged ||
+        e.betterPlayerEventType == BetterPlayerEventType.changedAudioTrack) {
+      if (mounted) setState(() {});
+    }
+  }
+
   /// Applies [option], letting the controller fall through to its
   /// same-language tracks when it yields nothing: a track can answer with an
   /// error status, or with something the parser cannot read, and either way the
@@ -4225,11 +4793,10 @@ class _SubtitleSwitcherSheetState extends State<_SubtitleSwitcherSheet> {
   /// nothing left for it to try.
   Future<void> _selectSubtitle(SubtitleOption option) async {
     if (_loadingOption != null) return;
+    widget.onSubtitleChosen?.call();
     final controller = widget.controller;
     if (option.sources.every(controller.subtitlesSourceHasFailed)) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(tr('subtitle_unavailable_pick_another'))),
-      );
+      showToast(context, tr('subtitle_unavailable_pick_another'));
       return;
     }
 
@@ -4310,8 +4877,40 @@ class _SubtitleSwitcherSheetState extends State<_SubtitleSwitcherSheet> {
     );
   }
 
+  List<Widget> _audioRows() {
+    final tracks = widget.controller.betterPlayerAsmsAudioTracks ??
+        const <BetterPlayerAsmsAudioTrack>[];
+    if (tracks.length < 2) return const <Widget>[];
+    return <Widget>[
+      AudioTrackPicker(
+        key: const ValueKey<String>('player-audio-picker'),
+        showTitle: false,
+        tracks: AudioTrackRowData.of(
+            tracks, widget.controller.betterPlayerAsmsAudioTrack),
+        onSelect: (i) {
+          widget.controller.setAudioTrack(tracks[i], byUser: true);
+          widget.onClose();
+        },
+      ),
+    ];
+  }
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 10, 8),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: BetterPlayerPanelColors.of(context).foreground,
+            fontFamily: 'FigtreeBold',
+            fontSize: 16,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final audio = _audioRows();
+    final withAudio = audio.isNotEmpty;
     final subtitles = [
       for (final option in widget.options) _subtitleRow(option)
     ];
@@ -4322,7 +4921,8 @@ class _SubtitleSwitcherSheetState extends State<_SubtitleSwitcherSheet> {
       expand: false,
       snap: true,
       builder: (context, scrollController) => PlayerSheetScaffold(
-        title: tr('player_subtitles'),
+        title:
+            withAudio ? tr('player_audio_subtitles') : tr('player_subtitles'),
         subtitle: tr('choose_subtitle_language'),
         actions: [
           PlayerSheetAction(
@@ -4336,10 +4936,44 @@ class _SubtitleSwitcherSheetState extends State<_SubtitleSwitcherSheet> {
           onSearchOnline: widget.onSearchOnline,
           onUpload: widget.onUpload,
         ),
-        child: ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-          children: subtitles,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (withAudio && constraints.maxWidth >= 560) {
+              Widget column(String title, List<Widget> rows,
+                      {ScrollController? controller}) =>
+                  Expanded(
+                    child: ListView(
+                      controller: controller,
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                      children: [_heading(title), ...rows],
+                    ),
+                  );
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  column(tr('player_audio'), audio),
+                  column(
+                    tr('player_subtitles'),
+                    subtitles,
+                    controller: scrollController,
+                  ),
+                ],
+              );
+            }
+            return ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              children: [
+                if (withAudio) ...[
+                  _heading(tr('player_audio')),
+                  ...audio,
+                  const SizedBox(height: 16),
+                  _heading(tr('player_subtitles')),
+                ],
+                ...subtitles,
+              ],
+            );
+          },
         ),
       ),
     );

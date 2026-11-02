@@ -1,3 +1,4 @@
+import '../sources/source_list.dart' show languageNames;
 import 'genre_ids.dart';
 
 class TVList {
@@ -125,7 +126,6 @@ class TV {
   }
 
   TV.fromMapObject(Map<String, dynamic> map) {
-    dateAdded = map['date_added'] as String?;
     id = map['id'];
     genreIds = parseGenreIds(map['genre_ids']);
     posterPath = map['poster_path'];
@@ -144,8 +144,13 @@ class TV {
 }
 
 class TVDetails {
+  String? firstAirDate;
+  String? originalLanguage;
+  String? posterPath;
   List<dynamic>? runtime;
   String? tagline;
+  String? overview;
+  String? name;
   String? originalTitle;
   String? status;
   bool? inProduction;
@@ -162,8 +167,12 @@ class TVDetails {
   List<Networks>? networks;
 
   TVDetails({
+    this.firstAirDate,
+    this.originalLanguage,
     this.runtime,
     this.tagline,
+    this.overview,
+    this.name,
     this.status,
     this.episodes,
     this.originalTitle,
@@ -181,8 +190,13 @@ class TVDetails {
   });
 
   TVDetails.fromJson(Map<String, dynamic> json) {
+    firstAirDate = json['first_air_date'];
+    originalLanguage = json['original_language'];
+    posterPath = json['poster_path'];
     runtime = json['episode_run_time'];
     tagline = json['tagline'];
+    overview = json['overview'];
+    name = json['name'];
     status = json['status'];
     id = json['id'];
     backdropPath = json['backdrop_path'];
@@ -255,14 +269,15 @@ class Seasons {
   String? overview;
   String? airDate;
   int? episodeCount;
-  Seasons(
-      {this.airDate,
-      this.episodeCount,
-      this.name,
-      this.overview,
-      this.posterPath,
-      this.seasonId,
-      this.seasonNumber});
+  Seasons({
+    this.airDate,
+    this.episodeCount,
+    this.name,
+    this.overview,
+    this.posterPath,
+    this.seasonId,
+    this.seasonNumber,
+  });
   Seasons.fromJson(Map<String, dynamic> json) {
     name = json['name'];
     seasonNumber = json['season_number'];
@@ -320,19 +335,20 @@ class EpisodeList {
   List<EpisodeCrew>? episodeCrew;
   List<EpisodeGuestStars>? episodeGuestStars;
 
-  EpisodeList(
-      {this.airDate,
-      this.runtime,
-      this.episodeNumber,
-      this.name,
-      this.stillPath,
-      this.episodeId,
-      this.episodeCrew,
-      this.overview,
-      this.seasonNumber,
-      this.voteAverage,
-      this.voteCount,
-      this.episodeGuestStars});
+  EpisodeList({
+    this.airDate,
+    this.runtime,
+    this.episodeNumber,
+    this.name,
+    this.stillPath,
+    this.episodeId,
+    this.episodeCrew,
+    this.overview,
+    this.seasonNumber,
+    this.voteAverage,
+    this.voteCount,
+    this.episodeGuestStars,
+  });
   EpisodeList.fromJson(Map<String, dynamic> json) {
     episodeNumber = json['episode_number'];
     name = json['name'];
@@ -388,15 +404,16 @@ class EpisodeCrew {
   String? knownForDepartment;
   String? name;
   String? profilePath;
-  EpisodeCrew(
-      {this.adult,
-      this.department,
-      this.gender,
-      this.id,
-      this.job,
-      this.knownForDepartment,
-      this.name,
-      this.profilePath});
+  EpisodeCrew({
+    this.adult,
+    this.department,
+    this.gender,
+    this.id,
+    this.job,
+    this.knownForDepartment,
+    this.name,
+    this.profilePath,
+  });
   EpisodeCrew.fromJson(Map<String, dynamic> json) {
     department = json['department'];
     job = json['job'];
@@ -429,14 +446,15 @@ class EpisodeGuestStars {
   String? knownForDepartment;
   String? name;
   String? profilePath;
-  EpisodeGuestStars(
-      {this.adult,
-      this.character,
-      this.gender,
-      this.id,
-      this.knownForDepartment,
-      this.name,
-      this.profilePath});
+  EpisodeGuestStars({
+    this.adult,
+    this.character,
+    this.gender,
+    this.id,
+    this.knownForDepartment,
+    this.name,
+    this.profilePath,
+  });
 
   EpisodeGuestStars.fromJson(Map<String, dynamic> json) {
     character = json['character'];
@@ -490,14 +508,26 @@ class ProductionCountries {
 
 class SpokenLanguages {
   String? englishName;
-  SpokenLanguages({this.englishName});
+
+  /// ISO 639-1 code ("de"), for the name in the app language (4.7.1).
+  String? iso6391;
+  SpokenLanguages({this.englishName, this.iso6391});
   SpokenLanguages.fromJson(Map<String, dynamic> json) {
     englishName = json['english_name'];
+    iso6391 = json['iso_639_1'];
   }
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
     data['english_name'] = englishName;
+    if (iso6391 != null) data['iso_639_1'] = iso6391;
     return data;
+  }
+
+  /// The language's name in the app language when known, else TMDB's
+  /// English name.
+  String? get displayName {
+    final code = iso6391?.toLowerCase();
+    return (code == null ? null : languageNames[code]) ?? englishName;
   }
 }
 

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
+import '../../l10n/tx.dart';
 
 import '../../catalog/home_feed_controller.dart';
+import '../../desktop/platform.dart';
 import '../../models/default_home.dart';
 
 /// The phone's bottom-bar destinations. [id] is what analytics and the
@@ -10,35 +12,47 @@ enum MobileTab {
   newAndHot('new'),
   discover('discover'),
   search('search'),
-  mine('mine');
+  addons('addons'),
+  library('library'),
+  mine('mine'),
+  settings('settings'),
+  statistics('statistics'),
+
+  /// 4.8.0: the PC's local files library. Never on Android.
+  local('local');
 
   const MobileTab(this.id);
 
   final String id;
 
+  /// The tabs this platform has: [local] only on the PC.
+  static List<MobileTab> get available => <MobileTab>[
+    for (final t in values)
+      if (isDesktop || !{local, library, settings, statistics}.contains(t)) t,
+  ];
+
   static MobileTab? fromId(String? id) {
-    for (final tab in values) {
+    for (final tab in available) {
       if (tab.id == id) return tab;
     }
     return null;
   }
 
   static MobileTab forDefault(DefaultHome home) => switch (home) {
-        DefaultHome.home ||
-        DefaultHome.homeMovies ||
-        DefaultHome.homeSeries =>
-          MobileTab.home,
-        DefaultHome.search => MobileTab.search,
-        DefaultHome.mine => MobileTab.mine,
-      };
+    DefaultHome.home ||
+    DefaultHome.homeMovies ||
+    DefaultHome.homeSeries => MobileTab.home,
+    DefaultHome.search => MobileTab.search,
+    DefaultHome.mine => MobileTab.mine,
+  };
 }
 
 /// Home's filter when the app opens on [home].
 HomeFilter homeFilterForDefault(DefaultHome home) => switch (home) {
-      DefaultHome.homeMovies => HomeFilter.movies,
-      DefaultHome.homeSeries => HomeFilter.series,
-      _ => HomeFilter.all,
-    };
+  DefaultHome.homeMovies => HomeFilter.movies,
+  DefaultHome.homeSeries => HomeFilter.series,
+  _ => HomeFilter.all,
+};
 
 /// Which tab is showing, and what each tab does when its button is pressed
 /// again: back to the top first, then back to how it started.
@@ -47,6 +61,9 @@ class MobileTabController extends ChangeNotifier {
     required MobileTab initial,
     this.initialHomeFilter = HomeFilter.all,
   }) : _current = initial;
+
+  /// The app's main tab bar, for PC shortcuts (Ctrl+F opens Search).
+  static MobileTabController? primary;
 
   MobileTab _current;
   MobileTab get current => _current;
@@ -69,7 +86,7 @@ class MobileTabController extends ChangeNotifier {
   ScrollController scrollController(MobileTab tab) =>
       _scrollControllers.putIfAbsent(
         tab,
-        () => ScrollController(debugLabel: 'MobileTab ${tab.id}'),
+        () => ScrollController(debugLabel: tx('MobileTab {0}', [tab.id])),
       );
 
   /// Shows [tab]; pressing the one already showing calls [reselect].
@@ -95,7 +112,8 @@ class MobileTabController extends ChangeNotifier {
   /// it: Home back to All, Search cleared.
   void reselect() {
     final controller = _scrollControllers[_current];
-    final scrolled = controller != null &&
+    final scrolled =
+        controller != null &&
         controller.positions.any(
           (position) => position.pixels > position.minScrollExtent + 1,
         );
@@ -141,4 +159,18 @@ class MobileTabScope extends InheritedNotifier<MobileTabController> {
 
   static MobileTabController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<MobileTabScope>()?.notifier;
+}
+
+/// Marks the tabs shown beside the PC's labelled sidebar, which already
+/// carries the brand and the page names: a tab's own bar then drops its
+/// wordmark and folds its filters into a single toolbar row.
+class DesktopSidebarScope extends InheritedWidget {
+  const DesktopSidebarScope({required super.child, super.key});
+
+  /// Whether [context] sits beside the PC sidebar.
+  static bool shown(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopSidebarScope>() != null;
+
+  @override
+  bool updateShouldNotify(DesktopSidebarScope oldWidget) => false;
 }

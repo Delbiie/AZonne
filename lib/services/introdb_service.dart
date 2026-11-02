@@ -7,11 +7,33 @@ import 'package:http/http.dart' as http;
 enum IntroDbSegmentType { intro, recap, credits, preview }
 
 class IntroDbSegment {
-  const IntroDbSegment({required this.type, required this.startMs, this.endMs});
+  const IntroDbSegment(
+      {required this.type,
+      required this.startMs,
+      this.endMs,
+      this.source = 'introdb'});
 
   final IntroDbSegmentType type;
   final int startMs;
   final int? endMs;
+
+  /// Where the range came from: introdb, aniskip, chapters, learned or
+  /// estimate (4.7.0 item I). Estimates are never skipped by themselves.
+  final String source;
+
+  @override
+  bool operator ==(Object other) =>
+      other is IntroDbSegment &&
+      other.type == type &&
+      other.startMs == startMs &&
+      other.endMs == endMs &&
+      other.source == source;
+
+  @override
+  int get hashCode => Object.hash(type, startMs, endMs, source);
+
+  @override
+  String toString() => '${type.name}[$source] $startMs-${endMs ?? 'end'}';
 }
 
 class IntroDbTimings {
@@ -28,7 +50,7 @@ class IntroDbService {
         _ownsClient = client == null;
 
   static final Uri _mediaEndpoint = Uri.parse(
-    'https://api.theintrodb.org/v4/media',
+    'https://api.theintrodb.org/v3/media',
   );
 
   final http.Client _client;

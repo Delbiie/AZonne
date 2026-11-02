@@ -41,12 +41,17 @@ class PlayerWatchLayout extends StatelessWidget {
     required this.video,
     required this.slivers,
     this.controller,
+    this.onSwipeDown,
     super.key,
   });
 
   final Widget video;
   final List<Widget> slivers;
   final ScrollController? controller;
+
+  /// 4.5.1 item 4: dragging the video down shrinks it into the mini player
+  /// (null: no gesture).
+  final VoidCallback? onSwipeDown;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,15 @@ class PlayerWatchLayout extends StatelessWidget {
               color: Colors.black,
               child: Padding(
                 padding: EdgeInsets.only(top: padding.top),
-                child: AspectRatio(aspectRatio: 16 / 9, child: video),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: onSwipeDown == null
+                      ? video
+                      : WatchVideoSwipeDown(
+                          onSwipeDown: onSwipeDown!,
+                          child: video,
+                        ),
+                ),
               ),
             ),
             Expanded(
@@ -85,6 +98,98 @@ class PlayerWatchLayout extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The portrait video follows a downward drag (it slides and shrinks a
+/// little, like YouTube's); let go past [distance] or flung down and
+/// [onSwipeDown] runs, else it springs back. Taps, double taps and the
+/// controls' own side strips still reach the player: only a vertical drag
+/// that starts on the video is taken.
+class WatchVideoSwipeDown extends StatefulWidget {
+  const WatchVideoSwipeDown({
+    required this.onSwipeDown,
+    required this.child,
+    super.key,
+  });
+
+  final VoidCallback onSwipeDown;
+  final Widget child;
+
+  static const distance = 72.0;
+  static const velocity = 700.0;
+
+  @override
+  State<WatchVideoSwipeDown> createState() => _WatchVideoSwipeDownState();
+}
+
+class _WatchVideoSwipeDownState extends State<WatchVideoSwipeDown>
+    with SingleTickerProviderStateMixin {
+  // Made in initState, not lazily: a lazy controller first touched in
+  // dispose (no drag ever happened) looks up TickerMode on a deactivated
+  // element and throws.
+  late final AnimationController _back;
+  double _dy = 0;
+  double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _back = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    )..addListener(() => setState(() => _dy = _from * (1 - _back.value)));
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  void _update(DragUpdateDetails d) {
+    _back.stop();
+    setState(() => _dy = (_dy + d.delta.dy).clamp(0.0, 240.0));
+  }
+
+  void _end(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final fire =
+        _dy > WatchVideoSwipeDown.distance || v > WatchVideoSwipeDown.velocity;
+    if (fire) {
+      setState(() => _dy = 0);
+      widget.onSwipeDown();
+      return;
+    }
+    _springBack();
+  }
+
+  void _springBack() {
+    if (!mounted || _dy == 0) return;
+    _from = _dy;
+    unawaited(_back.forward(from: 0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = (_dy / 240).clamp(0.0, 1.0);
+    return GestureDetector(
+      key: const ValueKey<String>('watch-video-swipe-down'),
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: _update,
+      onVerticalDragEnd: _end,
+      // A drag the arena took away (another recogniser won, the route
+      // changed) springs back; it never collapses the player.
+      onVerticalDragCancel: _springBack,
+      child: Transform.translate(
+        offset: Offset(0, _dy * .6),
+        child: Transform.scale(
+          scale: 1 - .25 * t,
+          alignment: Alignment.topCenter,
+          child: widget.child,
         ),
       ),
     );
@@ -850,14 +955,14 @@ class WatchEpisodeTile extends StatelessWidget {
                                   ),
                                 ),
                               if (current)
-                                const DecoratedBox(
+                                DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Color(0x8C000000),
+                                    color: const Color(0x8C000000),
                                     borderRadius: BorderRadius.all(
                                       Radius.circular(AppRadii.card),
                                     ),
                                   ),
-                                  child: Center(
+                                  child: const Center(
                                     child: NowPlayingBars(color: Colors.white),
                                   ),
                                 )
@@ -944,7 +1049,7 @@ class WatchProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
+      borderRadius: BorderRadius.vertical(
         bottom: Radius.circular(AppRadii.card),
       ),
       child: LinearProgressIndicator(

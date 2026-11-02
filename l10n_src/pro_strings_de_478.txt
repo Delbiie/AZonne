@@ -1,0 +1,4 @@
+en: Fixes in 4.7.8
+de: Korrekturen in 4.7.8
+en: Controllers: a PS5 DualSense or PS4 controller over Bluetooth or USB is now read directly on the PC, so buttons, triggers and sticks respond reliably and keep working after sleep, reconnecting or switching windows; held directions speed up, the D-pad no longer gets stuck where a page has nothing to select, and on Android the D-pad and L2 / R2 also work when the phone reports them as axes.
+de: Controller: Ein PS5-DualSense- oder PS4-Controller über Bluetooth oder USB wird am PC jetzt direkt gelesen, sodass Tasten, Trigger und Sticks zuverlässig reagieren und auch nach Standby, erneutem Verbinden oder Fensterwechsel funktionieren; gehaltene Richtungen werden schneller, das Steuerkreuz bleibt nicht mehr hängen, wo eine Seite nichts zum Auswählen hat, und unter Android funktionieren Steuerkreuz sowie L2 / R2 auch, wenn das Gerät sie als Achsen meldet.

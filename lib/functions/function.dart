@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../constants/app_constants.dart';
-import '../services/analytics_service.dart';
 
 String episodeSeasonFormatter(int episodeNumber, int seasonNumber) {
   String formattedSeason =
@@ -16,6 +15,8 @@ String episodeSeasonFormatter(int episodeNumber, int seasonNumber) {
 }
 
 Future<void> requestNotificationPermissions() async {
+  // Windows shows notifications without a runtime permission.
+  if (!Platform.isAndroid && !Platform.isIOS) return;
   final PermissionStatus status = await Permission.notification.status;
   if (!status.isGranted && !status.isPermanentlyDenied) {
     await Permission.notification.request();
@@ -102,14 +103,6 @@ void fileDelete() async {
   }
 }
 
-int totalStreamingDuration = 0; // Keep track of the total streaming duration
-
-// Function to update and log the aggregate streaming duration
-void updateAndLogTotalStreamingDuration(int durationInSeconds) {
-  totalStreamingDuration += durationInSeconds;
-  AnalyticsService.instance.trackStreamingDuration(totalStreamingDuration);
-}
-
 String generateCacheKey() {
   Random random = Random();
 
@@ -181,12 +174,42 @@ int createUniqueId() {
 }
 
 const Map<String, String> _searchAccentMap = {
-  'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', 'ā': 'a',
-  'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'ē': 'e',
-  'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ī': 'i',
-  'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', 'ø': 'o', 'ō': 'o',
-  'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u',
-  'ñ': 'n', 'ç': 'c', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ý': 'y', 'ÿ': 'y',
+  'á': 'a',
+  'à': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'ã': 'a',
+  'å': 'a',
+  'ā': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'ē': 'e',
+  'í': 'i',
+  'ì': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ī': 'i',
+  'ó': 'o',
+  'ò': 'o',
+  'ô': 'o',
+  'ö': 'o',
+  'õ': 'o',
+  'ø': 'o',
+  'ō': 'o',
+  'ú': 'u',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ū': 'u',
+  'ñ': 'n',
+  'ç': 'c',
+  'ß': 'ss',
+  'æ': 'ae',
+  'œ': 'oe',
+  'ý': 'y',
+  'ÿ': 'y',
 };
 
 /// Folds text for tolerant searching: lowercase, strips accents, and

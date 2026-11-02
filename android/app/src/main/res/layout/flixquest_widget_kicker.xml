@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app hero card's kicker: the FlixQuest mark in the accent, then the label in caps. -->
+<!-- The app hero card's kicker: the AZonne mark in the accent, then the label in caps. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -17,5 +17,5 @@
 
     <ImageView
         android:id="@+id/widget_eyebrow"
-        style="@style/FlixQuestWidgetText" />
+        style="@style/AZonneWidgetText" />
 </LinearLayout>

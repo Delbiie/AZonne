@@ -3,96 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('TV effect overrides', () {
-    OccasionalEffect parse(Map<String, dynamic> json) =>
-        OccasionalEffect.fromJson(json,
-            presetType: OccasionalEffectType.confetti);
-
-    test('TV values differ while mobile keeps shared values after caching', () {
-      final catalog = OccasionalThemeCatalog.fromJson(<String, dynamic>{
-        'enabled': true,
-        'themes': <Object>[
-          <String, dynamic>{
-            'id': 'new_year',
-            'enabled': true,
-            'effect': <String, dynamic>{
-              'enabled': true,
-              'type': 'confetti',
-              'density': 32,
-              'speed': 1.2,
-              'opacity': .8,
-              'tv_density': 10,
-              'tv_speed': .5,
-              'tv_opacity': .4,
-              'colors': <String>['#112233'],
-            },
-          },
-        ],
-      });
-      final cached =
-          OccasionalThemeCatalog.fromJsonString(catalog.toJsonString());
-      final effect = cached.themes.single.effect;
-      final mobile = effect.forDevice(television: false);
-      final tv = effect.forDevice(television: true);
-      expect(mobile.density, 32);
-      expect(mobile.speed, 1.2);
-      expect(mobile.opacity, .8);
-      expect(tv.density, 10);
-      expect(tv.speed, .5);
-      expect(tv.opacity, .4);
-      expect(tv.enabled, mobile.enabled);
-      expect(tv.type, mobile.type);
-      expect(tv.colors, mobile.colors);
-    });
-
-    test('each omitted or invalid override inherits its shared value', () {
-      for (final overrides in <Map<String, dynamic>>[
-        <String, dynamic>{},
-        <String, dynamic>{'tv_speed': .5},
-        <String, dynamic>{
-          'tv_density': 'invalid',
-          'tv_speed': 'NaN',
-          'tv_opacity': double.infinity,
-        },
-        <String, dynamic>{
-          'tv_density': null,
-          'tv_speed': null,
-          'tv_opacity': null,
-        },
-      ]) {
-        final effect = parse(<String, dynamic>{
-          'density': 35,
-          'speed': 1.4,
-          'opacity': .7,
-          ...overrides,
-        });
-        final tv = effect.forDevice(television: true);
-        expect(tv.density, 35);
-        expect(tv.speed, overrides['tv_speed'] == .5 ? .5 : 1.4);
-        expect(tv.opacity, .7);
-        if (overrides['tv_speed'] != .5) {
-          expect(effect.toJson().keys, isNot(contains('tv_speed')));
-        }
-      }
-    });
-
-    test('TV values respect particle cost and animation bounds', () {
-      for (final high in <bool>[false, true]) {
-        final tv = parse(<String, dynamic>{
-          'tv_density': high ? 10000 : -1,
-          'tv_speed': high ? 20 : -1,
-          'tv_opacity': high ? 20 : -1,
-        }).forDevice(television: true);
-        expect(tv.density, high ? 80 : 4);
-        expect(tv.speed, high ? 3 : .2);
-        expect(tv.opacity, high ? 1 : .1);
-      }
-    });
-  });
-
   group('OccasionalTheme', () {
     test('uses built-in Christmas palette and effect type', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'christmas',
         'logo_url': 'https://example.com/christmas.png',
@@ -108,7 +21,7 @@ void main() {
     });
 
     test('uses Ethiopian New Year preset and palette overrides', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'ethiopian_new_year',
         'primary_color': '#123456',
@@ -124,7 +37,7 @@ void main() {
     });
 
     test('uses the Easter candy and egg effect', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'easter',
         'effect': <String, dynamic>{'enabled': true},
@@ -143,7 +56,7 @@ void main() {
         final theme = OccasionalTheme.fromJson(<String, dynamic>{
           'enabled': true,
           'id': entry.$1,
-          'effect': <String, dynamic>{
+          'effect': const <String, dynamic>{
             'enabled': true,
             'type': 'petals',
           },
@@ -154,7 +67,7 @@ void main() {
     });
 
     test('honors activation windows and rejects invalid windows', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'christmas',
         'starts_at': '2026-12-01T00:00:00Z',
@@ -165,7 +78,7 @@ void main() {
       expect(theme.isActiveAt(DateTime.utc(2026, 12, 25)), isTrue);
       expect(theme.isActiveAt(DateTime.utc(2027, 1, 8)), isFalse);
       expect(
-        OccasionalTheme.fromJson(<String, dynamic>{
+        OccasionalTheme.fromJson(const <String, dynamic>{
           'enabled': true,
           'id': 'broken',
           'starts_at': 'not-a-date',
@@ -173,7 +86,7 @@ void main() {
         isFalse,
       );
       expect(
-        OccasionalTheme.fromJson(<String, dynamic>{
+        OccasionalTheme.fromJson(const <String, dynamic>{
           'enabled': true,
           'id': 'reversed',
           'starts_at': '2027-01-01T00:00:00Z',
@@ -184,7 +97,7 @@ void main() {
     });
 
     test('clamps effect cost and accepts custom colors', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'custom',
         'colors': <String>['#7B1FA2', '#00897B'],
@@ -209,10 +122,10 @@ void main() {
     });
 
     test('builds an unknown occasion from a two-color remote palette', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'flixquest_anniversary',
-        'display_name': 'FlixQuest Anniversary',
+        'display_name': 'AZonne Anniversary',
         'colors': <String>['#7B1FA2', '#00897B'],
         'effect': <String, dynamic>{
           'enabled': true,
@@ -231,12 +144,12 @@ void main() {
     });
 
     test('requires two distinct colors for an enabled unknown occasion', () {
-      final missingColor = OccasionalTheme.fromJson(<String, dynamic>{
+      final missingColor = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'unknown_event',
         'colors': <String>['#7B1FA2'],
       });
-      final repeatedColor = OccasionalTheme.fromJson(<String, dynamic>{
+      final repeatedColor = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'another_event',
         'primary_color': '#00897B',
@@ -250,7 +163,7 @@ void main() {
     });
 
     test('custom occasions support every existing theme capability', () {
-      final theme = OccasionalTheme.fromJson(<String, dynamic>{
+      final theme = OccasionalTheme.fromJson(const <String, dynamic>{
         'enabled': true,
         'id': 'custom_festival',
         'display_name': 'Custom Festival',

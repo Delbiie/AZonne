@@ -1,4 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../mobile/widgets/decode_size.dart';
+import '../../l10n/tx.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,12 +12,13 @@ import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../mobile/widgets/page_kit.dart';
 import '../../provider/offline_download_provider.dart';
-import '../../services/analytics_service.dart';
 import '../../services/offline_download_service.dart';
 import '../../ui_components/app_ui_components.dart';
 import 'offline_player_screen.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../../widgets/playback_action.dart';
+
+import '../../l10n/number_format.dart';
+import '../../design/toast.dart';
 
 class DownloadsScreen extends StatelessWidget {
   const DownloadsScreen({super.key, this.embedded = false});
@@ -32,28 +35,61 @@ class DownloadsScreen extends StatelessWidget {
       onRefresh: provider.refresh,
       child: provider.downloads.isEmpty
           ? _EmptyDownloads(loading: provider.loading)
-          : CustomScrollView(
-              slivers: <Widget>[
-                SliverReadableWidth(
+          : LayoutBuilder(builder: (context, box) {
+              final gutter = AppSpace.gutter(context);
+              final pad = EdgeInsets.fromLTRB(
+                gutter,
+                embedded ? 20 : 12,
+                gutter,
+                112 + MediaQuery.paddingOf(context).bottom,
+              );
+              final items = provider.downloads;
+              // PC: cards in columns (about 620 px each) instead of one
+              // readable-width list in the middle of the screen.
+              final cols = box.maxWidth >= AppBreakpoints.wide
+                  ? ((box.maxWidth - 2 * gutter + 16) / 636).floor().clamp(2, 4)
+                  : 1;
+              if (cols == 1) {
+                return CustomScrollView(
                   slivers: <Widget>[
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpace.gutter(context),
-                        embedded ? 20 : 12,
-                        AppSpace.gutter(context),
-                        112 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      sliver: SliverList.separated(
-                        itemCount: provider.downloads.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) =>
-                            _DownloadCard(download: provider.downloads[index]),
-                      ),
+                    SliverReadableWidth(
+                      slivers: <Widget>[
+                        SliverPadding(
+                          padding: pad,
+                          sliver: SliverList.separated(
+                            itemCount: items.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) =>
+                                _DownloadCard(download: items[index]),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
+                );
+              }
+              final rows = (items.length + cols - 1) ~/ cols;
+              return ListView.separated(
+                key: const ValueKey<String>('downloads-wide'),
+                padding: pad,
+                itemCount: rows,
+                separatorBuilder: (_, __) => const SizedBox(height: 16),
+                itemBuilder: (context, r) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (var c = 0; c < cols; c++) ...<Widget>[
+                      if (c > 0) const SizedBox(width: 16),
+                      Expanded(
+                        child: r * cols + c < items.length
+                            ? _DownloadCard(download: items[r * cols + c])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ),
+              );
+            }),
     );
 
     if (embedded) {
@@ -70,9 +106,6 @@ class DownloadsScreen extends StatelessWidget {
               ),
             ),
             if (provider.error != null) _ErrorBanner(message: provider.error!),
-            RemoteHostedAdsBanner(
-              placement: 'downloads',
-            ),
             Expanded(child: content),
           ],
         ),
@@ -81,13 +114,10 @@ class DownloadsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: palette.page,
-      appBar: PageAppBar(title: tr('downloads'), contentWidth: 760),
+      appBar: PageAppBar(title: tr('downloads')),
       body: Column(
         children: [
           if (provider.error != null) _ErrorBanner(message: provider.error!),
-          RemoteHostedAdsBanner(
-            placement: 'downloads',
-          ),
           Expanded(child: content),
         ],
       ),
@@ -125,7 +155,7 @@ class _EmptyDownloads extends StatelessWidget {
             _localized(
               context,
               'downloads_empty_hint',
-              'Download a movie or episode from its details page to watch it offline.',
+              tx('Download a movie or episode from its details page to watch it offline.'),
             ),
             textAlign: TextAlign.center,
             style: AppType.body.copyWith(color: palette.mutedText),
@@ -196,11 +226,6 @@ class _DownloadCard extends StatelessWidget {
                           icon: PhosphorIcons.gauge(),
                           label: download.quality,
                         ),
-                        if (download.audioTrackName?.isNotEmpty == true)
-                          _DownloadMetadata(
-                            icon: PhosphorIcons.speakerHigh(),
-                            label: download.audioTrackName!,
-                          ),
                         _DownloadMetadata(
                           icon: PhosphorIcons.hardDrive(),
                           label: _totalSizeText(download),
@@ -219,8 +244,9 @@ class _DownloadCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Text(
                             export.progress == null
-                                ? 'Preparing export…'
-                                : 'Preparing export ${export.progress}%',
+                                ? tx('Preparing export…')
+                                : tx(
+                                    'Preparing export {0}%', [export.progress]),
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
@@ -272,7 +298,7 @@ class _DownloadCard extends StatelessWidget {
                           Text(
                             download.networkRateBytesPerSecond > 0
                                 ? '${_formatBytes(download.networkRateBytesPerSecond.round())}/s'
-                                : 'Starting…',
+                                : tx('Starting…'),
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
@@ -299,19 +325,14 @@ class _DownloadCard extends StatelessWidget {
     final downloaded = _formatBytes(item.bytesDownloaded);
     if (item.isComplete) return downloaded;
     if (item.progress > 0) {
-      return '${item.progress.toStringAsFixed(0)}%  •  $downloaded downloaded';
+      return tx('{0}%  •  {1} downloaded',
+          [item.progress.toLocalFixed(0), downloaded]);
     }
-    return '$downloaded downloaded';
+    return tx('{0} downloaded', [downloaded]);
   }
 
   Future<void> _playOffline(BuildContext context) =>
       PlaybackAction.run(context, () async {
-        AnalyticsService.instance.trackDownload(
-          action: 'play_offline',
-          mediaType: download.mediaType,
-          outcome: 'started',
-          quality: download.quality,
-        );
         await Navigator.push(
           context,
           MaterialPageRoute(
@@ -368,6 +389,7 @@ class _Poster extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url!,
                 fit: BoxFit.cover,
+                memCacheWidth: decodeWidth(context, 76),
                 placeholder: (_, __) => const AppCachedImagePlaceholder(),
                 errorWidget: (_, __, ___) => fallback,
               ),
@@ -387,35 +409,35 @@ class _StatusChip extends StatelessWidget {
     final error = Theme.of(context).colorScheme.error;
     final (label, color) = switch (download.state) {
       OfflineDownloadState.completed => (
-          _localized(context, 'download_status_completed', 'Downloaded'),
+          _localized(context, 'download_status_completed', tx('Downloaded')),
           palette.mutedText
         ),
       OfflineDownloadState.downloading => (
-          _localized(context, 'download_status_downloading', 'Downloading'),
+          _localized(context, 'download_status_downloading', tx('Downloading')),
           palette.mutedText
         ),
       OfflineDownloadState.queued => (
-          _localized(context, 'download_status_queued', 'Queued'),
+          _localized(context, 'download_status_queued', tx('Queued')),
           palette.mutedText
         ),
       OfflineDownloadState.stopped => (
-          _localized(context, 'download_status_stopped', 'Paused'),
+          _localized(context, 'download_status_stopped', tx('Paused')),
           palette.mutedText
         ),
       OfflineDownloadState.failed => (
-          _localized(context, 'download_status_failed', 'Failed'),
+          _localized(context, 'download_status_failed', tx('Failed')),
           error
         ),
       OfflineDownloadState.removing => (
-          _localized(context, 'download_status_removing', 'Removing'),
+          _localized(context, 'download_status_removing', tx('Removing')),
           palette.mutedText
         ),
       OfflineDownloadState.restarting => (
-          _localized(context, 'download_status_restarting', 'Restarting'),
+          _localized(context, 'download_status_restarting', tx('Restarting')),
           palette.mutedText
         ),
       OfflineDownloadState.unknown => (
-          _localized(context, 'download_status_unknown', 'Unknown'),
+          _localized(context, 'download_status_unknown', tx('Unknown')),
           palette.mutedText
         ),
     };
@@ -451,7 +473,7 @@ class _DownloadActions extends StatelessWidget {
     final palette = AppPalette.of(context);
     return IconButton(
       key: ValueKey('download-actions-${download.id}'),
-      tooltip: 'Download options',
+      tooltip: tx('Download options'),
       style: IconButton.styleFrom(
         backgroundColor: palette.idleFill,
         foregroundColor: palette.mutedText,
@@ -465,20 +487,16 @@ class _DownloadActions extends StatelessWidget {
         switch (action) {
           case _DownloadAction.pause:
             await provider.pause(download.id);
-            if (context.mounted) _track(context, 'pause', 'success');
           case _DownloadAction.resume:
             await provider.resume(download.id);
-            if (context.mounted) _track(context, 'resume', 'success');
           case _DownloadAction.retry:
             await provider.retry(download.id);
-            if (context.mounted) _track(context, 'retry', 'success');
           case _DownloadAction.openExternal:
             if (context.mounted) await _openExternal(context, provider);
           case _DownloadAction.saveCopy:
             if (context.mounted) await _saveCopy(context, provider);
           case _DownloadAction.delete:
             await provider.remove(download.id);
-            if (context.mounted) _track(context, 'delete', 'success');
           case null:
             break;
         }
@@ -508,7 +526,7 @@ class _DownloadActions extends StatelessWidget {
       context,
       analyticsAction: 'save_copy',
       operation: () => provider.saveCopy(download.id),
-      successMessage: 'Video copy saved',
+      successMessage: tx('Video copy saved'),
     );
   }
 
@@ -520,50 +538,21 @@ class _DownloadActions extends StatelessWidget {
   }) async {
     try {
       final completed = await operation();
-      if (context.mounted) _track(context, analyticsAction, 'success');
       if (completed && successMessage != null && context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(successMessage)));
+        showToast(context, successMessage);
       }
     } catch (error) {
-      if (context.mounted) {
-        _track(
-          context,
-          analyticsAction,
-          'error',
-          // Analytics truncates long errors; keep the code and the cause.
-          error: error is PlatformException
-              ? '${error.code}: ${error.details ?? error.message}'
-              : error,
-        );
-      }
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_exportErrorMessage(error))));
+      showToast(context, _exportErrorMessage(error));
     }
-  }
-
-  void _track(
-    BuildContext context,
-    String action,
-    String outcome, {
-    Object? error,
-  }) {
-    AnalyticsService.instance.trackDownload(
-      action: action,
-      mediaType: download.mediaType,
-      outcome: outcome,
-      quality: download.quality,
-      error: error?.toString(),
-    );
   }
 }
 
 enum _DownloadAction { pause, resume, retry, openExternal, saveCopy, delete }
 
 String _exportErrorMessage(Object error) => error is PlatformException
-    ? error.message ?? 'Could not prepare this video.'
-    : 'Could not prepare this video.';
+    ? error.message ?? tx('Could not prepare this video.')
+    : tx('Could not prepare this video.');
 
 class _DownloadActionsSheet extends StatelessWidget {
   const _DownloadActionsSheet({required this.download});
@@ -625,16 +614,17 @@ class _DownloadActionsSheet extends StatelessWidget {
             if (download.isComplete) ...[
               _DownloadActionTile(
                 icon: PhosphorIcons.playCircle(PhosphorIconsStyle.fill),
-                title: 'Open with another player',
-                subtitle: 'Choose any compatible video player on this device',
+                title: tx('Open with another player'),
+                subtitle:
+                    tx('Choose any compatible video player on this device'),
                 onTap: () =>
                     Navigator.pop(context, _DownloadAction.openExternal),
               ),
               const SizedBox(height: 10),
               _DownloadActionTile(
                 icon: PhosphorIcons.folderOpen(PhosphorIconsStyle.bold),
-                title: 'Save a copy',
-                subtitle: 'Choose a folder using your device file explorer',
+                title: tx('Save a copy'),
+                subtitle: tx('Choose a folder using your device file explorer'),
                 onTap: () => Navigator.pop(context, _DownloadAction.saveCopy),
               ),
               const SizedBox(height: 10),
@@ -642,22 +632,22 @@ class _DownloadActionsSheet extends StatelessWidget {
             if (download.isActive)
               _DownloadActionTile(
                 icon: PhosphorIcons.pause(PhosphorIconsStyle.fill),
-                title: 'Pause download',
-                subtitle: 'You can continue from the same point later',
+                title: tx('Pause download'),
+                subtitle: tx('You can continue from the same point later'),
                 onTap: () => Navigator.pop(context, _DownloadAction.pause),
               ),
             if (download.state == OfflineDownloadState.stopped)
               _DownloadActionTile(
                 icon: PhosphorIcons.play(PhosphorIconsStyle.fill),
-                title: 'Resume download',
-                subtitle: 'Continue saving this video',
+                title: tx('Resume download'),
+                subtitle: tx('Continue saving this video'),
                 onTap: () => Navigator.pop(context, _DownloadAction.resume),
               ),
             if (download.state == OfflineDownloadState.failed)
               _DownloadActionTile(
                 icon: PhosphorIcons.arrowClockwise(PhosphorIconsStyle.bold),
-                title: 'Retry download',
-                subtitle: 'Try downloading this video again',
+                title: tx('Retry download'),
+                subtitle: tx('Try downloading this video again'),
                 onTap: () => Navigator.pop(context, _DownloadAction.retry),
               ),
             if (download.isActive ||
@@ -666,17 +656,17 @@ class _DownloadActionsSheet extends StatelessWidget {
               const SizedBox(height: 10),
             _DownloadActionTile(
               icon: PhosphorIcons.trash(PhosphorIconsStyle.bold),
-              title: 'Delete download',
+              title: tx('Delete download'),
               subtitle: download.isComplete
-                  ? 'Remove the saved video from this device'
-                  : 'Cancel and remove downloaded data',
+                  ? tx('Remove the saved video from this device')
+                  : tx('Cancel and remove downloaded data'),
               destructive: true,
               onTap: () => Navigator.pop(context, _DownloadAction.delete),
             ),
             const SizedBox(height: 14),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(_localized(context, 'cancel', 'Cancel')),
+              child: Text(_localized(context, 'cancel', tx('Cancel'))),
             ),
           ],
         ),
@@ -764,7 +754,7 @@ class _DownloadActionTile extends StatelessWidget {
 
 String _totalSizeText(OfflineDownload download) {
   final total = download.totalBytes;
-  if (total <= 0) return 'Calculating size';
+  if (total <= 0) return tx('Calculating size');
   final prefix = download.totalBytesIsEstimated ? '~' : '';
   return '$prefix${_formatBytes(total)}';
 }
@@ -772,10 +762,10 @@ String _totalSizeText(OfflineDownload download) {
 String _formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   final kb = bytes / 1024;
-  if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
+  if (kb < 1024) return tx('{0} KB', [kb.toLocalFixed(1)]);
   final mb = kb / 1024;
-  if (mb < 1024) return '${mb.toStringAsFixed(1)} MB';
-  return '${(mb / 1024).toStringAsFixed(2)} GB';
+  if (mb < 1024) return tx('{0} MB', [mb.toLocalFixed(1)]);
+  return tx('{0} GB', [(mb / 1024).toLocalFixed(2)]);
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -794,7 +784,7 @@ class _ErrorBanner extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: context.read<OfflineDownloadProvider>().refresh,
-          child: Text(_localized(context, 'retry', 'Retry')),
+          child: Text(_localized(context, 'retry', tx('Retry'))),
         ),
       ],
     );

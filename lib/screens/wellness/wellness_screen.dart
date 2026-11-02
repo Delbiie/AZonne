@@ -1,6 +1,11 @@
+import '../../desktop/experience/adaptive_sheet.dart';
+import 'widgets/statistics_artwork.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -28,6 +33,9 @@ import '../../ui_components/app_ui_components.dart';
 import '../../widgets/wellness_charts.dart';
 import 'widgets/insights_dashboard.dart';
 
+import '../../l10n/number_format.dart';
+import '../../design/toast.dart';
+
 class WellnessScreen extends StatefulWidget {
   const WellnessScreen({super.key});
 
@@ -53,7 +61,6 @@ class _WellnessScreenState extends State<WellnessScreen> {
       backgroundColor: palette.page,
       appBar: PageAppBar(
         title: tr('ins_title'),
-        contentWidth: 920,
         actions: [
           IconButton(
             tooltip: tr('ins_options'),
@@ -76,7 +83,9 @@ class _WellnessScreenState extends State<WellnessScreen> {
             backgroundColor: palette.raisedSurface,
             onRefresh: wellness.canSync ? wellness.syncNow : wellness.reload,
             child: AppResponsiveContent(
-              maxWidth: 920,
+              maxWidth: isDesktop
+                  ? (DesktopExperience.of(context).isTv ? 1600 : 1320)
+                  : 920,
               padding: EdgeInsets.zero,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -93,9 +102,7 @@ class _WellnessScreenState extends State<WellnessScreen> {
                   children: [
                     if (wellness.shouldOfferGuestMerge)
                       _GuestMergeCard(provider: wellness),
-                    _InsightsToolbar(
-                      provider: wellness,
-                    ),
+                    _InsightsToolbar(provider: wellness),
                     const SizedBox(height: 18),
                     if (insights.isEmpty) ...[
                       // A finished recap lives outside the selected range, so
@@ -104,16 +111,12 @@ class _WellnessScreenState extends State<WellnessScreen> {
                       if (hasRecapHistory) ...[
                         _RecapShelf(
                           sessions: wellness.sessions,
-                          onSelected: (period) => _openShareRecap(
-                            wellness,
-                            initialPeriod: period,
-                          ),
+                          onSelected: (period) =>
+                              _openShareRecap(wellness, initialPeriod: period),
                         ),
                         const SizedBox(height: 18),
                       ],
-                      _WellnessEmptyState(
-                        hasHistory: hasRecapHistory,
-                      ),
+                      _WellnessEmptyState(hasHistory: hasRecapHistory),
                     ] else ...[
                       _HeroCard(
                         insights: insights,
@@ -121,38 +124,42 @@ class _WellnessScreenState extends State<WellnessScreen> {
                         range: wellness.range,
                       ),
                       const SizedBox(height: 12),
-                      LayoutBuilder(builder: (context, constraints) {
-                        final tracking = Text(
-                          _trackingSince(wellness.sessions),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                        );
-                        final share = PillButton(
-                          busy: _sharing,
-                          onPressed: () => _openShareRecap(wellness),
-                          icon: PhosphorIcons.shareNetwork(),
-                          label: tr('ins_share_recap'),
-                        );
-                        if (constraints.maxWidth < 520) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final tracking = Text(
+                            _trackingSince(wellness.sessions),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                          );
+                          final share = PillButton(
+                            busy: _sharing,
+                            onPressed: () => _openShareRecap(wellness),
+                            icon: PhosphorIcons.shareNetwork(),
+                            label: tr('ins_share_recap'),
+                          );
+                          if (constraints.maxWidth < 520) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                tracking,
+                                const SizedBox(height: 10),
+                                share,
+                              ],
+                            );
+                          }
+                          return Row(
                             children: [
-                              tracking,
-                              const SizedBox(height: 10),
-                              share
+                              Expanded(child: tracking),
+                              const SizedBox(width: 12),
+                              share,
                             ],
                           );
-                        }
-                        return Row(children: [
-                          Expanded(child: tracking),
-                          const SizedBox(width: 12),
-                          share,
-                        ]);
-                      }),
+                        },
+                      ),
                       const SizedBox(height: 18),
                       InsightsSnapshot(
                         insights: insights,
@@ -165,10 +172,8 @@ class _WellnessScreenState extends State<WellnessScreen> {
                       const SizedBox(height: 18),
                       _RecapShelf(
                         sessions: wellness.sessions,
-                        onSelected: (period) => _openShareRecap(
-                          wellness,
-                          initialPeriod: period,
-                        ),
+                        onSelected: (period) =>
+                            _openShareRecap(wellness, initialPeriod: period),
                       ),
                       const SizedBox(height: 20),
                       _SectionNavigator(
@@ -228,7 +233,10 @@ class _WellnessScreenState extends State<WellnessScreen> {
                         const SizedBox(height: 14),
                       ],
                       _HistoryPanel(
-                          sessions: insights.sessions.take(8).toList()),
+                        key: ValueKey(
+                            '${wellness.range.name}/${wellness.mediaFilter}/${wellness.sourceFilter}/${wellness.titleFilter}'),
+                        sessions: insights.sessions,
+                      ),
                       const SizedBox(height: 34),
                       _SectionHeader(
                         key: _tasteSectionKey,
@@ -348,20 +356,38 @@ class _WellnessScreenState extends State<WellnessScreen> {
       case _WellnessAction.export:
         final json = await wellness.exportJson();
         final csv = await wellness.exportCsv();
+        if (isDesktop) {
+          if (!mounted) return;
+          final tv = DesktopExperience.of(context).isTv;
+          final root = tv
+              ? (await getApplicationDocumentsDirectory()).path
+              : await FilePicker.platform
+                  .getDirectoryPath(dialogTitle: 'Seh-Statistik speichern');
+          if (root == null) return;
+          final stamp = DateTime.now().millisecondsSinceEpoch;
+          final directory = await Directory('$root/AZonne-Statistik-$stamp')
+              .create(recursive: true);
+          await File('${directory.path}/AZonne-Sehstatistik.json')
+              .writeAsString(json, flush: true);
+          await File('${directory.path}/AZonne-Sehstatistik.csv')
+              .writeAsString(csv, flush: true);
+          if (mounted)
+            showToast(context, 'Statistik gespeichert: ${directory.path}');
+          return;
+        }
         final directory = await getTemporaryDirectory();
-        final jsonFile =
-            File('${directory.path}/flixquest-viewing-insights.json');
-        final csvFile =
-            File('${directory.path}/flixquest-viewing-insights.csv');
+        final jsonFile = File(
+          '${directory.path}/AZonne-Sehstatistik.json',
+        );
+        final csvFile = File(
+          '${directory.path}/AZonne-Sehstatistik.csv',
+        );
         await jsonFile.writeAsString(json);
         await csvFile.writeAsString(csv);
-        await Share.shareXFiles(
-          <XFile>[
-            XFile(jsonFile.path, mimeType: 'application/json'),
-            XFile(csvFile.path, mimeType: 'text/csv'),
-          ],
-          text: tr('ins_export_text'),
-        );
+        await Share.shareXFiles(<XFile>[
+          XFile(jsonFile.path, mimeType: 'application/json'),
+          XFile(csvFile.path, mimeType: 'text/csv'),
+        ], text: tr('ins_export_text'));
       case _WellnessAction.clear:
         if (!mounted) return;
         final confirmed = await showConfirmDialog(
@@ -382,7 +408,17 @@ class _WellnessScreenState extends State<WellnessScreen> {
       context,
       builder: (context) => const _InsightsActionsSheet(),
     );
-    if (action != null && mounted) await _handleAction(wellness, action);
+    if (action == null || !mounted) return;
+    try {
+      await _handleAction(wellness, action);
+    } catch (_) {
+      if (!mounted) return;
+      showToast(
+          context,
+          action == _WellnessAction.export
+              ? 'Die Statistik konnte nicht gespeichert werden. Bitte wähle einen beschreibbaren Ordner und versuche es erneut.'
+              : 'Die Statistik konnte nicht gelöscht werden. Bitte versuche es erneut.');
+    }
   }
 
   Future<void> _openShareRecap(
@@ -391,12 +427,13 @@ class _WellnessScreenState extends State<WellnessScreen> {
   }) async {
     setState(() => _sharing = true);
     try {
-      await showModalBottomSheet<void>(
+      await showAdaptiveSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        constraints: appSheetConstraints(context),
+        backgroundColor: isDesktop
+            ? Theme.of(context).colorScheme.surface
+            : Colors.transparent,
         builder: (context) => _ShareRecapSheet(
           sessions: provider.sessions,
           initialPeriod: initialPeriod ??
@@ -465,10 +502,7 @@ class _InsightsActionsSheet extends StatelessWidget {
 enum _RecapStyle { light, dark, lightsOut }
 
 class _ShareRecapSheet extends StatefulWidget {
-  const _ShareRecapSheet({
-    required this.sessions,
-    required this.initialPeriod,
-  });
+  const _ShareRecapSheet({required this.sessions, required this.initialPeriod});
 
   final List<WellnessViewingSession> sessions;
   final WellnessRecapPeriod initialPeriod;
@@ -508,60 +542,72 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
   String get _caption {
     final insights = _insights;
     final title = _includeTopTitle && insights.topTitles.isNotEmpty
-        ? tr('ins_caption_top',
-            namedArgs: {'title': insights.topTitles.first.label})
+        ? tr(
+            'ins_caption_top',
+            namedArgs: {'title': insights.topTitles.first.label},
+          )
         : '';
     return '${tr('ins_caption', namedArgs: {
           'period': _recapCaptionLabel(_period),
           'time': _duration(insights.totalWatchedMs),
-          'days': plural('ins_active_days', insights.activeDays),
+          'days': plural('ins_active_days', insights.activeDays)
         })}$title';
   }
 
   Future<void> _copyCaption() async {
     await Clipboard.setData(ClipboardData(text: _caption));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('ins_caption_copied'))),
-    );
+    showToast(context, tr('ins_caption_copied'));
   }
 
   Future<void> _shareImage() async {
     setState(() => _sharing = true);
     try {
-      await precacheImage(
-        const AssetImage('assets/images/logo.png'),
-        context,
-      );
+      await precacheImage(const AssetImage('assets/images/logo.png'), context);
       await WidgetsBinding.instance.endOfFrame;
       final boundary = _recapKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) throw StateError('Recap preview is not ready');
       final image = await boundary.toImage(pixelRatio: 3.5);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
       if (byteData == null) throw StateError('Could not render recap image');
+      if (isDesktop) {
+        if (!mounted) return;
+        final tv = DesktopExperience.of(context).isTv;
+        final name =
+            'AZonne-${_period.id}-${DateTime.now().millisecondsSinceEpoch}.png';
+        final path = tv
+            ? '${(await getApplicationDocumentsDirectory()).path}/$name'
+            : await FilePicker.platform.saveFile(
+                dialogTitle: 'Rückblick speichern',
+                fileName: name,
+                type: FileType.custom,
+                allowedExtensions: ['png']);
+        if (path == null) return;
+        await File(path)
+            .writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+        if (mounted) showToast(context, 'Rückblick gespeichert: $path');
+        return;
+      }
       final directory = await getTemporaryDirectory();
-      final file = File(
-        '${directory.path}/flixquest-${_period.id}-recap.png',
-      );
+      final file = File('${directory.path}/AZonne-${_period.id}-recap.png');
       await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       await Share.shareXFiles(
         <XFile>[XFile(file.path, mimeType: 'image/png')],
-        subject: tr('ins_recap_subject',
-            namedArgs: {'period': _recapPeriodLabel(_period)}),
+        subject: tr(
+          'ins_recap_subject',
+          namedArgs: {'period': _recapPeriodLabel(_period)},
+        ),
         text: _caption,
         sharePositionOrigin:
             box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('ins_recap_failed')),
-        ),
-      );
+      showToast(context, tr('ins_recap_failed'));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -582,7 +628,7 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
       color: colors.surface,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
       clipBehavior: Clip.antiAlias,
-      child: DraggableScrollableSheet(
+      child: AdaptiveSheetBody(
         expand: false,
         initialChildSize: .9,
         minChildSize: .65,
@@ -591,16 +637,17 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
           children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.outlineVariant,
-                  borderRadius: BorderRadius.circular(99),
+            if (!isDesktop)
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 20),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -621,11 +668,12 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: tr('close'),
-                  onPressed: () => Navigator.pop(context),
-                  icon: Icon(PhosphorIcons.x()),
-                ),
+                if (!isDesktop)
+                  IconButton(
+                    tooltip: tr('close'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(PhosphorIcons.x()),
+                  ),
               ],
             ),
             const SizedBox(height: 18),
@@ -724,13 +772,16 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
             if (insights.isEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                tr('ins_not_enough', namedArgs: {
-                  'period': _recapPeriodLabel(_period).toLowerCase()
-                }),
+                tr(
+                  'ins_not_enough',
+                  namedArgs: {
+                    'period': _recapPeriodLabel(_period).toLowerCase(),
+                  },
+                ),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 14),
@@ -766,8 +817,11 @@ class _ShareRecapSheetState extends State<_ShareRecapSheet> {
                     busy: _sharing,
                     onPressed: insights.isEmpty ? null : _shareImage,
                     icon: PhosphorIcons.shareNetwork(),
-                    label:
-                        _sharing ? tr('ins_creating') : tr('ins_share_image'),
+                    label: _sharing
+                        ? tr('ins_creating')
+                        : isDesktop
+                            ? 'Bild speichern'
+                            : tr('ins_share_image'),
                   ),
                 ),
               ],
@@ -880,8 +934,10 @@ class _ShareRecapCard extends StatelessWidget {
     };
     final foreground = palette.$5;
     final bars = _recapBarData(insights, period);
-    final maxBar =
-        bars.fold<int>(0, (max, item) => item.value > max ? item.value : max);
+    final maxBar = bars.fold<int>(
+      0,
+      (max, item) => item.value > max ? item.value : max,
+    );
     final topTitle = insights.topTitles.firstOrNull?.label;
     final topGenre = insights.topGenres.firstOrNull?.label;
 
@@ -942,7 +998,7 @@ class _ShareRecapCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'FLIXQUEST',
+                      'AZONNE',
                       style: TextStyle(
                         color: foreground,
                         fontFamily: 'FigtreeSB',
@@ -954,7 +1010,9 @@ class _ShareRecapCard extends StatelessWidget {
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 5),
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: foreground.withValues(alpha: .1),
                         borderRadius: BorderRadius.circular(6),
@@ -1129,8 +1187,11 @@ class _ShareRecapCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Icon(PhosphorIcons.lockKey(),
-                        color: foreground.withValues(alpha: .52), size: 10),
+                    Icon(
+                      PhosphorIcons.lockKey(),
+                      color: foreground.withValues(alpha: .52),
+                      size: 10,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       tr('ins_active_only'),
@@ -1277,15 +1338,22 @@ class WellnessPreviewCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         recapReady
-                            ? tr('ins_recap_ready_revisit', namedArgs: {
-                                'period': _recapPeriodLabel(featured)
-                              })
+                            ? tr(
+                                'ins_recap_ready_revisit',
+                                namedArgs: {
+                                  'period': _recapPeriodLabel(featured),
+                                },
+                              )
                             : insights.isEmpty
                                 ? tr('ins_start_here')
-                                : tr('ins_this_week_summary', namedArgs: {
-                                    'time': _duration(insights.totalWatchedMs),
-                                    'n': '${insights.completedTitles}',
-                                  }),
+                                : tr(
+                                    'ins_this_week_summary',
+                                    namedArgs: {
+                                      'time':
+                                          _duration(insights.totalWatchedMs),
+                                      'n': '${insights.completedTitles}',
+                                    },
+                                  ),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -1327,10 +1395,13 @@ class _InsightsToolbar extends StatelessWidget {
                 ? tr('ins_sync_paused')
                 : provider.syncService.lastSynced.value == null
                     ? tr('ins_ready_sync')
-                    : tr('ins_synced', namedArgs: {
-                        'time': _relativeTime(
-                            provider.syncService.lastSynced.value!),
-                      });
+                    : tr(
+                        'ins_synced',
+                        namedArgs: {
+                          'time': _relativeTime(
+                              provider.syncService.lastSynced.value!),
+                        },
+                      );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1387,9 +1458,83 @@ class _InsightsToolbar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _RangePicker(
-            selected: provider.range,
-            onSelected: provider.setRange,
+          _RangePicker(selected: provider.range, onSelected: provider.setRange),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final type in <WellnessMediaType?>[
+                null,
+                ...WellnessMediaType.values,
+              ])
+                ChoiceChip(
+                  label: Text(switch (type) {
+                    null => 'Alles',
+                    WellnessMediaType.movie => 'Filme',
+                    WellnessMediaType.episode => 'Serien',
+                    WellnessMediaType.live => 'Live-TV',
+                  }),
+                  selected: provider.mediaFilter == type,
+                  onSelected: (_) => provider.filter(
+                    media: type,
+                    source: provider.sourceFilter,
+                    query: provider.titleFilter,
+                  ),
+                ),
+              SizedBox(
+                width: 200,
+                child: DropdownButtonFormField<WellnessPlaybackSource?>(
+                  key: ValueKey(provider.sourceFilter),
+                  initialValue: provider.sourceFilter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Wiedergabequelle',
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Alle Quellen'),
+                    ),
+                    for (final source in WellnessPlaybackSource.values)
+                      DropdownMenuItem(
+                        value: source,
+                        child: Text(switch (source) {
+                          WellnessPlaybackSource.streaming => 'Streaming',
+                          WellnessPlaybackSource.offline => 'Offline / lokal',
+                          WellnessPlaybackSource.live => 'Live-TV',
+                        }),
+                      ),
+                  ],
+                  onChanged: (v) => provider.filter(
+                    media: provider.mediaFilter,
+                    source: v,
+                    query: provider.titleFilter,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            initialValue: provider.titleFilter,
+            decoration: const InputDecoration(
+              labelText: 'Titel oder Episode suchen',
+              prefixIcon: Icon(Icons.search),
+              isDense: true,
+            ),
+            onChanged: (v) => provider.filter(
+              media: provider.mediaFilter,
+              source: provider.sourceFilter,
+              query: v,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Gezählt wird die tatsächlich abgespielte Zeit. Erneutes Anschauen zählt erneut; Pausen und Ladezeiten zählen nicht.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -1444,7 +1589,7 @@ class _SectionNavigator extends StatelessWidget {
       (
         _InsightsSection.patterns,
         PhosphorIcons.calendarDots(),
-        tr('ins_patterns')
+        tr('ins_patterns'),
       ),
       (_InsightsSection.playback, PhosphorIcons.devices(), tr('ins_playback')),
     ];
@@ -1495,8 +1640,11 @@ class _HeroCard extends StatelessWidget {
         : Colors.white.withValues(alpha: .28);
     final difference = insights.totalWatchedMs - previous.totalWatchedMs;
     final today = DateTime.now();
-    final trailStart = DateTime(today.year, today.month, today.day)
-        .subtract(const Duration(days: 13));
+    final trailStart = DateTime(
+      today.year,
+      today.month,
+      today.day,
+    ).subtract(const Duration(days: 13));
     final trail = List<int>.generate(
       14,
       (index) =>
@@ -1511,14 +1659,20 @@ class _HeroCard extends StatelessWidget {
         : previous.totalWatchedMs == 0
             ? tr('ins_taking_shape')
             : difference >= 0
-                ? tr('ins_more_than', namedArgs: {
-                    'time': _duration(difference.abs()),
-                    'range': _rangeName(range),
-                  })
-                : tr('ins_less_than', namedArgs: {
-                    'time': _duration(difference.abs()),
-                    'range': _rangeName(range),
-                  });
+                ? tr(
+                    'ins_more_than',
+                    namedArgs: {
+                      'time': _duration(difference.abs()),
+                      'range': _rangeName(range),
+                    },
+                  )
+                : tr(
+                    'ins_less_than',
+                    namedArgs: {
+                      'time': _duration(difference.abs()),
+                      'range': _rangeName(range),
+                    },
+                  );
     return Container(
       key: const Key('wellness-hero-card'),
       clipBehavior: Clip.antiAlias,
@@ -1569,31 +1723,38 @@ class _HeroCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: translucentSurface,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: foreground.withValues(alpha: .14)),
+                          color: foreground.withValues(alpha: .14),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(PhosphorIcons.sparkle(),
-                              color: foreground, size: 15),
+                          Icon(
+                            PhosphorIcons.sparkle(),
+                            color: foreground,
+                            size: 15,
+                          ),
                           const SizedBox(width: 6),
                           Flexible(
-                              child: Text(
-                            tr('ins_your_story').toUpperCase(),
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: foreground,
-                                  letterSpacing: 1.05,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          )),
+                            child: Text(
+                              tr('ins_your_story').toUpperCase(),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: foreground,
+                                    letterSpacing: 1.05,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1609,8 +1770,10 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      tr('ins_playback_this',
-                          namedArgs: {'range': _rangeName(range)}),
+                      tr(
+                        'ins_playback_this',
+                        namedArgs: {'range': _rangeName(range)},
+                      ),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: foreground.withValues(alpha: .82),
                           ),
@@ -1844,22 +2007,31 @@ class _RecapShelf extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   ready
-                      ? tr('ins_recap_is_ready',
-                          namedArgs: {'period': _recapPeriodLabel(featured)})
-                      : tr('ins_recap_shaping',
-                          namedArgs: {'period': _recapPeriodLabel(featured)}),
+                      ? tr(
+                          'ins_recap_is_ready',
+                          namedArgs: {'period': _recapPeriodLabel(featured)},
+                        )
+                      : tr(
+                          'ins_recap_shaping',
+                          namedArgs: {'period': _recapPeriodLabel(featured)},
+                        ),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 5),
                 Text(
                   featuredInsights.isEmpty
                       ? tr('ins_next_session')
-                      : tr('ins_shelf_summary', namedArgs: {
-                          'time': _duration(featuredInsights.totalWatchedMs),
-                          'completed': '${featuredInsights.completedTitles}',
-                          'days': plural(
-                              'ins_active_days', featuredInsights.activeDays),
-                        }),
+                      : tr(
+                          'ins_shelf_summary',
+                          namedArgs: {
+                            'time': _duration(featuredInsights.totalWatchedMs),
+                            'completed': '${featuredInsights.completedTitles}',
+                            'days': plural(
+                              'ins_active_days',
+                              featuredInsights.activeDays,
+                            ),
+                          },
+                        ),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -1887,8 +2059,9 @@ class _RecapShelf extends StatelessWidget {
                           if (index > 0) const SizedBox(width: 8),
                           _QuickRecapButton(
                             period: quickPeriods[index],
-                            insights:
-                                quickPeriods[index].insightsFrom(sessions),
+                            insights: quickPeriods[index].insightsFrom(
+                              sessions,
+                            ),
                             onTap: () => onSelected(quickPeriods[index]),
                           ),
                         ],
@@ -1930,8 +2103,11 @@ class _QuickRecapButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(PhosphorIcons.playCircle(),
-                  size: 17, color: colors.onSurface),
+              Icon(
+                PhosphorIcons.playCircle(),
+                size: 17,
+                color: colors.onSurface,
+              ),
               const SizedBox(width: 7),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1973,22 +2149,22 @@ class _StatGrid extends StatelessWidget {
       (
         PhosphorIcons.filmSlate(),
         '${insights.completedMovies}',
-        tr('ins_stat_movies')
+        tr('ins_stat_movies'),
       ),
       (
         PhosphorIcons.television(),
         '${insights.completedEpisodes}',
-        tr('ins_stat_episodes')
+        tr('ins_stat_episodes'),
       ),
       (
         PhosphorIcons.stack(),
         '${insights.uniqueSeries}',
-        tr('ins_stat_series')
+        tr('ins_stat_series'),
       ),
       (
         PhosphorIcons.arrowCounterClockwise(),
         '${insights.rewatches}',
-        tr('ins_stat_rewatches')
+        tr('ins_stat_rewatches'),
       ),
     ];
     return LayoutBuilder(
@@ -2107,11 +2283,7 @@ class _MediaBreakdownState extends State<_MediaBreakdown> {
       key: const Key('wellness-media-donut'),
       slices: [
         for (final entry in entries)
-          WellnessDonutSlice(
-            label: entry.$1,
-            value: entry.$2,
-            color: entry.$3,
-          ),
+          WellnessDonutSlice(label: entry.$1, value: entry.$2, color: entry.$3),
       ],
       centerLabel: centerLabel,
       centerCaption: centerCaption,
@@ -2165,13 +2337,7 @@ class _MediaBreakdownState extends State<_MediaBreakdown> {
                       Expanded(child: legend),
                     ],
                   )
-                : Column(
-                    children: [
-                      chart,
-                      const SizedBox(height: 16),
-                      legend,
-                    ],
-                  ),
+                : Column(children: [chart, const SizedBox(height: 16), legend]),
           ),
         ],
       ),
@@ -2260,15 +2426,27 @@ class _MediaLegendRow extends StatelessWidget {
   }
 }
 
-class _HistoryPanel extends StatelessWidget {
-  const _HistoryPanel({required this.sessions});
+class _HistoryPanel extends StatefulWidget {
+  const _HistoryPanel({required this.sessions, super.key});
 
   final List<WellnessViewingSession> sessions;
+
+  @override
+  State<_HistoryPanel> createState() => _HistoryPanelState();
+}
+
+class _HistoryPanelState extends State<_HistoryPanel> {
+  int _page = 0;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.read<WellnessProvider>();
     final colors = Theme.of(context).colorScheme;
+    final pageSize = isDesktop && !DesktopExperience.of(context).isTv ? 12 : 8;
+    final pages = math.max(1, (widget.sessions.length / pageSize).ceil());
+    final page = _page.clamp(0, pages - 1);
+    final sessions =
+        widget.sessions.skip(page * pageSize).take(pageSize).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2281,7 +2459,8 @@ class _HistoryPanel extends StatelessWidget {
               ),
             ),
             Text(
-              tr('ins_recent_count', namedArgs: {'n': '${sessions.length}'}),
+              tr('ins_recent_count',
+                  namedArgs: {'n': '${widget.sessions.length}'}),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     fontFamily: 'Figtree',
@@ -2305,6 +2484,26 @@ class _HistoryPanel extends StatelessWidget {
           ),
           if (index != sessions.length - 1) const SizedBox(height: 9),
         ],
+        if (pages > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text(
+                  '${page * pageSize + 1}–${page * pageSize + sessions.length} / ${widget.sessions.length}'),
+              const SizedBox(width: 16),
+              IconButton(
+                  tooltip: 'Vorherige Einträge',
+                  onPressed:
+                      page == 0 ? null : () => setState(() => _page = page - 1),
+                  icon: const Icon(Icons.chevron_left)),
+              IconButton(
+                  tooltip: 'Weitere Einträge',
+                  onPressed: page == pages - 1
+                      ? null
+                      : () => setState(() => _page = page + 1),
+                  icon: const Icon(Icons.chevron_right)),
+            ]),
+          ),
       ],
     );
   }
@@ -2319,13 +2518,9 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final icon = switch (session.mediaType) {
-      WellnessMediaType.movie => PhosphorIcons.filmSlate(),
-      WellnessMediaType.episode => PhosphorIcons.television(),
-      WellnessMediaType.live => PhosphorIcons.broadcast(),
-    };
-    final localStart = session.startedAtUtc
-        .add(Duration(minutes: session.timezoneOffsetMinutes));
+    final localStart = session.startedAtUtc.add(
+      Duration(minutes: session.timezoneOffsetMinutes),
+    );
     final hasProgress =
         session.mediaType != WellnessMediaType.live && session.durationMs > 0;
     final statusColor =
@@ -2333,15 +2528,9 @@ class _HistoryRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 46,
-          height: 58,
-          decoration: BoxDecoration(
-            color: AppPalette.of(context).idleFill,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-          ),
-          child: Icon(icon, size: 21, color: colors.onSurface),
-        ),
+        StatisticsArtwork(
+            session: session,
+            height: isDesktop && DesktopExperience.of(context).isTv ? 100 : 72),
         const SizedBox(width: 13),
         Expanded(
           child: Column(
@@ -2362,10 +2551,9 @@ class _HistoryRow extends StatelessWidget {
                   session.subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                 ),
               ],
               const SizedBox(height: 8),
@@ -2436,11 +2624,7 @@ class _HistoryRow extends StatelessWidget {
 }
 
 class _HistoryMeta extends StatelessWidget {
-  const _HistoryMeta({
-    required this.icon,
-    required this.label,
-    this.color,
-  });
+  const _HistoryMeta({required this.icon, required this.label, this.color});
 
   final IconData icon;
   final String label;
@@ -2486,70 +2670,94 @@ class _InsightStrip extends StatelessWidget {
       if (streak > 1)
         (
           PhosphorIcons.flame(),
-          tr('ins_obs_streak', namedArgs: {
-            'n': '$streak',
-            'longest': '${insights.longestStreakDays}',
-          }),
+          tr(
+            'ins_obs_streak',
+            namedArgs: {
+              'n': '$streak',
+              'longest': '${insights.longestStreakDays}',
+            },
+          ),
         ),
       if (peak != null)
         (
           PhosphorIcons.clock(),
-          tr('ins_obs_window', namedArgs: {
-            'day': _weekdayName(peak.$1),
-            'hours': _hourRange(peak.$2),
-            'time': _duration(peak.$3),
-          }),
+          tr(
+            'ins_obs_window',
+            namedArgs: {
+              'day': _weekdayName(peak.$1),
+              'hours': _hourRange(peak.$2),
+              'time': _duration(peak.$3),
+            },
+          ),
         ),
       if (busiest != null)
         (
           PhosphorIcons.calendarStar(),
-          tr('ins_obs_heaviest', namedArgs: {
-            'date': DateFormat.MMMEd().format(busiest.$1),
-            'time': _duration(busiest.$2),
-          }),
+          tr(
+            'ins_obs_heaviest',
+            namedArgs: {
+              'date': DateFormat.MMMEd().format(busiest.$1),
+              'time': _duration(busiest.$2),
+            },
+          ),
         ),
       if (insights.averageSessionMs > 0)
         (
           PhosphorIcons.hourglass(),
-          tr('ins_obs_typical', namedArgs: {
-            'session': _duration(insights.averageSessionMs),
-            'day': _duration(insights.medianActiveDayMs),
-          }),
+          tr(
+            'ins_obs_typical',
+            namedArgs: {
+              'session': _duration(insights.averageSessionMs),
+              'day': _duration(insights.medianActiveDayMs),
+            },
+          ),
         ),
       if (insights.hasNetworkUsage && insights.networkBytes > 0)
         (
           PhosphorIcons.cellSignalHigh(),
-          tr('ins_obs_data', namedArgs: {
-            'size': _dataSize(insights.networkBytes),
-            'rate': _dataSize(insights.networkBytesPerHour),
-          }),
+          tr(
+            'ins_obs_data',
+            namedArgs: {
+              'size': _dataSize(insights.networkBytes),
+              'rate': _dataSize(insights.networkBytesPerHour),
+            },
+          ),
         ),
       if (total > 0 && insights.lateNightMs > 0)
         (
           PhosphorIcons.moon(),
-          tr('ins_obs_late',
-              namedArgs: {'share': _share(insights.lateNightMs, total)}),
+          tr(
+            'ins_obs_late',
+            namedArgs: {'share': _share(insights.lateNightMs, total)},
+          ),
         ),
       if (insights.titlesStarted > 0)
         (
           PhosphorIcons.checkCircle(),
-          tr('ins_obs_finish', namedArgs: {
-            'share': _percent(insights.completionRate),
-            'done': '${insights.completedTitles}',
-            'started': '${insights.titlesStarted}',
-          }),
+          tr(
+            'ins_obs_finish',
+            namedArgs: {
+              'share': _percent(insights.completionRate),
+              'done': '${insights.completedTitles}',
+              'started': '${insights.titlesStarted}',
+            },
+          ),
         ),
       if (insights.longestSessionMs > 0)
         (
           PhosphorIcons.filmSlate(),
-          tr('ins_obs_longest',
-              namedArgs: {'time': _duration(insights.longestSessionMs)}),
+          tr(
+            'ins_obs_longest',
+            namedArgs: {'time': _duration(insights.longestSessionMs)},
+          ),
         ),
       if (insights.topTitles.isNotEmpty)
         (
           PhosphorIcons.crown(),
-          tr('ins_obs_top',
-              namedArgs: {'title': insights.topTitles.first.label}),
+          tr(
+            'ins_obs_top',
+            namedArgs: {'title': insights.topTitles.first.label},
+          ),
         ),
     ];
     if (observations.isEmpty) {
@@ -2649,13 +2857,18 @@ class _TimelinePanelState extends State<_TimelinePanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('ins_watch_time'),
-                        style: theme.textTheme.titleMedium),
                     Text(
-                      tr('ins_by_unit', namedArgs: {
-                        'unit': _unitName(series.unitLabel),
-                        'range': _rangeName(widget.range),
-                      }),
+                      tr('ins_watch_time'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Text(
+                      tr(
+                        'ins_by_unit',
+                        namedArgs: {
+                          'unit': _unitName(series.unitLabel),
+                          'range': _rangeName(widget.range),
+                        },
+                      ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -2687,12 +2900,15 @@ class _TimelinePanelState extends State<_TimelinePanel> {
             onSelected: (index) => setState(() => _selected = index),
             averageMs: series.averageMs,
             surfaceColor: surface,
-            semanticsLabel: tr('ins_timeline_semantics', namedArgs: {
-              'unit': _unitName(series.unitLabel),
-              'time': _duration(series.totalMs),
-              'n': '${series.activeBuckets}',
-              'units': _unitNames(series.unitLabel),
-            }),
+            semanticsLabel: tr(
+              'ins_timeline_semantics',
+              namedArgs: {
+                'unit': _unitName(series.unitLabel),
+                'time': _duration(series.totalMs),
+                'n': '${series.activeBuckets}',
+                'units': _unitNames(series.unitLabel),
+              },
+            ),
           ),
           const SizedBox(height: 14),
           if (selected == null)
@@ -2715,7 +2931,8 @@ class _TimelinePanelState extends State<_TimelinePanel> {
                 size: 16,
               ),
               label: Text(
-                  _showTable ? tr('ins_hide_values') : tr('ins_all_values')),
+                _showTable ? tr('ins_hide_values') : tr('ins_all_values'),
+              ),
             ),
           ),
           if (_showTable)
@@ -2759,14 +2976,17 @@ class _TimelineSummary extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            tr('ins_timeline_summary', namedArgs: {
-              'unit': _unitName(series.unitLabel),
-              'label': peak.fullLabel,
-              'time': _duration(peak.totalMs),
-              'average': _duration(series.averageMs.round()),
-              'n': '${series.activeBuckets}',
-              'units': _unitNames(series.unitLabel),
-            }),
+            tr(
+              'ins_timeline_summary',
+              namedArgs: {
+                'unit': _unitName(series.unitLabel),
+                'label': peak.fullLabel,
+                'time': _duration(peak.totalMs),
+                'average': _duration(series.averageMs.round()),
+                'n': '${series.activeBuckets}',
+                'units': _unitNames(series.unitLabel),
+              },
+            ),
             style: style,
           ),
         ),
@@ -2836,11 +3056,16 @@ class _BucketCallout extends StatelessWidget {
                       ),
                       if (!bucket.isEmpty)
                         Text(
-                          tr('ins_bucket_share', namedArgs: {
-                            'share': _share(bucket.totalMs, periodTotalMs),
-                            'sessions':
-                                plural('ins_session_count', inside.length),
-                          }),
+                          tr(
+                            'ins_bucket_share',
+                            namedArgs: {
+                              'share': _share(bucket.totalMs, periodTotalMs),
+                              'sessions': plural(
+                                'ins_session_count',
+                                inside.length,
+                              ),
+                            },
+                          ),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -2919,10 +3144,13 @@ class _BucketCallout extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    tr('ins_more_this', namedArgs: {
-                      'n': '${inside.length - 3}',
-                      'unit': unitLabel,
-                    }),
+                    tr(
+                      'ins_more_this',
+                      namedArgs: {
+                        'n': '${inside.length - 3}',
+                        'unit': unitLabel,
+                      },
+                    ),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -3054,8 +3282,11 @@ class _ConsistencyPanel extends StatelessWidget {
     final surface = _insightSurface(context);
     final current = insights.currentStreakDays();
     final today = DateTime.now();
-    final start = DateTime(today.year, today.month, today.day)
-        .subtract(const Duration(days: 13));
+    final start = DateTime(
+      today.year,
+      today.month,
+      today.day,
+    ).subtract(const Duration(days: 13));
     final recent = List<int>.generate(
       14,
       (index) => insights.dailyWatchedMs[start.add(Duration(days: index))] ?? 0,
@@ -3073,8 +3304,10 @@ class _ConsistencyPanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('ins_consistency'),
-                        style: theme.textTheme.titleMedium),
+                    Text(
+                      tr('ins_consistency'),
+                      style: theme.textTheme.titleMedium,
+                    ),
                     Text(
                       current == 0
                           ? tr('ins_no_streak')
@@ -3109,8 +3342,10 @@ class _ConsistencyPanel extends StatelessWidget {
           WellnessSparkline(
             values: recent,
             surfaceColor: surface,
-            semanticsLabel:
-                tr('ins_daily_semantics', namedArgs: {'n': '$recentActive'}),
+            semanticsLabel: tr(
+              'ins_daily_semantics',
+              namedArgs: {'n': '$recentActive'},
+            ),
           ),
           const SizedBox(height: 4),
           Row(
@@ -3124,9 +3359,10 @@ class _ConsistencyPanel extends StatelessWidget {
                 ),
               ),
               Text(
-                tr('ins_peak_day', namedArgs: {
-                  'time': _duration(recent.fold<int>(0, math.max)),
-                }),
+                tr(
+                  'ins_peak_day',
+                  namedArgs: {'time': _duration(recent.fold<int>(0, math.max))},
+                ),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -3140,11 +3376,14 @@ class _ConsistencyPanel extends StatelessWidget {
             ratio: insights.activeDayShare,
             // periodDays stops at the last recorded day, so "tracked so far"
             // is what the share actually measures.
-            caption: tr('ins_days_caption', namedArgs: {
-              'active': '${insights.activeDays}',
-              'total': '${insights.periodDays}',
-              'time': _duration(insights.medianActiveDayMs),
-            }),
+            caption: tr(
+              'ins_days_caption',
+              namedArgs: {
+                'active': '${insights.activeDays}',
+                'total': '${insights.periodDays}',
+                'time': _duration(insights.medianActiveDayMs),
+              },
+            ),
             surfaceColor: surface,
           ),
         ],
@@ -3194,8 +3433,10 @@ class _RhythmPanelState extends State<_RhythmPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('ins_weekly_rhythm'),
-                        style: theme.textTheme.titleMedium),
+                    Text(
+                      tr('ins_weekly_rhythm'),
+                      style: theme.textTheme.titleMedium,
+                    ),
                     Text(
                       tr('ins_rhythm_desc'),
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -3224,24 +3465,30 @@ class _RhythmPanelState extends State<_RhythmPanel> {
           const SizedBox(height: 12),
           if (selected != null)
             Text(
-              tr('ins_cell_selected', namedArgs: {
-                'day': _weekdayName(selected.$1),
-                'hours': _hourRange(selected.$2),
-                'value': selectedMs == 0
-                    ? tr('ins_nothing_watched')
-                    : _duration(selectedMs),
-              }),
+              tr(
+                'ins_cell_selected',
+                namedArgs: {
+                  'day': _weekdayName(selected.$1),
+                  'hours': _hourRange(selected.$2),
+                  'value': selectedMs == 0
+                      ? tr('ins_nothing_watched')
+                      : _duration(selectedMs),
+                },
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             )
           else if (peak != null)
             Text(
-              tr('ins_steadiest', namedArgs: {
-                'day': _weekdayName(peak.$1),
-                'hours': _hourRange(peak.$2),
-                'time': _duration(peak.$3),
-              }),
+              tr(
+                'ins_steadiest',
+                namedArgs: {
+                  'day': _weekdayName(peak.$1),
+                  'hours': _hourRange(peak.$2),
+                  'time': _duration(peak.$3),
+                },
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -3322,12 +3569,15 @@ class _DayPartsPanelState extends State<_DayPartsPanel> {
           Text(
             selected == null
                 ? tr('ins_dayparts_hint')
-                : tr('ins_daypart_selected', namedArgs: {
-                    'part': _labels[selected],
-                    'window': _windows[selected],
-                    'time': _duration(parts[selected]),
-                    'share': _share(parts[selected], total),
-                  }),
+                : tr(
+                    'ins_daypart_selected',
+                    namedArgs: {
+                      'part': _labels[selected],
+                      'window': _windows[selected],
+                      'time': _duration(parts[selected]),
+                      'share': _share(parts[selected], total),
+                    },
+                  ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: selected == null
                   ? theme.colorScheme.onSurfaceVariant
@@ -3366,9 +3616,10 @@ class _DayPartsPanelState extends State<_DayPartsPanel> {
               total == 0 ? 0 : widget.insights.lateNightMs / total,
             ),
             ratio: total == 0 ? 0 : widget.insights.lateNightMs / total,
-            caption: tr('ins_late_caption', namedArgs: {
-              'time': _duration(widget.insights.lateNightMs),
-            }),
+            caption: tr(
+              'ins_late_caption',
+              namedArgs: {'time': _duration(widget.insights.lateNightMs)},
+            ),
             surfaceColor: surface,
           ),
         ],
@@ -3403,11 +3654,14 @@ class _CompletionPanel extends StatelessWidget {
             label: tr('ins_titles_finished'),
             valueLabel: _percent(insights.completionRate),
             ratio: insights.completionRate,
-            caption: tr('ins_completion_caption', namedArgs: {
-              'done': '${insights.completedTitles}',
-              'started': '${insights.titlesStarted}',
-              'time': _duration(insights.averageSessionMs),
-            }),
+            caption: tr(
+              'ins_completion_caption',
+              namedArgs: {
+                'done': '${insights.completedTitles}',
+                'started': '${insights.titlesStarted}',
+                'time': _duration(insights.averageSessionMs),
+              },
+            ),
             surfaceColor: surface,
           ),
           const SizedBox(height: 16),
@@ -3623,8 +3877,10 @@ class _WellnessEmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text(hasHistory ? tr('ins_empty_period') : tr('ins_empty_start'),
-              style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            hasHistory ? tr('ins_empty_period') : tr('ins_empty_start'),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const SizedBox(height: 8),
           Text(
             hasHistory
@@ -3643,13 +3899,21 @@ class _WellnessEmptyState extends StatelessWidget {
             runSpacing: 8,
             children: [
               _EmptyFeature(
-                  icon: Icons.schedule_rounded, label: tr('ins_time')),
+                icon: Icons.schedule_rounded,
+                label: tr('ins_time'),
+              ),
               _EmptyFeature(
-                  icon: Icons.movie_outlined, label: tr('ins_titles')),
+                icon: Icons.movie_outlined,
+                label: tr('ins_titles'),
+              ),
               _EmptyFeature(
-                  icon: Icons.palette_outlined, label: tr('ins_taste')),
+                icon: Icons.palette_outlined,
+                label: tr('ins_taste'),
+              ),
               _EmptyFeature(
-                  icon: Icons.grid_view_rounded, label: tr('ins_patterns')),
+                icon: Icons.grid_view_rounded,
+                label: tr('ins_patterns'),
+              ),
             ],
           ),
         ],
@@ -3799,12 +4063,8 @@ double _contrastRatio(Color first, Color second) {
 }
 
 String _duration(int milliseconds) {
-  final duration = Duration(milliseconds: milliseconds.abs());
-  final hours = duration.inHours;
-  final minutes = duration.inMinutes.remainder(60);
-  if (hours == 0) return '${minutes}m';
-  if (minutes == 0) return '${hours}h';
-  return '${hours}h ${minutes}m';
+  if (milliseconds == 0) return '0m';
+  return wellnessCompactDuration(milliseconds.abs(), compactHours: false);
 }
 
 String _share(int value, int total) =>
@@ -3823,7 +4083,7 @@ String _dataSize(int bytes) {
     value /= 1024;
     unit++;
   }
-  return '${value.toStringAsFixed(value < 10 ? 1 : 0)} ${units[unit]}';
+  return '${value.toLocalFixed(value < 10 ? 1 : 0)} ${units[unit]}';
 }
 
 String _weekdayName(int mondayFirstIndex) =>
@@ -3842,10 +4102,13 @@ String _trackingSince(List<WellnessViewingSession> sessions) {
     (current, session) =>
         session.startedAtUtc.isBefore(current.startedAtUtc) ? session : current,
   );
-  final local =
-      oldest.startedAtUtc.add(Duration(minutes: oldest.timezoneOffsetMinutes));
-  return tr('ins_tracking_since',
-      namedArgs: {'date': DateFormat.yMMMd().format(local)});
+  final local = oldest.startedAtUtc.add(
+    Duration(minutes: oldest.timezoneOffsetMinutes),
+  );
+  return tr(
+    'ins_tracking_since',
+    namedArgs: {'date': DateFormat.yMMMd().format(local)},
+  );
 }
 
 String _relativeTime(DateTime value) {
@@ -3887,9 +4150,10 @@ String _recapPeriodLabel(WellnessRecapPeriod period) => switch (period.kind) {
 String _recapCaptionLabel(WellnessRecapPeriod period) => switch (period.kind) {
       WellnessRecapPeriodKind.day => tr('ins_caption_today'),
       WellnessRecapPeriodKind.week => tr('ins_caption_week'),
-      WellnessRecapPeriodKind.month ||
-      WellnessRecapPeriodKind.year =>
-        tr('ins_caption_named', namedArgs: {'period': period.label}),
+      WellnessRecapPeriodKind.month || WellnessRecapPeriodKind.year => tr(
+          'ins_caption_named',
+          namedArgs: {'period': period.label},
+        ),
     };
 
 String _rangeName(WellnessRange range) => switch (range) {
@@ -3907,11 +4171,13 @@ List<WellnessBarDatum> _recapBarData(
 ) =>
     WellnessTimeSeries.forRecap(insights, period)
         .buckets
-        .map((bucket) => WellnessBarDatum(
-              label: bucket.label,
-              value: bucket.totalMs,
-              fullLabel: bucket.fullLabel,
-            ))
+        .map(
+          (bucket) => WellnessBarDatum(
+            label: bucket.label,
+            value: bucket.totalMs,
+            fullLabel: bucket.fullLabel,
+          ),
+        )
         .toList(growable: false);
 
 /// Viewing Insights' shape while the history loads: the sync bar, the
@@ -3931,7 +4197,7 @@ class _InsightsSkeleton extends StatelessWidget {
           children: [
             const SkeletonBlock(height: 116),
             const SizedBox(height: 18),
-            const SkeletonBlock(height: 300, radius: AppRadii.hero),
+            SkeletonBlock(height: 300, radius: AppRadii.hero),
             const SizedBox(height: 18),
             const SkeletonBlock(height: 170),
             const SizedBox(height: 18),

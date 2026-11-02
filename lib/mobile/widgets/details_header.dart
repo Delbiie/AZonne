@@ -1,14 +1,20 @@
 import 'dart:math' as math;
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import '../../design/design_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../catalog/details_controller.dart';
+import '../../design/app_design.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import 'pill_button.dart';
+
+import '../../l10n/number_format.dart';
 
 /// The top of a details page (a title, a season, an episode): 16:9 artwork
 /// that collapses into a bar with the page's name, and a round back button
@@ -19,10 +25,15 @@ class DetailsSliverHeader extends StatelessWidget {
     required this.artwork,
     required this.collapsed,
     this.actions,
+    this.overlay,
     super.key,
   });
 
   final String title;
+
+  /// Over the foot of the artwork, fading as it collapses: a design's
+  /// centred title logo.
+  final Widget? overlay;
 
   /// Fills the header; the header fades it into the page.
   final Widget artwork;
@@ -38,7 +49,14 @@ class DetailsSliverHeader extends StatelessWidget {
   /// screen still shows the page under the artwork.
   static double heightFor(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return math.min(size.width * 9 / 16, math.max(size.height * .5, 220));
+    final factor = switch (AppDesign.of(context).details) {
+      DetailsStyle.cinematic => 1.12,
+      DetailsStyle.brand => .82,
+      DetailsStyle.banner => .62,
+      DetailsStyle.billboard || DetailsStyle.classic => 9 / 16,
+    };
+    final cap = factor > .6 ? .64 : .5;
+    return math.min(size.width * factor, math.max(size.height * cap, 220));
   }
 
   @override
@@ -84,7 +102,24 @@ class DetailsSliverHeader extends StatelessWidget {
         for (final action in actions ?? const <Widget>[]) Center(child: action),
         const SizedBox(width: AppSpace.sm),
       ],
-      flexibleSpace: DetailsBackdrop(artwork: artwork),
+      flexibleSpace: overlay == null
+          ? DetailsBackdrop(artwork: artwork)
+          : Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                DetailsBackdrop(artwork: artwork),
+                Positioned(
+                  left: AppSpace.gutter(context),
+                  right: AppSpace.gutter(context),
+                  bottom: 8,
+                  child: AnimatedOpacity(
+                    opacity: collapsed ? 0 : 1,
+                    duration: const Duration(milliseconds: 160),
+                    child: overlay,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -257,6 +292,7 @@ class DetailsPlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final resume = this.resume;
+    final (bg, fg) = designPlayColors(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -268,6 +304,8 @@ class DetailsPlayButton extends StatelessWidget {
             primary: true,
             busy: busy,
             height: 48,
+            background: bg,
+            foreground: fg,
             onPressed: busy ? null : onPressed,
           ),
         ),
@@ -282,7 +320,7 @@ class DetailsPlayButton extends StatelessWidget {
                     value: resume.progress,
                     minHeight: 3,
                     backgroundColor: palette.idleFill,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: designAccent(context),
                   ),
                 ),
               ),
@@ -341,9 +379,10 @@ class FactsLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     final style = AppType.metadata.copyWith(
       color: palette.mutedText,
-      fontSize: 13,
+      fontSize: tv ? 19 : 13,
     );
     final rating = this.rating ?? 0;
     final parts = <List<InlineSpan>>[
@@ -356,12 +395,12 @@ class FactsLine extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(end: 3),
               child: Icon(
                 PhosphorIcons.star(PhosphorIconsStyle.fill),
-                size: 12,
+                size: tv ? 18 : 12,
                 color: palette.mutedText,
               ),
             ),
           ),
-          TextSpan(text: rating.toStringAsFixed(1)),
+          TextSpan(text: rating.toLocalFixed(1)),
         ],
       for (final fact in facts.skip(1)) <InlineSpan>[TextSpan(text: fact)],
     ];
@@ -379,87 +418,26 @@ class FactsLine extends StatelessWidget {
   }
 }
 
-/// A details page from [AppBreakpoints.wide]: the artwork and [start] stay
-/// at the start, and the [end] slivers scroll beside them on [controller].
-class DetailsSplit extends StatelessWidget {
-  const DetailsSplit({
-    required this.artwork,
-    required this.start,
-    required this.end,
-    this.controller,
-    super.key,
-  });
-
-  /// The artwork for a pane [width] wide.
-  final Widget Function(double width) artwork;
-  final List<Widget> start;
-  final List<Widget> end;
-  final ScrollController? controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final startWidth = (media.size.width * .4).clamp(400.0, 520.0);
-    MediaQueryData pane(double width) =>
-        media.copyWith(size: Size(width, media.size.height));
-    return Row(
-      // The start pane from the top even when it is shorter than the screen.
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SizedBox(
-          width: startWidth,
-          child: MediaQuery(
-            data: pane(startWidth),
-            child: SingleChildScrollView(
-              primary: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  SizedBox(
-                    height: startWidth * 9 / 16,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: <Widget>[
-                        DetailsBackdrop(artwork: artwork(startWidth)),
-                        PositionedDirectional(
-                          top: media.padding.top + AppSpace.xs,
-                          start: AppSpace.sm,
-                          child: DetailsRoundButton(
-                            icon: PhosphorIcons.caretLeft(),
-                            tooltip: MaterialLocalizations.of(context)
-                                .backButtonTooltip,
-                            onArtwork: true,
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ...start,
-                  SizedBox(height: AppSpace.xxxl + media.padding.bottom),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: MediaQuery(
-            data: pane(media.size.width - startWidth),
-            child: SafeArea(
-              bottom: false,
-              child: CustomScrollView(
-                controller: controller,
-                slivers: <Widget>[
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpace.lg),
-                  ),
-                  ...end,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+/// The design's Play colours on a details page; nulls keep the app's own.
+(Color?, Color?) designPlayColors(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return switch (AppDesign.of(context).details) {
+    DetailsStyle.classic => (null, null),
+    DetailsStyle.banner => (scheme.primary, scheme.onPrimary),
+    DetailsStyle.billboard || DetailsStyle.cinematic || DetailsStyle.brand => (
+        const Color(0xFFFFFFFF),
+        const Color(0xFF000000)
+      ),
+  };
 }
+
+/// The design's colours for the second button (Download).
+(Color?, Color?) designSecondaryColors(BuildContext context) =>
+    switch (AppDesign.of(context).details) {
+      DetailsStyle.billboard => (const Color(0xFF2F2F2F), Colors.white),
+      DetailsStyle.cinematic || DetailsStyle.brand => (
+          const Color(0x33FFFFFF),
+          Colors.white
+        ),
+      _ => (null, null),
+    };

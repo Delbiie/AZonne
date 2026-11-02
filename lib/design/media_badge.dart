@@ -27,15 +27,18 @@ class MediaBadge extends StatelessWidget {
     return today.difference(released) <= recentWindow ? recent : null;
   }
 
+  /// [label] in the app's language.
+  static String textOf(String label) => switch (label) {
+        top10 => tr('badge_top_10'),
+        newEpisodes => tr('badge_new_episodes'),
+        recent => tr('badge_new'),
+        _ => label,
+      };
+
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
-    final text = switch (label) {
-      top10 => tr('badge_top_10'),
-      newEpisodes => tr('badge_new_episodes'),
-      recent => tr('badge_new'),
-      _ => label,
-    };
+    final text = textOf(label);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xd9050606),

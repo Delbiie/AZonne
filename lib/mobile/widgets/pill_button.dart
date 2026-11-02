@@ -1,7 +1,10 @@
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../design/app_design.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 
@@ -12,21 +15,19 @@ class PillButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
-    this.leading,
     this.primary = false,
     this.busy = false,
     this.height = 48,
     this.onArtwork = false,
     this.destructive = false,
+    this.radius,
+    this.background,
+    this.foreground,
     super.key,
   }) : assert(height >= 48, 'A button is at least 48 dp tall');
 
   final String label;
   final IconData? icon;
-
-  /// A picture in place of [icon], such as a brand mark; it takes the
-  /// button's text colour through [IconTheme].
-  final Widget? leading;
   final VoidCallback? onPressed;
   final bool primary;
 
@@ -42,9 +43,21 @@ class PillButton extends StatelessWidget {
   /// colour.
   final bool destructive;
 
+  /// Corner radius; the design's, else the app's.
+  final double? radius;
+
+  /// Colours in place of the role colours, for a design's own buttons.
+  final Color? background;
+  final Color? foreground;
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final kind = AppDesign.of(context).kind;
+    // The Disney+ style sets its buttons in spaced capitals.
+    final label =
+        kind == DesignKind.disney ? this.label.toUpperCase() : this.label;
     final Color background;
     final Color foreground;
     if (destructive) {
@@ -54,10 +67,18 @@ class PillButton extends StatelessWidget {
     } else if (onArtwork) {
       background = primary ? const Color(0xF2FFFFFF) : const Color(0x38FFFFFF);
       foreground = primary ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    } else if (primary && kind == DesignKind.prime) {
+      // The Prime Video style's main button is its blue.
+      background = const Color(0xFF1A98FF);
+      foreground = Colors.white;
     } else {
       background = primary ? palette.focusFill : palette.idleFill;
       foreground = primary ? palette.onFocus : palette.foreground;
     }
+    final bg = this.background ?? background;
+    final fg = this.foreground ?? foreground;
+    final corner =
+        radius ?? AppDesign.of(context).buttonRadius ?? AppRadii.button;
     final icon = this.icon;
     return Semantics(
       button: true,
@@ -67,8 +88,8 @@ class PillButton extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         opacity: onPressed == null ? .45 : 1,
         child: Material(
-          color: background,
-          borderRadius: BorderRadius.circular(AppRadii.button),
+          color: bg,
+          borderRadius: BorderRadius.circular(corner),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed == null || busy
@@ -77,10 +98,11 @@ class PillButton extends StatelessWidget {
                     HapticFeedback.lightImpact();
                     onPressed!();
                   },
-            splashColor: foreground.withValues(alpha: .12),
-            highlightColor: foreground.withValues(alpha: .06),
+            splashColor: fg.withValues(alpha: .12),
+            highlightColor: fg.withValues(alpha: .06),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height),
+              constraints:
+                  BoxConstraints(minHeight: tv && height < 64 ? 64 : height),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 16, 6),
                 child: Row(
@@ -92,20 +114,14 @@ class PillButton extends StatelessWidget {
                         dimension: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: foreground,
+                          color: fg,
                         ),
                       )
                     else if (icon != null)
                       PlaybackIcon.keeps(icon)
-                          ? PlaybackIcon(icon, size: 20, color: foreground)
-                          : Icon(icon, size: 20, color: foreground)
-                    else if (leading != null)
-                      IconTheme.merge(
-                        data: IconThemeData(color: foreground, size: 20),
-                        child: leading!,
-                      ),
-                    if (busy || icon != null || leading != null)
-                      const SizedBox(width: 8),
+                          ? PlaybackIcon(icon, size: 20, color: fg)
+                          : Icon(icon, size: 20, color: fg),
+                    if (busy || icon != null) const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         label,
@@ -113,9 +129,15 @@ class PillButton extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: AppType.semiBold,
-                          fontSize: 15,
+                          fontSize:
+                              tv ? 21 : (kind == DesignKind.disney ? 14 : 15),
                           height: 1.2,
-                          color: foreground,
+                          letterSpacing: kind == DesignKind.disney
+                              ? 1.2
+                              : (AppType.tracking == 0
+                                  ? null
+                                  : AppType.tracking),
+                          color: fg,
                         ),
                       ),
                     ),

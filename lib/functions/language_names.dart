@@ -4,7 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 /// of its name, and the other codes providers report it as (ISO 639-2/B,
 /// deprecated two-letter tags, and the like).
 class LanguageEntry {
-  const LanguageEntry(this.code, this.translationKey, [this.aliases = const <String>[]]);
+  const LanguageEntry(this.code, this.translationKey,
+      [this.aliases = const <String>[]]);
 
   final String code;
   final String translationKey;

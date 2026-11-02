@@ -12,7 +12,6 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/> 
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
       <!-- If your app opens https URLs -->
@@ -27,15 +26,12 @@
       </intent>
       </queries>
     <application
-        android:name=".FlixQuestApplication"
-        android:label="${appLabel}"
+        android:name=".AZonneApplication"
+        android:label="AZonne"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"
         android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true">    
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="vn.hunghd.flutterdownloader.NOTIFICATION_ICON"
             android:resource="@drawable/ic_notification" />
@@ -43,15 +39,6 @@
         <meta-data
             android:name="uz.shs.better_player_plus.CAST_RECEIVER_APPLICATION_ID"
             android:value="CC1AD845" />
-        <service
-            android:name=".playback.StreamingDndConditionProvider"
-            android:label="@string/streaming_dnd_rule_name"
-            android:permission="android.permission.BIND_CONDITION_PROVIDER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.ConditionProviderService" />
-            </intent-filter>
-        </service>
         <activity
             android:name=".MainActivity"
             android:supportsPictureInPicture="true"
@@ -102,8 +89,6 @@
                 <data android:pathPrefix="/m/" />
                 <data android:pathPrefix="/t/" />
                 <data android:pathPrefix="/l/" />
-                <data android:pathPrefix="/c/" />
-                <data android:pathPrefix="/list/" />
             </intent-filter>
 
             <!-- Addresses on TMDB. Deliberately unverified: claiming a domain means publishing a
@@ -122,7 +107,6 @@
                 <data android:pathPrefix="/tv/" />
                 <data android:pathPrefix="/person/" />
                 <data android:pathPrefix="/collection/" />
-                <data android:pathPrefix="/list/" />
             </intent-filter>
 
             <!-- Addresses on IMDb. The patterns are for its localised paths, which put a language
@@ -138,7 +122,6 @@
                 <data android:host="m.imdb.com" />
                 <data android:pathPrefix="/title/" />
                 <data android:pathPrefix="/name/" />
-                <!-- IMDb import is switched off for now. <data android:pathPrefix="/list/" /> -->
                 <data android:pathPattern="/.*/title/.*" />
                 <data android:pathPattern="/.*/name/.*" />
             </intent-filter>

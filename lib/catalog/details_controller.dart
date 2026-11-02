@@ -1,15 +1,15 @@
+import '../functions/tmdb_localize.dart';
 import '../api/endpoints.dart';
 import '../controllers/bookmark_database_controller.dart';
 import '../functions/network.dart';
 import '../models/movie.dart';
 import '../models/recently_watched.dart';
 import '../models/tv.dart';
-import '../models/videos.dart';
 import '../provider/app_dependency_provider.dart';
 import '../provider/settings_provider.dart';
-import 'details_play.dart';
 import 'media_item.dart';
 
+import '../l10n/number_format.dart';
 class MediaDetailsData {
   const MediaDetailsData({
     required this.item,
@@ -24,13 +24,20 @@ class MediaDetailsData {
   final List<MediaItem> recommendations;
 
   String? get tagline => movieDetails?.tagline ?? seriesDetails?.tagline;
+
+  /// 4.6.1: the overview/title in the app language from the details
+  /// request, else what the item arrived with.
+  String get overview => pickText(
+      movieDetails?.overview ?? seriesDetails?.overview, item.overview);
+  String get title =>
+      pickText(movieDetails?.title ?? seriesDetails?.name, item.title);
   String? get status => movieDetails?.status ?? seriesDetails?.status;
 
   /// The hero's facts line: year, rating, and how long it runs.
   List<String> get facts => <String>[
         if (item.year case final year?) year,
         if (item.rating case final rating? when rating > 0)
-          '★ ${rating.toStringAsFixed(1)}',
+          '★ ${rating.toLocalFixed(1)}',
         if (movieDetails?.runtime case final runtime? when runtime > 0)
           formatRuntime(Duration(minutes: runtime)),
         if (seriesDetails?.numberOfSeasons case final seasons? when seasons > 0)
@@ -166,7 +173,7 @@ class MediaDetailsController {
     if (item.kind == MediaKind.movie) {
       final results = await Future.wait<Object>([
         fetchMovieDetails(
-          Endpoints.movieDetailsUrl(item.id, settings.appLanguage),
+          Endpoints.movieDetailsUrl(item.id, tmdbLanguage(settings.appLanguage)),
           settings.enableProxy,
           dependencies.tmdbProxy,
         ),
@@ -174,7 +181,7 @@ class MediaDetailsController {
           Endpoints.getMovieRecommendations(
             item.id,
             1,
-            settings.appLanguage,
+            tmdbLanguage(settings.appLanguage),
           ),
           settings.enableProxy,
           dependencies.tmdbProxy,
@@ -191,12 +198,12 @@ class MediaDetailsController {
 
     final results = await Future.wait<Object>([
       fetchTVDetails(
-        Endpoints.tvDetailsUrl(item.id, settings.appLanguage),
+        Endpoints.tvDetailsUrl(item.id, tmdbLanguage(settings.appLanguage)),
         settings.enableProxy,
         dependencies.tmdbProxy,
       ),
       fetchTV(
-        Endpoints.getTVRecommendations(item.id, 1, settings.appLanguage),
+        Endpoints.getTVRecommendations(item.id, 1, tmdbLanguage(settings.appLanguage)),
         settings.enableProxy,
         dependencies.tmdbProxy,
       ),
@@ -210,22 +217,6 @@ class MediaDetailsController {
     );
   }
 
-  /// [item]'s YouTube videos: trailers, teasers, featurettes and the rest.
-  Future<List<Results>> loadVideos({
-    required MediaItem item,
-    required SettingsProvider settings,
-    required AppDependencyProvider dependencies,
-  }) async {
-    final videos = await fetchVideos(
-      item.kind == MediaKind.movie
-          ? Endpoints.getVideos(item.id)
-          : Endpoints.getTVVideos(item.id),
-      settings.enableProxy,
-      dependencies.tmdbProxy,
-    );
-    return youTubeVideos(videos);
-  }
-
   Future<List<EpisodeList>> loadSeason({
     required int seriesId,
     required int seasonNumber,
@@ -236,12 +227,27 @@ class MediaDetailsController {
       Endpoints.getSeasonDetails(
         seriesId,
         seasonNumber,
-        settings.appLanguage,
+        tmdbLanguage(settings.appLanguage),
       ),
       settings.enableProxy,
       dependencies.tmdbProxy,
     );
-    return details.episodes ?? const <EpisodeList>[];
+    final episodes = details.episodes ?? const <EpisodeList>[];
+    final language = tmdbLanguage(settings.appLanguage);
+    if (isEnglish(language) || !needsEpisodeFallback(episodes)) {
+      return episodes;
+    }
+    try {
+      final english = await fetchTVDetails(
+        Endpoints.getSeasonDetails(seriesId, seasonNumber, 'en-US'),
+        settings.enableProxy,
+        dependencies.tmdbProxy,
+      );
+      return mergeEpisodeFallback(
+          episodes, english.episodes ?? const <EpisodeList>[]);
+    } catch (_) {
+      return episodes;
+    }
   }
 
   Future<bool> isBookmarked(MediaItem item) {

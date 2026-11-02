@@ -1,0 +1,20 @@
+{
+  "flixquest": 1,
+  "id": "pro.flixquest.layout.cinemeta-starter",
+  "name": "Cinemeta Starter",
+  "version": "1.0.0",
+  "author": "AZonne",
+  "description": "Installs Cinemeta and OpenSubtitles and puts Cinemeta's Popular rows near the top.",
+  "layout": {
+    "home": [
+      "hero",
+      "continue_watching",
+      "addon:com.linvo.cinemeta",
+      "*"
+    ]
+  },
+  "stremioAddons": [
+    "https://v3-cinemeta.strem.io/manifest.json",
+    "https://opensubtitles-v3.strem.io/manifest.json"
+  ]
+}

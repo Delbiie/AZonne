@@ -62,7 +62,6 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
       backgroundColor: palette.page,
       appBar: PageAppBar(
         title: tr('check_server'),
-        contentWidth: 760,
         actions: [
           IconButton(
             onPressed: _checking ? null : _checkServer,
@@ -367,7 +366,7 @@ class _StatusSkeleton extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(gutter, AppSpace.xs, gutter, 0),
-              child: const SkeletonBlock(height: 210, radius: AppRadii.hero),
+              child: SkeletonBlock(height: 210, radius: AppRadii.hero),
             ),
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(

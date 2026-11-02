@@ -1,4 +1,7 @@
 // ignore_for_file: unused_local_variable, use_build_context_synchronously
+import '../../desktop/desktop_files.dart';
+import '../../desktop/platform.dart';
+import '../../l10n/tx.dart';
 import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flixquest/services/globle_method.dart';
@@ -45,13 +48,13 @@ class _HeroPhotoViewState extends State<HeroPhotoView> {
     final personImageFolderName = personImageFolder;
     final flixquestPath = Directory('storage/emulated/0/$cinefolderName');
     final imageTypePath =
-        Directory('storage/emulated/0/FlixQuest/$imagefolderName');
+        Directory('storage/emulated/0/AZonne/$imagefolderName');
     final posterPath =
-        Directory('storage/emulated/0/FlixQuest/$posterFolderName');
+        Directory('storage/emulated/0/AZonne/$posterFolderName');
     final stillPath =
-        Directory('storage/emulated/0/FlixQuest/$stillFolderName');
+        Directory('storage/emulated/0/AZonne/$stillFolderName');
     final personImagePath =
-        Directory('storage/emulated/0/FlixQuest/$personImageFolderName');
+        Directory('storage/emulated/0/AZonne/$personImageFolderName');
 
     if ((await flixquestPath.exists())) {
       imageTypePath.create();
@@ -89,7 +92,7 @@ class _HeroPhotoViewState extends State<HeroPhotoView> {
       setState(() {});
     });
 
-    FlutterDownloader.registerCallback(downloadCallback);
+    if (!isDesktop) FlutterDownloader.registerCallback(downloadCallback);
   }
 
   @override
@@ -100,6 +103,20 @@ class _HeroPhotoViewState extends State<HeroPhotoView> {
   }
 
   void _download(String url, String currentIndex, String themeMode) async {
+    if (isDesktop) {
+      try {
+        final file = await DesktopFiles.saveUrl(url, '${widget.name}_${createUniqueId()}.jpg',
+            sub: 'Person Images');
+        if (!mounted) return;
+        GlobalMethods.showScaffoldMessage(
+            tx('Saved to {0}', [file.path]), context);
+      } catch (e) {
+        if (!mounted) return;
+        GlobalMethods.showScaffoldMessage(
+            tx('Could not save the image: {0}', [e]), context);
+      }
+      return;
+    }
     var externalStatus = await Permission.manageExternalStorage.status;
     if (externalStatus.isPermanentlyDenied) {
       GlobalMethods.showScaffoldMessage(tr('give_file_permission'), context);
@@ -116,12 +133,12 @@ class _HeroPhotoViewState extends State<HeroPhotoView> {
 
     if (externalStatus.isGranted) {
       await createFolder(
-          'FlixQuest', 'Backdrops', 'Posters', 'Stills', 'Person Images');
+          'AZonne', 'Backdrops', 'Posters', 'Stills', 'Person Images');
       await FlutterDownloader.enqueue(
         url: url,
         fileName: '${widget.name}_${createUniqueId()}.jpg',
         headers: {}, // optional: header send with url (auth token etc)
-        savedDir: '/storage/emulated/0/FlixQuest/Person Images/',
+        savedDir: '/storage/emulated/0/AZonne/Person Images/',
         showNotification:
             true, // show download progress in status bar (for Android)
         openFileFromNotification:

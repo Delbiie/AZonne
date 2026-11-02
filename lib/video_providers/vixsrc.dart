@@ -66,6 +66,7 @@ abstract final class VixSrc {
           ),
         ],
         subtitleLinks: await _parseSubtitles(playlist, playlistUrl),
+        audioLanguages: parseHlsAudioLanguages(playlist),
       );
     } catch (error) {
       return ProviderLoadResult(errorMessage: error.toString());
@@ -103,6 +104,21 @@ abstract final class VixSrc {
         'lang': 'en',
       },
     ).toString();
+  }
+
+  /// The audio renditions a master playlist lists
+  /// (`#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE="ita",NAME="Italian"`): LANGUAGE,
+  /// else NAME, in playlist order.
+  static List<String> parseHlsAudioLanguages(String playlist) {
+    final out = <String>[];
+    for (final line in playlist.split(RegExp(r'\r?\n'))) {
+      final t = line.trim();
+      if (!t.startsWith('#EXT-X-MEDIA') || !t.contains('TYPE=AUDIO')) continue;
+      final a = _parseHlsAttributes(t);
+      final l = a['LANGUAGE'] ?? a['NAME'];
+      if (l != null && l.trim().isNotEmpty) out.add(l.trim());
+    }
+    return out;
   }
 
   static bool _containsVideoStream(String playlist) {

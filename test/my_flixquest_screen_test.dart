@@ -160,7 +160,7 @@ Future<void> _pump(
       child: Builder(
         builder: (context) => MaterialApp(
           theme: _theme(context),
-          home: const Scaffold(body: MyFlixQuestScreen()),
+          home: const Scaffold(body: MyAZonneScreen()),
         ),
       ),
     ),
@@ -219,7 +219,6 @@ void main() {
       'settings',
       'sync',
       'check_server',
-      'check_for_update',
       'shared_the_app',
       'about',
     ];
@@ -250,7 +249,7 @@ void main() {
       downloads: <OfflineDownload>[_download('local', createdAt: 1)],
       saved: <Movie>[Movie(id: 2, title: 'Saved')],
     );
-    final accent = Theme.of(tester.element(find.byType(MyFlixQuestScreen)))
+    final accent = Theme.of(tester.element(find.byType(MyAZonneScreen)))
         .colorScheme
         .primary;
 

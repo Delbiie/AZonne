@@ -1,3 +1,4 @@
+import '../../desktop/experience/adaptive_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -5,7 +6,6 @@ import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../models/genres.dart';
-import 'page_kit.dart' show appSheetConstraints;
 
 /// Home's Categories: the genres of the kinds on show, under a heading per
 /// kind. Resolves to the genre picked, with its kind, or null.
@@ -15,17 +15,16 @@ Future<(MediaKind, Genres)?> showGenreSheet(
   required List<Genres> seriesGenres,
 }) {
   final palette = AppPalette.of(context);
-  return showModalBottomSheet<(MediaKind, Genres)>(
+  return showAdaptiveSheet<(MediaKind, Genres)>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: palette.surface,
-    constraints: appSheetConstraints(context),
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
     ),
-    builder: (context) => DraggableScrollableSheet(
+    builder: (context) => AdaptiveSheetBody(
       expand: false,
       initialChildSize: .7,
       minChildSize: .4,

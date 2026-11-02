@@ -1,0 +1,221 @@
+# 4.8.0: local files library (PC only).
+en: On this PC
+de: Lokal / Auf diesem PC
+en: Episodes on this PC
+de: Folgen auf diesem PC
+en: Local
+de: Lokal
+en: Local files
+de: Lokale Dateien
+en: Your own movies and series on this PC
+de: Deine eigenen Filme und Serien auf diesem PC
+en: Search failed
+de: Suche fehlgeschlagen
+en: Link to TMDB
+de: Mit TMDB verknüpfen
+en: Title
+de: Titel
+en: Nothing found
+de: Nichts gefunden
+en: API key for {0}
+de: API-Schlüssel für {0}
+en: Saved. Enter a new key to replace it.
+de: Gespeichert. Gib einen neuen Schlüssel ein, um ihn zu ersetzen.
+en: Testing…
+de: Wird getestet …
+en: Connection works
+de: Verbindung funktioniert
+en: Connection failed
+de: Verbindung fehlgeschlagen
+en: Signed in
+de: Angemeldet
+en: The browser could not be opened
+de: Der Browser konnte nicht geöffnet werden
+en: Sign-in timed out
+de: Zeitüberschreitung bei der Anmeldung
+en: Sign-in failed
+de: Anmeldung fehlgeschlagen
+en: Signed out
+de: Abgemeldet
+en: Signed out on this PC. The server did not confirm the revocation.
+de: Auf diesem PC abgemeldet. Der Server hat den Widerruf nicht bestätigt.
+en: Ready
+de: Bereit
+en: Not signed in
+de: Nicht angemeldet
+en: Base URL and model needed
+de: Basis-URL und Modell erforderlich
+en: No API key
+de: Kein API-Schlüssel
+en: Use this provider
+de: Diesen Anbieter verwenden
+en: Earlier
+de: Früher
+en: Later
+de: Später
+en: Sign-in method
+de: Anmeldeart
+en: Use API key
+de: API-Schlüssel verwenden
+en: Sign in with browser
+de: Mit Browser anmelden
+en: Signed in as {0}
+de: Angemeldet als {0}
+en: Your ChatGPT plan did not grant API use. Requests may fail.
+de: Dein ChatGPT-Abo hat die Nutzung nicht freigegeben. Anfragen können fehlschlagen.
+en: Uses your ChatGPT plan. Tokens are encrypted on this PC.
+de: Nutzt dein ChatGPT-Abo. Tokens werden auf diesem PC verschlüsselt gespeichert.
+en: Show usage
+de: Nutzung anzeigen
+en: Sign out
+de: Abmelden
+en: Waiting for the browser…
+de: Warte auf den Browser …
+en: Not available: Anthropic does not allow other apps to offer a Claude login. Use an API key from console.anthropic.com.
+de: Nicht verfügbar: Anthropic erlaubt anderen Apps keine Claude-Anmeldung. Verwende einen API-Schlüssel von console.anthropic.com.
+en: API key (optional)
+de: API-Schlüssel (optional)
+en: API key
+de: API-Schlüssel
+en: Remove API key
+de: API-Schlüssel entfernen
+en: Model
+de: Modell
+en: Base URL
+de: Basis-URL
+en: Test connection
+de: Verbindung testen
+en: Recognition with AI
+de: Erkennung mit KI
+en: Recognition
+de: Erkennung
+en: Use AI for unclear files
+de: KI für unklare Dateien verwenden
+en: Only when the file name and running time are not enough
+de: Nur wenn Dateiname und Laufzeit nicht ausreichen
+en: Off until a provider below is set up
+de: Aus, bis unten ein Anbieter eingerichtet ist
+en: Frames per file at most
+de: Höchstens Bilder pro Datei
+en: AI requests per unclear file
+de: KI-Anfragen pro unklarer Datei
+en: about {0}, at most {1}
+de: etwa {0}, höchstens {1}
+en: Assign automatically from
+de: Automatisch zuordnen ab
+en: ffmpeg folder (optional)
+de: ffmpeg-Ordner (optional)
+en: Faster and more exact frames. Without it the built-in player is used.
+de: Schnellere und genauere Bilder. Ohne ffmpeg wird der eingebaute Player verwendet.
+en: ffmpeg folder
+de: ffmpeg-Ordner
+en: Find ffmpeg automatically
+de: ffmpeg automatisch finden
+en: Show "On this PC" on Home
+de: „Lokal / Auf diesem PC“ auf der Startseite zeigen
+en: Providers are tried in this order; if one fails the next is used. Keys and tokens stay encrypted on this PC and are never synced.
+de: Die Anbieter werden in dieser Reihenfolge versucht; schlägt einer fehl, wird der nächste verwendet. Schlüssel und Tokens bleiben verschlüsselt auf diesem PC und werden nie synchronisiert.
+en: Add a folder
+de: Ordner hinzufügen
+en: Add files
+de: Dateien hinzufügen
+en: {0} files added
+de: {0} Dateien hinzugefügt
+en: Scan finished: {0} new, {1} changed, {2} missing
+de: Suche fertig: {0} neu, {1} geändert, {2} fehlen
+en: Remove folder?
+de: Ordner entfernen?
+en: Its files leave the library. Nothing is deleted from the disk.
+de: Seine Dateien verlassen die Bibliothek. Von der Festplatte wird nichts gelöscht.
+en: Recognition is not running
+de: Die Erkennung läuft nicht
+en: Removed from the library. The file is still on the disk.
+de: Aus der Bibliothek entfernt. Die Datei ist weiterhin auf der Festplatte.
+en: Delete the file from the disk?
+de: Datei von der Festplatte löschen?
+en: This deletes the file itself. It cannot be undone.
+de: Damit wird die Datei selbst gelöscht. Das kann nicht rückgängig gemacht werden.
+en: Delete file
+de: Datei löschen
+en: File deleted
+de: Datei gelöscht
+en: Could not delete the file
+de: Die Datei konnte nicht gelöscht werden
+en: Watch folders
+de: Überwachte Ordner
+en: Remove folder
+de: Ordner entfernen
+en: Scanning…
+de: Wird durchsucht …
+en: Scan now
+de: Jetzt durchsuchen
+en: Watch the folders for changes
+de: Ordner auf Änderungen überwachen
+en: New files are picked up without a rescan
+de: Neue Dateien werden ohne erneutes Durchsuchen erkannt
+en: Providers, keys, sign-in, frames
+de: Anbieter, Schlüssel, Anmeldung, Bilder
+en: Recognising {0} of {1}
+de: Erkenne {0} von {1}
+en: Search local files
+de: Lokale Dateien durchsuchen
+en: List
+de: Liste
+en: Grid
+de: Raster
+en: No local files yet. Add a folder with your movies and series.
+de: Noch keine lokalen Dateien. Füge einen Ordner mit deinen Filmen und Serien hinzu.
+en: Nothing matches this filter.
+de: Nichts passt zu diesem Filter.
+en: Needs review
+de: Prüfen
+en: Matched
+de: Zugeordnet
+en: Unmatched
+de: Nicht zugeordnet
+en: Missing
+de: Fehlt
+en: Manual
+de: Manuell
+en: Ignored
+de: Ignoriert
+en: Review
+de: Prüfen
+en: Recognised by
+de: Erkannt durch
+en: file name
+de: Dateiname
+en: file name and running time
+de: Dateiname und Laufzeit
+en: AI frames
+de: KI-Bilder
+en: you
+de: dich
+en: {0} AI requests
+de: {0} KI-Anfragen
+en: Confirm this match
+de: Zuordnung bestätigen
+en: Link to TMDB…
+de: Mit TMDB verknüpfen …
+en: Edit match…
+de: Zuordnung bearbeiten …
+en: Recognise again
+de: Erneut erkennen
+en: Stop ignoring
+de: Nicht mehr ignorieren
+en: Ignore this file
+de: Datei ignorieren
+en: Remove from the library
+de: Aus der Bibliothek entfernen
+en: Delete from disk…
+de: Von der Festplatte löschen …
+en: Fixes in 4.7.9
+de: Korrekturen in 4.7.9
+en: On the PC the controller and the arrow keys now move row by row through every page and design, the hero and the end of a page are always reachable, the focus ring sits on what is selected, and the right stick scrolls smoothly.
+de: Am PC bewegen sich Controller und Pfeiltasten jetzt Reihe für Reihe durch jede Seite und jedes Design, der Hero-Bereich und das Seitenende sind immer erreichbar, der Fokusrahmen sitzt auf dem Ausgewählten, und der rechte Stick scrollt flüssig.
+en: New in 4.8.0: local files
+de: Neu in 4.8.0: lokale Dateien
+en: On the PC, AZonne finds the films and episodes in folders you choose (or files you add), recognises them from the file name, TMDB and the running time, and if you like with AI frame recognition (OpenAI, xAI Grok, Anthropic Claude or a local OpenAI-compatible server such as OmniRoute), with a confidence for every file. Matches of 90 % and more are added on their own; the rest wait for your review. Wherever you press Play, a title or episode you have on this PC plays from the file at once; everything else uses the normal sources.
+de: Am PC findet AZonne die Filme und Episoden in Ordnern, die du auswählst (oder Dateien, die du hinzufügst), erkennt sie am Dateinamen, über TMDB und die Laufzeit und auf Wunsch per KI-Bilderkennung (OpenAI, xAI Grok, Anthropic Claude oder ein lokaler OpenAI-kompatibler Server wie OmniRoute), mit einer Confidence für jede Datei. Treffer ab 90 % werden automatisch hinzugefügt, der Rest wartet auf deine Prüfung. Egal wo du auf Abspielen drückst: Ein Titel oder eine Episode, die du auf diesem PC hast, läuft sofort aus der Datei, alles andere über die normalen Quellen.
+en: Under Local files you manage the watch folders, see every file with poster and confidence, filter what needs review, link a file to a film or episode by hand, re-run the recognition, remove a file from the library or (after a separate confirmation) delete it from the disk. API keys and sign-ins are stored encrypted with Windows (DPAPI) and never synced.
+de: Unter „Lokale Dateien“ verwaltest du die überwachten Ordner, siehst jede Datei mit Poster und Confidence, filterst, was geprüft werden muss, verknüpfst eine Datei von Hand mit einem Film oder einer Episode, startest die Erkennung neu, entfernst eine Datei aus der Bibliothek oder löschst sie (nach einer eigenen Bestätigung) von der Festplatte. API-Schlüssel und Anmeldungen werden mit Windows (DPAPI) verschlüsselt gespeichert und nie synchronisiert.

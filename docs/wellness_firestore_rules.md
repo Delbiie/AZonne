@@ -1,6 +1,6 @@
 # Viewing Insights Firestore rules
 
-FlixQuest stores registered-user Viewing Insights sync data under
+AZonne stores registered-user Viewing Insights sync data under
 `wellness-v1/{firebaseUid}/sessions` and `wellness-v1/{firebaseUid}/daily`.
 Merge the following match block into the deployed Firestore rules. The project
 does not keep its environment-level Firebase configuration in this repository,

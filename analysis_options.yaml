@@ -9,10 +9,9 @@
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
   exclude:
-    - "**/*.g.dart"
-    - "**/*.freezed.dart"
     - build/**
     - android/**
+    - third_party/**
 include: package:flutter_lints/flutter.yaml
 
 linter:
@@ -37,3 +36,6 @@ linter:
     curly_braces_in_flow_control_structures: true
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+    prefer_const_constructors: true
+    prefer_const_literals_to_create_immutables: true
+    prefer_const_declarations: true

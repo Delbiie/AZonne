@@ -1,3 +1,4 @@
+import '../../desktop/experience/adaptive_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -29,7 +30,7 @@ Future<TVStreamMetadata?> showTVEpisodePickerSheet(
 }) {
   return showAppSheet<TVStreamMetadata>(
     context,
-    builder: (_) => DraggableScrollableSheet(
+    builder: (_) => AdaptiveSheetBody(
       initialChildSize: .84,
       minChildSize: .58,
       maxChildSize: .95,

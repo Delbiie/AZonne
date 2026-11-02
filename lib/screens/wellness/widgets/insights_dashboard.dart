@@ -1,3 +1,4 @@
+import 'statistics_artwork.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -7,6 +8,8 @@ import '../../../mobile/widgets/pill_button.dart';
 import '../../../models/wellness.dart';
 import '../../../models/wellness_insights.dart';
 import '../../../widgets/wellness_charts.dart';
+
+import '../../../l10n/number_format.dart';
 
 /// An entry into the report that explains the period in a few readable facts.
 class InsightsSnapshot extends StatelessWidget {
@@ -40,18 +43,24 @@ class InsightsSnapshot extends StatelessWidget {
           PhosphorIcons.palette(),
           tr('ins_snapshot_genre'),
           insights.topGenres.first.label,
-          tr('ins_genre_share', namedArgs: {
-            'share':
-                _share(insights.topGenres.first.value, insights.sumPlaybackMs),
-          }),
+          tr(
+            'ins_genre_share',
+            namedArgs: {
+              'share': _share(
+                insights.topGenres.first.value,
+                insights.sumPlaybackMs,
+              ),
+            },
+          ),
           onTaste,
         ),
       if (peak != null)
         (
           PhosphorIcons.clock(),
           tr('ins_snapshot_window'),
-          DateFormat.EEEE(context.locale.toString())
-              .format(DateTime(2024, 1, 1 + peak.$1)),
+          DateFormat.EEEE(
+            context.locale.toString(),
+          ).format(DateTime(2024, 1, 1 + peak.$1)),
           '${DateFormat.Hm(context.locale.toString()).format(DateTime(2024, 1, 1, peak.$2))} – '
               '${DateFormat.Hm(context.locale.toString()).format(DateTime(2024, 1, 1, peak.$2 + 1))}',
           onPatterns,
@@ -60,58 +69,67 @@ class InsightsSnapshot extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(tr('ins_snapshot'),
-            style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          tr('ins_snapshot'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 680 ? 3 : 1;
-          final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
-          final palette = AppPalette.of(context);
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final fact in facts)
-                SizedBox(
-                  width: width,
-                  child: Material(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: fact.$5,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 680 ? 3 : 1;
+            final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+            final palette = AppPalette.of(context);
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final fact in facts)
+                  SizedBox(
+                    width: width,
+                    child: Material(
+                      color: palette.surface,
                       borderRadius: BorderRadius.circular(10),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Icon(fact.$1, size: 22, color: palette.mutedText),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(fact.$2, style: _muted(context)),
-                                  const SizedBox(height: 3),
-                                  Text(fact.$3,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium),
-                                  Text(fact.$4, style: _muted(context)),
-                                ],
+                      child: InkWell(
+                        onTap: fact.$5,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(fact.$1, size: 22, color: palette.mutedText),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(fact.$2, style: _muted(context)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      fact.$3,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                    Text(fact.$4, style: _muted(context)),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(PhosphorIcons.caretRight(),
-                                size: 16, color: palette.mutedText),
-                          ],
+                              const SizedBox(width: 6),
+                              Icon(
+                                PhosphorIcons.caretRight(),
+                                size: 16,
+                                color: palette.mutedText,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          );
-        }),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -124,30 +142,28 @@ class InsightsDiscoveryPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ReportPanel(
-        title: tr('ins_discovery'),
-        description: tr('ins_discovery_desc'),
-        child: Column(
-          children: [
-            _ShareRow(
-              label: tr('ins_first_time'),
-              value: '${insights.firstTimeTitles}',
-              share: _share(insights.firstTimeTitles, insights.titlesStarted),
-              fraction:
-                  _ratio(insights.firstTimeTitles, insights.titlesStarted),
-              slot: 0,
-            ),
-            const SizedBox(height: 16),
-            _ShareRow(
-              label: tr('ins_returning'),
-              value: '${insights.returningTitles}',
-              share: _share(insights.returningTitles, insights.titlesStarted),
-              fraction:
-                  _ratio(insights.returningTitles, insights.titlesStarted),
-              slot: 1,
-            ),
-          ],
+    title: tr('ins_discovery'),
+    description: tr('ins_discovery_desc'),
+    child: Column(
+      children: [
+        _ShareRow(
+          label: tr('ins_first_time'),
+          value: '${insights.firstTimeTitles}',
+          share: _share(insights.firstTimeTitles, insights.titlesStarted),
+          fraction: _ratio(insights.firstTimeTitles, insights.titlesStarted),
+          slot: 0,
         ),
-      );
+        const SizedBox(height: 16),
+        _ShareRow(
+          label: tr('ins_returning'),
+          value: '${insights.returningTitles}',
+          share: _share(insights.returningTitles, insights.titlesStarted),
+          fraction: _ratio(insights.returningTitles, insights.titlesStarted),
+          slot: 1,
+        ),
+      ],
+    ),
+  );
 }
 
 class InsightsTasteBreadth extends StatelessWidget {
@@ -166,31 +182,37 @@ class InsightsTasteBreadth extends StatelessWidget {
     return _ReportPanel(
       title: tr('ins_taste_breadth'),
       description: tr('ins_taste_breadth_desc'),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 600 ? 4 : 2;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 16,
-          children: [
-            for (final metric in metrics)
-              SizedBox(
-                width: (constraints.maxWidth - (columns - 1) * 12) / columns,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${metric.$2}',
-                        style:
-                            Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        )),
-                    Text(metric.$1, style: _muted(context)),
-                  ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 600 ? 4 : 2;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 16,
+            children: [
+              for (final metric in metrics)
+                SizedBox(
+                  width: (constraints.maxWidth - (columns - 1) * 12) / columns,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${metric.$2}',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                      Text(metric.$1, style: _muted(context)),
+                    ],
+                  ),
                 ),
-              ),
-          ],
-        );
-      }),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -209,20 +231,26 @@ class InsightsPlaybackPanel extends StatelessWidget {
     ];
     return _ReportPanel(
       title: tr('ins_playback_sources'),
-      description: tr('ins_playback_sources_desc', namedArgs: {
-        'n': '${insights.deviceCount}',
-      }),
+      description: tr(
+        'ins_playback_sources_desc',
+        namedArgs: {'n': '${insights.deviceCount}'},
+      ),
       child: Column(
         children: [
           for (var index = 0; index < sources.length; index++) ...[
             _ShareRow(
               label: sources[index].$2,
-              value:
-                  _duration(insights.sourceWatchedMs[sources[index].$1] ?? 0),
-              share: _share(insights.sourceWatchedMs[sources[index].$1] ?? 0,
-                  insights.sumPlaybackMs),
-              fraction: _ratio(insights.sourceWatchedMs[sources[index].$1] ?? 0,
-                  insights.sumPlaybackMs),
+              value: _duration(
+                insights.sourceWatchedMs[sources[index].$1] ?? 0,
+              ),
+              share: _share(
+                insights.sourceWatchedMs[sources[index].$1] ?? 0,
+                insights.sumPlaybackMs,
+              ),
+              fraction: _ratio(
+                insights.sourceWatchedMs[sources[index].$1] ?? 0,
+                insights.sumPlaybackMs,
+              ),
               slot: index,
             ),
             if (index < sources.length - 1) const SizedBox(height: 16),
@@ -233,8 +261,10 @@ class InsightsPlaybackPanel extends StatelessWidget {
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Text(tr('ins_network_data'),
-                style: Theme.of(context).textTheme.titleSmall),
+            child: Text(
+              tr('ins_network_data'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           ),
           const SizedBox(height: 12),
           if (insights.hasNetworkUsage) ...[
@@ -247,11 +277,16 @@ class InsightsPlaybackPanel extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              tr('ins_data_coverage', namedArgs: {
-                'share':
-                    _share(insights.networkMeasuredMs, insights.sumPlaybackMs),
-                'rate': _dataSize(insights.networkBytesPerHour),
-              }),
+              tr(
+                'ins_data_coverage',
+                namedArgs: {
+                  'share': _share(
+                    insights.networkMeasuredMs,
+                    insights.sumPlaybackMs,
+                  ),
+                  'rate': _dataSize(insights.networkBytesPerHour),
+                },
+              ),
               style: _muted(context),
             ),
           ] else
@@ -295,11 +330,21 @@ class _InsightsRankedPanelState extends State<InsightsRankedPanel> {
         children: [
           if (values.isEmpty) Text(widget.emptyMessage, style: _muted(context)),
           for (var index = 0; index < values.length; index++) ...[
-            _ShareRow(
-              label: '${index + 1}. ${values[index].label}',
-              value: widget.valueLabel(values[index].value),
-              fraction: _ratio(values[index].value, max),
-              slot: 0,
+            Row(
+              children: [
+                if (values[index].session case final session?) ...[
+                  StatisticsArtwork(session: session, seriesOverview: true),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: _ShareRow(
+                    label: '${index + 1}. ${values[index].label}',
+                    value: widget.valueLabel(values[index].value),
+                    fraction: _ratio(values[index].value, max),
+                    slot: 0,
+                  ),
+                ),
+              ],
             ),
             if (index < values.length - 1) const SizedBox(height: 14),
           ],
@@ -308,8 +353,10 @@ class _InsightsRankedPanelState extends State<InsightsRankedPanel> {
             PillButton(
               label: _expanded
                   ? tr('ins_show_less')
-                  : tr('ins_show_all',
-                      namedArgs: {'n': '${widget.values.length}'}),
+                  : tr(
+                      'ins_show_all',
+                      namedArgs: {'n': '${widget.values.length}'},
+                    ),
               icon: _expanded
                   ? PhosphorIcons.caretUp()
                   : PhosphorIcons.caretDown(),
@@ -323,8 +370,11 @@ class _InsightsRankedPanelState extends State<InsightsRankedPanel> {
 }
 
 class _ReportPanel extends StatelessWidget {
-  const _ReportPanel(
-      {required this.title, required this.child, this.description});
+  const _ReportPanel({
+    required this.title,
+    required this.child,
+    this.description,
+  });
 
   final String title;
   final String? description;
@@ -332,24 +382,24 @@ class _ReportPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppPalette.of(context).surface,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            if (description != null) ...[
-              const SizedBox(height: 6),
-              Text(description!, style: _muted(context)),
-            ],
-            const SizedBox(height: 18),
-            child,
-          ],
-        ),
-      );
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: AppPalette.of(context).surface,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        if (description != null) ...[
+          const SizedBox(height: 6),
+          Text(description!, style: _muted(context)),
+        ],
+        const SizedBox(height: 18),
+        child,
+      ],
+    ),
+  );
 }
 
 class _ShareRow extends StatelessWidget {
@@ -369,8 +419,10 @@ class _ShareRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = WellnessChartPalette.of(context,
-        surface: AppPalette.of(context).surface);
+    final palette = WellnessChartPalette.of(
+      context,
+      surface: AppPalette.of(context).surface,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -383,11 +435,13 @@ class _ShareRow extends StatelessWidget {
             runSpacing: 4,
             children: [
               Text(label, style: Theme.of(context).textTheme.bodyMedium),
-              Text([value, if (share != null) share!].join(' · '),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  )),
+              Text(
+                [value, if (share != null) share!].join(' · '),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ],
           ),
         ),
@@ -404,10 +458,9 @@ class _ShareRow extends StatelessWidget {
   }
 }
 
-TextStyle? _muted(BuildContext context) => Theme.of(context)
-    .textTheme
-    .bodySmall
-    ?.copyWith(color: AppPalette.of(context).mutedText);
+TextStyle? _muted(BuildContext context) => Theme.of(
+  context,
+).textTheme.bodySmall?.copyWith(color: AppPalette.of(context).mutedText);
 
 double _ratio(int value, int total) =>
     total <= 0 ? 0 : (value / total).clamp(0.0, 1.0);
@@ -423,5 +476,5 @@ String _dataSize(int bytes) {
     value /= 1024;
     unit++;
   }
-  return '${value.toStringAsFixed(unit == 0 || value >= 10 ? 0 : 1)} ${units[unit]}';
+  return '${value.toLocalFixed(unit == 0 || value >= 10 ? 0 : 1)} ${units[unit]}';
 }

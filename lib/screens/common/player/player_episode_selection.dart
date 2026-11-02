@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flixquest/widgets/adsterra_playback_gate.dart';
-import 'package:flixquest/data/ads/content_ads.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -9,7 +7,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../constants/app_constants.dart';
-import '../../../models/adsterra_playback_ads_config.dart';
 import '../../../models/recently_watched.dart';
 import '../../../models/tv_stream_metadata.dart';
 import '../../../provider/app_dependency_provider.dart';
@@ -23,6 +20,9 @@ import 'player_sheet_ui.dart';
 import '../../../design/app_palette.dart';
 import '../../../design/app_tokens.dart';
 import '../../../mobile/widgets/episode_row.dart';
+
+import '../../../l10n/number_format.dart';
+import '../../../design/toast.dart';
 
 class PlayerEpisodeSelection {
   int? _browsedSeasonNumber;
@@ -145,45 +145,25 @@ class PlayerEpisodeSelection {
                               await Navigator.pushReplacement(
                                 playerContext,
                                 MaterialPageRoute(
-                                  builder: (context) =>
-                                      AdsterraPlaybackGate.buildLoader(context,
-                                          television: useTvPlayer,
-                                          content: tvMetadata.tvId == null
-                                              ? null
-                                              : AdContent(
-                                                  series: true,
-                                                  id: tvMetadata.tvId!,
-                                                  genreIds:
-                                                      tvMetadata.genreIds),
-                                          builder: (context) => TVVideoLoader(
-                                                download: false,
-                                                useTvPlayer: useTvPlayer,
-                                                metadata: TVStreamMetadata(
-                                                  elapsed: null,
-                                                  episodeId: episode.episodeId,
-                                                  episodeName:
-                                                      episode.episodeName,
-                                                  episodeNumber:
-                                                      episode.episodeNumber,
-                                                  posterPath:
-                                                      tvMetadata.posterPath,
-                                                  backdropPath: episode
-                                                          .stillPath ??
-                                                      tvMetadata.backdropPath,
-                                                  seasonNumber:
-                                                      episode.seasonNumber,
-                                                  seriesName:
-                                                      tvMetadata.seriesName,
-                                                  tvId: tvMetadata.tvId,
-                                                  airDate: episode.airDate,
-                                                  genreIds: tvMetadata.genreIds,
-                                                  seasonEpisodes: episodes,
-                                                  allSeasons:
-                                                      tvMetadata.allSeasons,
-                                                ),
-                                                adStage: PlaybackAdStage
-                                                    .episodeSwitch,
-                                              )),
+                                  builder: (context) => TVVideoLoader(
+                                    download: false,
+                                    useTvPlayer: useTvPlayer,
+                                    metadata: TVStreamMetadata(
+                                      elapsed: null,
+                                      episodeId: episode.episodeId,
+                                      episodeName: episode.episodeName,
+                                      episodeNumber: episode.episodeNumber,
+                                      posterPath: tvMetadata.posterPath,
+                                      backdropPath: episode.stillPath ??
+                                          tvMetadata.backdropPath,
+                                      seasonNumber: episode.seasonNumber,
+                                      seriesName: tvMetadata.seriesName,
+                                      tvId: tvMetadata.tvId,
+                                      airDate: episode.airDate,
+                                      seasonEpisodes: episodes,
+                                      allSeasons: tvMetadata.allSeasons,
+                                    ),
+                                  ),
                                 ),
                               );
                             },
@@ -209,7 +189,7 @@ class PlayerEpisodeSelection {
   ) {
     final details = <String>[];
     if (episode.voteAverage != null && episode.voteAverage! > 0) {
-      details.add('★ ${episode.voteAverage!.toStringAsFixed(1)}');
+      details.add('★ ${episode.voteAverage!.toLocalFixed(1)}');
     }
     if (episode.runtime != null) details.add('${episode.runtime}m');
     return PlayerChoiceCard(
@@ -436,11 +416,7 @@ class PlayerEpisodeSelection {
     } catch (e) {
       debugPrint('Failed to fetch episodes for season $seasonNumber: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('failed_load_season_episodes')),
-          ),
-        );
+        showToast(context, tr('failed_load_season_episodes'));
       }
       return false;
     }

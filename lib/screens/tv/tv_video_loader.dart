@@ -1,13 +1,10 @@
-import 'package:flixquest/models/adsterra_playback_ads_config.dart';
-import 'package:flixquest/data/ads/content_ads.dart';
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
-import 'package:flixquest/widgets/ad_block_gate.dart';
 // ignore_for_file: use_build_context_synchronously
 import 'dart:async';
 import 'package:flixquest/functions/function.dart';
 import 'package:flixquest/functions/network.dart';
 import 'package:flixquest/functions/video_utils.dart';
 import 'package:flixquest/functions/player_route_handoff.dart';
+import '../../sources/resume_cache.dart';
 import 'package:flixquest/models/tv_stream_metadata.dart';
 import 'package:flixquest/models/offline_download.dart';
 import 'package:flixquest/models/provider_video_source.dart';
@@ -18,7 +15,16 @@ import 'package:flixquest/services/offline_download_service.dart';
 import 'package:flixquest/widgets/playback_loading_screen.dart';
 import 'package:flixquest/services/stream_size_estimator.dart';
 import 'package:flixquest/video_providers/provider_loader.dart';
-import 'package:flixquest/video_providers/scraper_api.dart';
+import 'package:flixquest/addons/addon_aggregate.dart';
+import 'package:flixquest/addons/addon_runtime.dart';
+import 'package:flixquest/addons/stremio_models.dart';
+import 'package:flixquest/sources/imdb_ids.dart';
+import 'package:flixquest/sources/playback_prefs.dart';
+import 'package:flixquest/sources/smart_play.dart';
+import 'package:flixquest/sources/source_prefetch.dart';
+import 'package:flixquest/sources/smart_play_support.dart';
+import 'package:flixquest/sources/smart_playback_host.dart';
+import 'package:flixquest/sources/source_gatherer.dart';
 import '../../controllers/recently_watched_database_controller.dart';
 import '../../provider/recently_watched_provider.dart';
 import '../../video_providers/common.dart';
@@ -39,64 +45,26 @@ import '../../screens/common/player.dart';
 import '../../screens/common/download_selection_sheets.dart';
 import '../../screens/common/manual_source_picker.dart';
 import '../../tv/player/tv_player_screen.dart';
+import '../../design/toast.dart';
 
-/// Finds a stream for a series' episode. A Kids or Family series' loader,
-/// and the player it opens, are in its [ContentAdScope]: no ad is asked for.
-class TVVideoLoader extends StatelessWidget {
+class TVVideoLoader extends StatefulWidget {
   const TVVideoLoader(
       {required this.metadata,
       required this.download,
       this.useTvPlayer = false,
       this.onTvPlayerExit,
-      this.adStage = PlaybackAdStage.streamFound,
       super.key});
 
   final TVStreamMetadata metadata;
   final bool download;
   final bool useTvPlayer;
   final VoidCallback? onTvPlayerExit;
-  final PlaybackAdStage adStage;
 
   @override
-  Widget build(BuildContext context) {
-    final loader = _TVVideoLoader(
-        metadata: metadata,
-        download: download,
-        useTvPlayer: useTvPlayer,
-        onTvPlayerExit: onTvPlayerExit,
-        adStage: adStage);
-    final id = metadata.tvId;
-    if (id == null) return loader;
-    return ContentAdGate(
-      content: AdContent(series: true, id: id, genreIds: metadata.genreIds),
-      holdChild: true,
-      child: loader,
-    );
-  }
+  State<TVVideoLoader> createState() => _TVVideoLoaderState();
 }
 
-class _TVVideoLoader extends StatefulWidget {
-  const _TVVideoLoader(
-      {required this.metadata,
-      required this.download,
-      this.useTvPlayer = false,
-      this.onTvPlayerExit,
-      this.adStage = PlaybackAdStage.streamFound});
-
-  final TVStreamMetadata metadata;
-  final bool download;
-  final bool useTvPlayer;
-  final VoidCallback? onTvPlayerExit;
-
-  /// The popup once a source is found: [PlaybackAdStage.episodeSwitch] or
-  /// [PlaybackAdStage.movieSwitch] when the player itself started this load.
-  final PlaybackAdStage adStage;
-
-  @override
-  State<_TVVideoLoader> createState() => _TVVideoLoaderState();
-}
-
-class _TVVideoLoaderState extends State<_TVVideoLoader> {
+class _TVVideoLoaderState extends State<TVVideoLoader> {
   RecentlyWatchedEpisodeController recentlyWatchedEpisodeController =
       RecentlyWatchedEpisodeController();
 
@@ -111,7 +79,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
   int currentProviderIndex = 0;
   String _scraperApiUrl = '';
   final Map<String, int?> _streamSizeCacheByToken = {};
-  PlaybackAdPreload? _adPreload;
 
   Map<String, String> videos = {};
   List<BetterPlayerSubtitlesSource> subs = [];
@@ -129,41 +96,14 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
 
   Future<void> _startPlayback() async {
     if (!mounted) return;
-    if (!await AdBlockGate.instance.allowPlayback(context,
-        download: widget.download, television: widget.useTvPlayer)) {
-      if (mounted) Navigator.pop(context, false);
-      return;
-    }
-    if (!mounted) return;
-    _adPreload = AdsterraPlaybackAdsService.instance.preloadStreamFound(context,
-        download: widget.download,
-        television: widget.useTvPlayer,
-        stage: widget.adStage);
-    try {
-      await loadVideo();
-    } finally {
-      _adPreload?.dispose();
-    }
-  }
-
-  @override
-  void dispose() {
-    _adPreload?.dispose();
-    super.dispose();
+    await loadVideo();
   }
 
   Future<void> _loadProviders() async {
     _scraperApiUrl = Provider.of<AppDependencyProvider>(context, listen: false)
         .flixquestAPIURL;
-    final providers = <VideoProvider>[];
-    try {
-      providers.addAll(await ScraperApi(_scraperApiUrl).getProviders());
-    } catch (error) {
-      debugPrint('Unable to load scraper providers: $error');
-    }
-
-    providers.add(VideoProvider.directVixSrc);
-    final orderedProviders = settings.orderStreamProviders(providers);
+    // Remembered for ten minutes; the details page usually loaded it.
+    final orderedProviders = await builtInProviders(settings, _scraperApiUrl);
     if (!mounted) return;
     setState(() {
       videoProviders = orderedProviders;
@@ -193,11 +133,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
         );
         if (!mounted) return;
         if (selectedDownloadProvider == null) {
-          settings.analytics.trackDownload(
-            action: 'provider_selection',
-            mediaType: 'tv',
-            outcome: 'cancelled',
-          );
           Navigator.pop(context, false);
           return;
         }
@@ -209,7 +144,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
         });
       }
       // The player's episode list is not needed until it opens, so fetch it
-      // alongside source loading instead of in front of it. Downloads never
+      // alongside the source race instead of in front of it. Downloads never
       // open the player.
       final seasonEpisodesFetch =
           widget.download ? null : _fetchSeasonEpisodes();
@@ -244,6 +179,16 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
             tr('episode_may_not_be_available'), context);
       }
 
+      if (!widget.download) {
+        // AZonne: every built-in provider and every stream add-on
+        // at once, ranked, auto-played with fallback.
+        await _smartPlay(
+          isUnreleased: isUnreleased,
+          seasonEpisodesFetch: seasonEpisodesFetch,
+        );
+        return;
+      }
+
       final manualPickRequired = !widget.download && !settings.autoLoadSources;
 
       ProviderSelection? selection;
@@ -268,7 +213,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
           if (selection != null || !mounted) break;
         }
       } else {
-        // Try sources one at a time until one returns playable links.
+        // Race the sources in batches and use the first playable response.
         selection = await _fetchSelection(
           providers: selectedDownloadProvider == null
               ? videoProviders
@@ -277,12 +222,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
       }
 
       if (selection != null) {
-        if (!await AdsterraPlaybackAdsService.instance.streamFound(context,
-                download: widget.download,
-                television: widget.useTvPlayer,
-                preload: _adPreload,
-                stage: widget.adStage) ||
-            !mounted) {
+        if (!mounted) {
           return;
         }
       }
@@ -323,27 +263,15 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
             videoHeaders: videoHeaders,
             videoSizeTokens: videoSizeTokens,
             providerName: selection?.provider.displayName,
-            downloadProvider: selection?.provider,
           );
           return;
-        }
-        if (!isUnreleased) {
-          Provider.of<SettingsProvider>(context, listen: false)
-              .analytics
-              .trackTVWatched(
-                tvName: widget.metadata.seriesName,
-                tvId: widget.metadata.tvId,
-                episodeName: widget.metadata.episodeName,
-                seasonNumber: widget.metadata.seasonNumber,
-                episodeNumber: widget.metadata.episodeNumber,
-              );
         }
 
         await seasonEpisodesFetch;
         if (!mounted) return;
 
         // Navigate to player with provider list for lazy loading
-        handoffLoaderToPlayer<void>(
+        handoffLoaderToPlayer<Function>(
           context,
           (context) {
             final player = PlayerOne(
@@ -364,6 +292,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
               videoHeaders: videoHeaders,
               videoSizeTokens: videoSizeTokens,
               initialVideoLinks: tvVideoLinks ?? const [],
+              prefetchedProviderResults: selection?.batchResults ?? const {},
               subtitleStyle:
                   Provider.of<SettingsProvider>(context).subtitleTextStyle,
               onEpisodeChange: (episodeId, episodeNumber, seasonNumber) async {
@@ -375,7 +304,12 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
             );
             return widget.useTvPlayer ? TvPlayerScreen(child: player) : player;
           },
-        );
+        ).then((value) async {
+          if (value != null) {
+            Function callback = value;
+            await callback.call();
+          }
+        });
       } else {
         if (mounted) {
           _showErrorSheet(tr('tv_vid_404'));
@@ -389,6 +323,160 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     }
   }
 
+  /// See [MovieVideoLoader]'s: built-in providers and stream add-ons at
+  /// once, ranked, auto-played by [SmartPlaybackHost] with fallback.
+  Future<void> _smartPlay({
+    required bool isUnreleased,
+    Future<void>? seasonEpisodesFetch,
+  }) async {
+    final deps = Provider.of<AppDependencyProvider>(context, listen: false);
+    final metadata = widget.metadata;
+    final tvId = metadata.tvId!;
+    final season = metadata.seasonNumber!;
+    final episode = metadata.episodeNumber!;
+    final ids = imdbIdFor(
+      movie: false,
+      tmdbId: tvId,
+      proxyEnabled: settings.enableProxy,
+      proxyUrl: deps.tmdbProxy,
+    ).then((imdb) => stremioIdsFor(
+        imdbId: imdb, tmdbId: tvId, season: season, episode: episode));
+    final prefs = PlaybackPrefs.instance;
+    await prefs.ensureLoaded();
+    // Continue Watching: the last source when under 8 days old (4.5.0).
+    final resumeKey = ResumeCache.episodeKey(tvId, season, episode);
+    final last = (metadata.elapsed ?? 0) > 0
+        ? await ResumeCache.instance.lookup(resumeKey)
+        : null;
+    if (!mounted) return;
+    final title =
+        '${metadata.seriesName ?? tr('tv_series')} · S${season}E$episode';
+    StreamSubscription<GatherSnapshot>? sub;
+    final outcome = await smartPick(
+      context,
+      last: last,
+      title: title,
+      stremioType: 'series',
+      ids: ids,
+      tmdbId: tvId,
+      season: season,
+      episode: episode,
+      providers: videoProviders,
+      store: addonStore,
+      originalLanguage: widget.metadata.originalLanguage,
+      prefs: prefs,
+      autoPlay: settings.autoLoadSources && prefs.autoPlay,
+      loadProvider: (provider) async {
+        final result = await ProviderLoader.loadTVFromProvider(
+          provider: provider,
+          tvId: tvId,
+          seasonNumber: season,
+          episodeNumber: episode,
+          scraperApiUrl: _scraperApiUrl,
+        );
+        return result;
+      },
+      onGatherer: (gatherer) {
+        void show(GatherSnapshot snap) {
+          if (!mounted) return;
+          setState(() {
+            providerStates = providerStatesFrom(snap);
+            currentProviderIndex =
+                firstLoadingIndex(providerStates, currentProviderIndex);
+          });
+        }
+
+        show(gatherer.snapshot);
+        sub = gatherer.updates.listen(show);
+      },
+    );
+    await sub?.cancel();
+    if (!mounted) return;
+    if (outcome == null) {
+      Navigator.pop(context);
+      return;
+    }
+    if (outcome.choice.chosen == null) {
+      _showErrorSheet(tr('tv_vid_404'));
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    // Side fetches started with the search; the player does not wait
+    // long for them (4.5.0: time to first frame).
+    await seasonEpisodesFetch?.timeout(const Duration(seconds: 2),
+        onTimeout: () {});
+    final addonSubtitles = await outcome.subtitles.timeout(
+        const Duration(milliseconds: 1500),
+        onTimeout: () => const <StremioSubtitle>[]);
+    if (!mounted) return;
+    final providers = videoProviders;
+    final scraperApiUrl = _scraperApiUrl;
+    final useTvPlayer = widget.useTvPlayer;
+    final onTvPlayerExit = widget.onTvPlayerExit;
+    final preferredSubtitle = settings.defaultSubtitleLanguage;
+    final playerSettings = settings;
+    handoffLoaderToPlayer<Function>(
+      context,
+      (context) => SmartPlaybackHost(
+        choice: outcome.choice,
+        title: title,
+        prefs: prefs,
+        upgrade:
+            outcome.upgradeOptions(prefs, runtime: const Duration(minutes: 45)),
+        fallbackRanked: outcome.resumed ? outcome.later : null,
+        startAt: (metadata.elapsed ?? 0) > 0
+            ? Duration(seconds: metadata.elapsed!)
+            : null,
+        resumeTitle: ResumeTitle(resumeKey,
+            title: metadata.seriesName ?? '', subtitle: 'S${season}E$episode'),
+        builder: (context, launch) {
+          final src = PlayerSources.forLaunch(
+              launch, addonSubtitles, preferredSubtitle);
+          final player = PlayerOne(
+            mediaType: MediaType.tvShow,
+            sources: src.sources,
+            subs: src.subtitles,
+            colors: [
+              Theme.of(context).primaryColor,
+              Theme.of(context).colorScheme.surface
+            ],
+            settings: playerSettings,
+            tvMetadata: metadata,
+            availableProviders: providers,
+            currentProviderCode: src.providerCode,
+            sourceLabel: src.label,
+            languageHints: src.hints,
+            scraperApiUrl: scraperApiUrl,
+            videoFormats: src.formats,
+            videoHeaders: src.headers,
+            videoSizeTokens: src.sizeTokens,
+            initialVideoLinks: src.initialLinks,
+            prefetchedProviderResults: outcome.prefetched,
+            initialPlaybackPosition: launch.resumeAt,
+            onSourceFailure: launch.onSourceFailure,
+            handle: launch.handle,
+            startupTimeout:
+                launch.startupTimeout ?? Duration(seconds: prefs.stallSeconds),
+            rebufferMonitor: launch.rebufferMonitor,
+            subtitleStyle:
+                Provider.of<SettingsProvider>(context).subtitleTextStyle,
+            onEpisodeChange: (episodeId, episodeNumber, seasonNumber) async {},
+            useTvControls: useTvPlayer,
+            onTvPlayerExit: onTvPlayerExit,
+          );
+          return useTvPlayer ? TvPlayerScreen(child: player) : player;
+        },
+      ),
+    ).then((value) async {
+      if (value != null) {
+        Function callback = value;
+        await callback.call();
+      }
+    });
+  }
+
   /// Focus the carousel on the first provider still being fetched so the
   /// highlight does not linger on a provider that just failed or succeeded.
   int _firstLoadingProviderIndex() {
@@ -400,7 +488,9 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     return currentProviderIndex;
   }
 
-  /// Shows [provider] as the one selected for playback.
+  /// Shows [provider] as the one being played, once the race has chosen it.
+  /// Sources later in its batch may still be answering, and would otherwise
+  /// keep the focus.
   void _showSelectedProvider(VideoProvider provider) {
     if (!mounted) return;
     setState(() {
@@ -410,7 +500,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     });
   }
 
-  /// Tries [providers] in configured order until one returns playable links.
+  /// Races [providers] (in configured order) until one returns playable links.
   Future<ProviderSelection?> _fetchSelection({
     required List<VideoProvider> providers,
   }) {
@@ -418,7 +508,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
       providers: providers,
       load: (provider) {
         _providerStopwatches[provider.codeName] = Stopwatch()..start();
-        // Only the current provider shows as loading; the rest wait their turn.
+        // Only the batch in flight shows as loading; the rest wait their turn.
         if (mounted) {
           setState(() {
             final providerIndex = providerStates.indexWhere(
@@ -445,24 +535,8 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
         );
       },
       onResult: (index, provider, result) {
-        final durationMs = _providerStopwatches
-                .remove(provider.codeName)
-                ?.elapsedMilliseconds ??
-            0;
         final providerSucceeded =
             result.success && result.videoLinks?.isNotEmpty == true;
-        settings.analytics.trackProviderAttempt(
-          mediaType: 'tv',
-          contentId: widget.metadata.tvId,
-          contentTitle: widget.metadata.seriesName,
-          provider: provider.displayName,
-          purpose: widget.download ? 'download' : 'playback',
-          success: providerSucceeded,
-          durationMs: durationMs,
-          sourceCount: result.videoLinks?.length ?? 0,
-          subtitleCount: result.subtitleLinks?.length ?? 0,
-          error: result.errorMessage,
-        );
         final providerIndex = videoProviders.indexWhere(
           (candidate) => candidate.codeName == provider.codeName,
         );
@@ -495,7 +569,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     final download = widget.download;
     final useTvPlayer = widget.useTvPlayer;
     final onTvPlayerExit = widget.onTvPlayerExit;
-    final adStage = widget.adStage;
     navigator.pop();
     ReportErrorWidget.show(
       navigator.context,
@@ -507,7 +580,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
             download: download,
             useTvPlayer: useTvPlayer,
             onTvPlayerExit: onTvPlayerExit,
-            adStage: adStage,
           ),
         ),
       ),
@@ -520,7 +592,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     required Map<String, Map<String, String>> videoHeaders,
     required Map<String, String> videoSizeTokens,
     String? providerName,
-    VideoProvider? downloadProvider,
   }) async {
     final estimatedSizes = ValueNotifier<Map<String, int?>>({
       for (final entry in videoSizeTokens.entries)
@@ -552,12 +623,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     estimatedSizes.dispose();
     if (!mounted) return;
     if (quality == null) {
-      settings.analytics.trackDownload(
-        action: 'resolution_selection',
-        mediaType: 'tv',
-        outcome: 'cancelled',
-        provider: providerName,
-      );
       Navigator.pop(context, false);
       return;
     }
@@ -575,23 +640,6 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     final episode = widget.metadata.episodeNumber ?? 0;
     final subtitleTrack = _preferredSubtitle(tvVideoSubs);
     try {
-      final downloadHeaders = videoHeaders[quality] ??
-          VideoUtils.inferVideoHeaders(url) ??
-          const <String, String>{};
-      final audioSelection = await DownloadSelectionSheets.chooseAudio(
-        context,
-        tracks: OfflineDownloadService.instance.getAudioTracks(
-          url: url,
-          format: format,
-          headers: downloadHeaders,
-          maxVideoHeight: _qualityHeight(quality),
-        ),
-      );
-      if (!mounted) return;
-      if (audioSelection == null) {
-        Navigator.pop(context, false);
-        return;
-      }
       await context.read<OfflineDownloadProvider>().enqueue(
             OfflineDownloadRequest(
               id: 'tv_${widget.metadata.tvId}_s${season}_e$episode',
@@ -608,14 +656,9 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
                   ? null
                   : '${TMDB_BASE_IMAGE_URL}w500$posterPath',
               maxVideoHeight: _qualityHeight(quality),
-              headers: downloadHeaders,
-              audioTrack: audioSelection.track,
-              source: OfflineDownloadSource.forSelection(
-                provider: downloadProvider,
-                apiBaseUrl: _scraperApiUrl,
-                links: tvVideoLinks ?? const [],
-                url: url,
-              ),
+              headers: videoHeaders[quality] ??
+                  VideoUtils.inferVideoHeaders(url) ??
+                  const {},
               contentId: widget.metadata.tvId,
               seasonNumber: season,
               episodeNumber: episode,
@@ -624,39 +667,19 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
               subtitleTrackHeaders: subtitleTrack?.headers ?? const {},
             ),
           );
-      settings.analytics.trackDownload(
-        action: 'enqueue',
-        mediaType: 'tv',
-        outcome: 'success',
-        provider: providerName,
-        quality: quality,
-      );
-      if (mounted) {
-        AdsterraPlaybackAdsService.instance.afterDownloadQueued(context);
-        Navigator.pop(context, true);
-      }
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
-      settings.analytics.trackDownload(
-        action: 'enqueue',
-        mediaType: 'tv',
-        outcome: isAlreadyDownloaded(error) ? 'already_downloaded' : 'error',
-        provider: providerName,
-        quality: quality,
-        error: error.toString(),
-      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            offlineEnqueueErrorMessage(error, title: 'This episode'),
-          ),
-        ),
-      );
+      showToast(
+          context, offlineEnqueueErrorMessage(error, title: 'This episode'));
       Navigator.pop(context, false);
     }
   }
 
-  int? _qualityHeight(String quality) => VideoUtils.videoQualityHeight(quality);
+  int? _qualityHeight(String quality) {
+    final match = RegExp(r'(\d{3,4})').firstMatch(quality);
+    return int.tryParse(match?.group(1) ?? '');
+  }
 
   RegularSubtitleLinks? _preferredSubtitle(
     List<RegularSubtitleLinks>? subtitles,
@@ -686,6 +709,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
     for (final subLink in subtitleLinks) {
       final subLanguage = subLink.language ?? 'Unknown';
       final normalizedLanguage = subLanguage.toLowerCase();
+      // ignore: unused_local_variable
       final isPreferred = preferredLang.isNotEmpty &&
           (normalizedLanguage.startsWith(preferredLang) ||
               normalizedLanguage == preferredLang ||
@@ -696,7 +720,7 @@ class _TVVideoLoaderState extends State<_TVVideoLoader> {
           type: BetterPlayerSubtitlesSourceType.network,
           urls: [subLink.url ?? ''],
           name: subLanguage,
-          selectedByDefault: isPreferred,
+          selectedByDefault: false, // the player applies the language rule
           headers: subLink.headers,
         ),
       );

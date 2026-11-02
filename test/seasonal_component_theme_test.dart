@@ -8,7 +8,7 @@ void main() {
   testWidgets('seasonal accent reaches the accent controls; the rest stay ink',
       (tester) async {
     late ThemeData seasonalTheme;
-    final occasionalTheme = OccasionalTheme.fromJson(<String, dynamic>{
+    final occasionalTheme = OccasionalTheme.fromJson(const <String, dynamic>{
       'id': 'custom_launch',
       'enabled': true,
       'colors': <String>['#7B1FA2', '#00897B'],

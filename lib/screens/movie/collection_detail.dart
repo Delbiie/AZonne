@@ -1,3 +1,5 @@
+import '../../gamepad/pad_tap.dart';
+import '../../l10n/content_language.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -12,7 +14,6 @@ import '../../design/app_tokens.dart';
 import '../../design/skeleton.dart';
 import '../../functions/network.dart';
 import '../../mobile/playback.dart';
-import '../../mobile/screens/home_screen.dart' show HomeAdSlot;
 import '../../mobile/widgets/details_header.dart';
 import '../../mobile/widgets/details_parts.dart';
 import '../../mobile/widgets/media_art.dart';
@@ -23,7 +24,7 @@ import '../../models/recently_watched.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/recently_watched_provider.dart';
 import '../../provider/settings_provider.dart';
-import '../../widgets/hosted_ads_banner.dart' show HostedBannerVariant;
+import 'package:flixquest/perf/settled_future.dart';
 
 /// A movie collection's page: its backdrop, its name and how many films it
 /// holds over which years, Play for the next one in order, the synopsis,
@@ -41,7 +42,7 @@ class CollectionDetailsWidget extends StatefulWidget {
 }
 
 class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
-    with CollapsingHeader<CollectionDetailsWidget> {
+    with CollapsingHeader<CollectionDetailsWidget>, FollowsContentLanguage {
   late Future<CollectionDetails> _details;
   late Future<List<Movie>> _parts;
   bool _started = false;
@@ -55,6 +56,12 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
     if (_started) return;
     _started = true;
     _load();
+  }
+
+  /// 4.7.0 item L: the collection again in the new app language.
+  @override
+  void onContentLanguageChanged() {
+    if (_started) setState(_load);
   }
 
   void _load() {
@@ -113,12 +120,6 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
               SliverToBoxAdapter(child: _summary(context, name)),
             ],
           ),
-          SliverToBoxAdapter(
-            child: HomeAdSlot(
-              placement: 'collection_detail',
-              variant: HostedBannerVariant.tall,
-            ),
-          ),
           SliverReadableWidth(
             slivers: [
               SliverToBoxAdapter(child: _films(context)),
@@ -153,7 +154,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
                 .copyWith(color: palette.foreground),
           ),
           const SizedBox(height: AppSpace.sm),
-          FutureBuilder<List<Movie>>(
+          SettledFutureBuilder<List<Movie>>(
             future: _parts,
             builder: (context, snapshot) {
               final movies = snapshot.data;
@@ -179,7 +180,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
           const SizedBox(height: AppSpace.lg),
           _playButton(context),
           const SizedBox(height: AppSpace.lg),
-          FutureBuilder<CollectionDetails>(
+          SettledFutureBuilder<CollectionDetails>(
             future: _details,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
@@ -204,7 +205,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
               return Semantics(
                 button: true,
                 onTapHint: _overviewOpen ? tr('read_less') : tr('read_more'),
-                child: GestureDetector(
+                child: PadGestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _overviewOpen = !_overviewOpen),
                   child: AnimatedSize(
@@ -233,7 +234,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
     if (!MobilePlayback.canPlay(context)) return const SizedBox.shrink();
     final watched =
         context.watch<RecentProvider?>()?.movies ?? const <RecentMovie>[];
-    return FutureBuilder<List<Movie>>(
+    return SettledFutureBuilder<List<Movie>>(
       future: _parts,
       builder: (context, snapshot) {
         final movies = (snapshot.data ?? const <Movie>[])
@@ -241,7 +242,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
                 (movie) => DateTime.tryParse(movie.releaseDate ?? '') != null)
             .toList();
         if (snapshot.connectionState != ConnectionState.done) {
-          return const SkeletonBlock(height: 48, radius: AppRadii.button);
+          return SkeletonBlock(height: 48, radius: AppRadii.button);
         }
         if (movies.isEmpty) return const SizedBox.shrink();
         final items = movies.map(MediaItem.fromMovie).toList();
@@ -290,7 +291,7 @@ class CollectionDetailsWidgetState extends State<CollectionDetailsWidget>
                 .copyWith(color: palette.foreground),
           ),
         ),
-        FutureBuilder<List<Movie>>(
+        SettledFutureBuilder<List<Movie>>(
           future: _parts,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
@@ -357,6 +358,7 @@ class _FilmRow extends StatelessWidget {
                 height: _poster / PosterCard.aspectRatio,
                 child: MediaArt(
                   item: item,
+                  labelled: true,
                   path: movie.posterPath,
                   width: _poster,
                 ),

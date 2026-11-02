@@ -1,0 +1,78 @@
+en: Interface size
+de: Größe der Oberfläche
+en: Auto grows text and cards on big screens. Ctrl + / Ctrl − / Ctrl 0
+de: „Auto“ vergrößert Text und Karten auf großen Bildschirmen. Strg + / Strg − / Strg 0
+en: 1 stream
+de: 1 Stream
+en: {0} streams
+de: {0} Streams
+en: 1 stream from {0} of {1} sources
+de: 1 Stream aus {0} von {1} Quellen
+en: Download it again from the title page.
+de: Lade ihn auf der Titelseite erneut herunter.
+en: Fill in {0} to continue.
+de: Füll {0} aus, um fortzufahren.
+en: Original
+de: Original
+en: Standard
+de: Standard
+en: Standard is sharp on phones and uses less data.
+de: Standard ist auf Handys scharf und braucht weniger Daten.
+en: Search settings
+de: Einstellungen durchsuchen
+en: No setting matches “{0}”.
+de: Keine Einstellung passt zu „{0}“.
+en: Skip
+de: Überspringen
+en: Back
+de: Zurück
+en: Continue
+de: Weiter
+en: Start watching
+de: Los geht’s
+en: Welcome to AZonne
+de: Willkommen bei AZonne
+en: Movies and shows from your add-ons, in one place. Pick your language to start.
+de: Filme und Serien aus deinen Add-ons, an einem Ort. Wähl zuerst deine Sprache.
+en: More languages are in Settings.
+de: Weitere Sprachen findest du in den Einstellungen.
+en: Choose your look
+de: Wähl deinen Look
+en: Each style changes the whole app. You can switch any time in Settings › Layout & design.
+de: Jeder Stil ändert die ganze App. Du kannst jederzeit unter Einstellungen › Layout & Design wechseln.
+en: Your language first
+de: Deine Sprache zuerst
+en: Streams and audio in your language, then English, in the best quality there is.
+de: Streams und Ton in deiner Sprache, dann Englisch – in der besten verfügbaren Qualität.
+en: Subtitles only when needed
+de: Untertitel nur, wenn nötig
+en: Off for German and English audio; on by themselves for anything else.
+de: Aus bei deutschem und englischem Ton; bei allem anderen gehen sie von selbst an.
+en: Add-ons bring the catalogue
+de: Add-ons bringen den Katalog
+en: Find them in Discover › Add-ons. Your list, history and settings stay on this device.
+de: Du findest sie unter Entdecken › Add-ons. Deine Liste, dein Verlauf und deine Einstellungen bleiben auf diesem Gerät.
+en: You are all set
+de: Alles bereit
+en: A few things AZonne does for you:
+de: Ein paar Dinge, die AZonne für dich erledigt:
+en: Fresh look
+de: Neuer Look
+en: Every screen reworked in each design: Continue Watching right under the top title, tab markers next to their label, a wide details page on PC, loading shimmers instead of spinners, and readable titles on cards without artwork.
+de: Jede Seite in jedem Design überarbeitet: „Weiterschauen“ direkt unter dem Top-Titel, Tab-Markierungen direkt am Label, eine breite Detailseite am PC, Schimmer statt Ladekreisen und lesbare Titel auf Karten ohne Bild.
+en: Settings search
+de: Einstellungen durchsuchen
+en: Find any setting by typing. Poster quality now reads Original, High or Standard, and the accent colours are fewer and clearly different.
+de: Jede Einstellung per Suche finden. Die Posterqualität heißt jetzt Original, Hoch oder Standard, und es gibt weniger, klar unterscheidbare Akzentfarben.
+en: Welcome
+de: Willkommen
+en: A short welcome on first start to pick the language and the look; skip it any time.
+de: Eine kurze Begrüßung beim ersten Start, um Sprache und Look zu wählen; jederzeit überspringbar.
+en: Clearer add-on setup
+de: Klarere Add-on-Einrichtung
+en: Install waits until every required field is filled in and says which one is missing.
+de: „Installieren“ wartet, bis alle Pflichtfelder ausgefüllt sind, und sagt, welches noch fehlt.
+en: Fixes
+de: Korrekturen
+en: Language names instead of flag symbols in the source list, the rating star everywhere, one message at a time instead of a queue, and the profile picture placeholder.
+de: Sprachnamen statt Flaggensymbolen in der Quellenliste, der Bewertungsstern überall, eine Meldung nach der anderen statt einer Warteschlange und der Platzhalter fürs Profilbild.

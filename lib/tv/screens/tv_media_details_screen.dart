@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:math' as math;
 
+import '../../local/local_resolver.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -11,48 +11,42 @@ import 'package:provider/provider.dart';
 import '../../catalog/episode_choice.dart';
 import '../../constants/api_constants.dart';
 import '../../constants/app_constants.dart';
-import '../../data/ads/content_ads.dart';
 import '../../design/outline_mark.dart';
 import '../../functions/function.dart';
 import '../../widgets/playback_action.dart';
 import '../../models/movie_stream_metadata.dart';
 import '../../models/tv.dart';
 import '../../models/tv_stream_metadata.dart';
-import '../../models/videos.dart';
 import '../../provider/app_dependency_provider.dart';
-import '../../provider/playlist_provider.dart';
 import '../../provider/recently_watched_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../screens/movie/movie_video_loader.dart';
 import '../../screens/tv/tv_video_loader.dart';
-import '../../services/video_launcher.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../app/tv_design.dart';
 import '../controllers/tv_media_details_controller.dart';
 import '../controllers/tv_title_logos.dart';
 import '../focus/tv_focus_memory.dart';
 import '../focus/tv_focusable.dart';
 import '../models/tv_media_item.dart';
-import '../widgets/tv_content_grid.dart';
 import '../widgets/tv_content_row.dart';
 import '../widgets/tv_dialog.dart';
-import '../widgets/tv_playlist_picker.dart';
 import '../widgets/tv_media_card.dart';
 import '../widgets/tv_spotlight.dart';
 
+import '../../l10n/number_format.dart';
+import 'package:flixquest/perf/settled_future.dart';
+import '../../design/toast.dart';
+
 /// A title's page, laid out like the browse pages: its backdrop fills the
 /// screen, the logo, facts and actions sit bottom left, and the episodes and
-/// a "More like this" grid wait below.
+/// "More like this" rows wait below.
 ///
 /// The page opens straight away from what the card already knows; details,
-/// seasons, videos and recommendations fill in as they load, each on its own.
+/// seasons and recommendations fill in as they load.
 ///
-/// Down and Up step between the actions, the seasons, the episodes, the
-/// videos and the recommendations, each returning to where it was left.
-/// Back from below the actions returns to them; Back from the actions leaves
-/// the page.
-///
-/// A Kids or Family title's page, and everything it plays, shows no ads.
+/// Down and Up step between the actions, the seasons, the episodes and the
+/// recommendations, each returning to where it was left. Back from below
+/// the actions returns to them; Back from the actions leaves the page.
 class TvMediaDetailsScreen extends StatefulWidget {
   const TvMediaDetailsScreen({
     required this.item,
@@ -68,7 +62,7 @@ class TvMediaDetailsScreen extends StatefulWidget {
 }
 
 /// The rows of controls Down and Up move between.
-enum _Stop { actions, seasons, episodes, videos, similar }
+enum _Stop { actions, seasons, episodes, similar }
 
 class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   TvMediaDetailsController get _controller => widget.controller;
@@ -101,16 +95,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   final TvContentRowController _seasonRow = TvContentRowController();
   final Map<int, TvContentRowController> _episodeRows =
       <int, TvContentRowController>{};
-  final TvContentGridController _similarGrid = TvContentGridController();
-
-  /// The title's YouTube videos, loaded apart from the details so a slow or
-  /// failed answer holds up nothing else. Null until the first answer.
-  List<Results>? _videos;
-  bool _videosFailed = false;
-  int _videosRequest = 0;
-  final TvContentRowController _videoRow = TvContentRowController();
-  final FocusNode _videosRetry =
-      FocusNode(debugLabel: 'TV details videos retry');
+  final TvContentRowController _similarRow = TvContentRowController();
 
   /// Where each row was left, for this page only.
   final TvFocusMemory _memory = TvFocusMemory();
@@ -118,11 +103,9 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   _Stop _stop = _Stop.actions;
   final GlobalKey _columnKey = GlobalKey();
   final GlobalKey _episodesKey = GlobalKey();
-  final GlobalKey _videosKey = GlobalKey();
   final GlobalKey _similarKey = GlobalKey();
 
-  /// How far the page is slid up, so the focused section sits at the top, or
-  /// in the recommendations far enough to show the focused card's row.
+  /// How far the page is slid up, so the focused section sits at the top.
   double _shift = 0;
 
   TvMediaItem get _item => widget.item;
@@ -140,9 +123,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       _seasons.clear();
       _loadedSeasons.clear();
       _load();
-      _videos = null;
-      _videosFailed = false;
-      _loadVideos();
       _bookmarked = _controller.isBookmarked(_item);
     }
   }
@@ -164,53 +144,12 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
 
   void _retry() => setState(_load);
 
-  /// A Retry stays on screen until the answer, so it keeps focus meanwhile.
-  void _loadVideos() {
-    final request = ++_videosRequest;
-    _controller
-        .loadVideos(
-      item: _item,
-      settings: context.read<SettingsProvider>(),
-      dependencies: context.read<AppDependencyProvider>(),
-    )
-        .then((videos) {
-      if (!mounted || request != _videosRequest) return;
-      final retried = _videosRetry.hasFocus;
-      setState(() {
-        _videos = videos;
-        _videosFailed = false;
-      });
-      _settleAfterVideos(retried: retried);
-    }, onError: (Object error) {
-      debugPrint('[TvMediaDetails] videos unavailable: $error');
-      if (!mounted || request != _videosRequest) return;
-      setState(() => _videosFailed = true);
-      _settleAfterVideos();
-    });
-  }
-
-  /// The videos arriving move the rows below them, and a Retry that worked
-  /// ([retried]) goes, taking its focus: once they are laid out, focus moves
-  /// on to the videos, or what follows when there were none.
-  void _settleAfterVideos({bool retried = false}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (retried &&
-          !_focusStop(_Stop.videos) &&
-          !_focusStop(_Stop.similar)) {
-        _focusStop(_Stop.actions);
-      }
-      if (_stop != _Stop.actions) _scheduleShift();
-    });
-  }
-
   @override
   void dispose() {
     _seasonTimer?.cancel();
     for (final node in _actionNodes.values) {
       node.dispose();
     }
-    _videosRetry.dispose();
     super.dispose();
   }
 
@@ -294,35 +233,18 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
         final itemId = _memory.recall(_episodesScope(season)) ??
             (resume?.seasonNum == season ? '${resume?.episodeNum}' : null);
         return _episodeRows[season]?.requestFocus(itemId) ?? false;
-      case _Stop.videos:
-        // No stop at all while they load, or when there are none.
-        if (_videosKey.currentContext == null) return false;
-        if (_videosFailed) {
-          _videosRetry.requestFocus();
-          return true;
-        }
-        return _videoRow.requestFocus();
       case _Stop.similar:
-        // The grid holds a request made before it mounts and acts on it
-        // later; only ask once it is there.
-        if (_similarKey.currentContext == null) return false;
-        return _similarGrid.requestFocus();
+        return _similarRow.requestFocus();
     }
   }
 
   void _enterStop(_Stop stop) {
     if (_stop != stop) setState(() => _stop = stop);
-    _scheduleShift();
-  }
-
-  void _scheduleShift() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final stop = _stop;
+      if (!mounted || _stop != stop) return;
       final section = switch (stop) {
         _Stop.actions => null,
         _Stop.seasons || _Stop.episodes => _episodesKey,
-        _Stop.videos => _videosKey,
         _Stop.similar => _similarKey,
       };
       final column = _columnKey.currentContext?.findRenderObject();
@@ -332,21 +254,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
         // Measured in the column's own coordinates, which the slide does not
         // move.
         shift = box.localToGlobal(Offset.zero, ancestor: column).dy;
-        // The grid runs taller than the screen: below its first rows the
-        // page follows the focused card down.
-        final card =
-            FocusManager.instance.primaryFocus?.context?.findRenderObject();
-        final page = context.size;
-        if (stop == _Stop.similar &&
-            card is RenderBox &&
-            card.hasSize &&
-            page != null) {
-          final cardBottom = card
-              .localToGlobal(Offset(0, card.size.height), ancestor: column)
-              .dy;
-          final inset = _insetFor(BoxConstraints.tight(page));
-          shift = math.max(shift, cardBottom - page.height + inset * 2);
-        }
       }
       if (shift != _shift) setState(() => _shift = shift);
     });
@@ -357,7 +264,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final stops = _Stop.values;
+    const stops = _Stop.values;
     final index = stops.indexOf(_stop);
     if (key == LogicalKeyboardKey.arrowDown) {
       for (final next in stops.skip(index + 1)) {
@@ -414,12 +321,8 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       final updated = await _controller.toggleBookmark(_item, current);
       if (mounted) {
         setState(() => _bookmarked = Future<bool>.value(updated));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                updated ? tr('added_to_my_list') : tr('removed_from_my_list')),
-          ),
-        );
+        showToast(context,
+            updated ? tr('added_to_my_list') : tr('removed_from_my_list'));
       }
     } finally {
       if (mounted) setState(() => _bookmarkBusy = false);
@@ -441,9 +344,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   Future<bool> _online() async {
     if (await checkConnection()) return true;
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('tv_check_your_internet_connection'))),
-      );
+      showToast(context, tr('tv_check_your_internet_connection'));
     }
     return false;
   }
@@ -473,7 +374,10 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       'movieId=${movie.id} title=${movie.title} '
       'recommendationsProvided=false (fetched by MovieVideoLoader)',
     );
-    if (!await _online() || !mounted) return;
+    if (!playableOffline(type: 'movie', tmdbId: movie.id) && !await _online() ||
+        !mounted) {
+      return;
+    }
     final previousFocus = FocusManager.instance.primaryFocus;
     final metadata = MovieStreamMetadata(
       backdropPath: movie.backdropPath,
@@ -484,7 +388,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       releaseYear: int.tryParse(_item.year ?? '') ?? 0,
       isAdult: movie.adult,
       releaseDate: movie.releaseDate,
-      genreIds: _item.genreIds,
     );
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -528,9 +431,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('tv_episodes_could_not_be_loaded'))),
-        );
+        showToast(context, tr('tv_episodes_could_not_be_loaded'));
       }
     }
   }
@@ -540,7 +441,15 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
     List<EpisodeList> seasonEpisodes, {
     int? elapsed,
   }) async {
-    if (!await _online() || !mounted) return;
+    if (!playableOffline(
+                type: 'tv',
+                tmdbId: _item.id,
+                season: episode.seasonNumber,
+                episode: episode.episodeNumber) &&
+            !await _online() ||
+        !mounted) {
+      return;
+    }
     final previousFocus = FocusManager.instance.primaryFocus;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -559,7 +468,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
             seriesName: _item.title,
             tvId: _item.id,
             airDate: episode.airDate,
-            genreIds: _item.genreIds,
             seasonEpisodes: seasonEpisodes
                 .where((item) => item.episodeId != null)
                 .map(EpisodeMetadata.fromEpisodeList)
@@ -605,7 +513,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
         'S${episode.seasonNumber}:E${episode.episodeNumber}',
       if (_airLabel(episode) case final aired?) aired,
       if (episode.voteAverage case final rating? when rating > 0)
-        '★ ${rating.toStringAsFixed(1)}',
+        '★ ${rating.toLocalFixed(1)}',
     ].join('   ');
     final play = await showTvDialog<bool>(
       context: context,
@@ -647,19 +555,8 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
 
   // Layout.
 
-  double _insetFor(BoxConstraints constraints) {
-    final metrics = TvShellMetrics.fromConstraints(constraints);
-    final system = MediaQuery.paddingOf(context);
-    return metrics.safeInset > system.left ? metrics.safeInset : system.left;
-  }
-
   @override
-  Widget build(BuildContext context) => ContentAdGate(
-        content: AdContent.of(_item),
-        child: Builder(builder: _page),
-      );
-
-  Widget _page(BuildContext context) {
+  Widget build(BuildContext context) {
     Localizations.localeOf(context);
     final palette = TvPalette.of(context);
     final resume = _resume(listen: true);
@@ -670,7 +567,10 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
         body: LayoutBuilder(
           builder: (context, constraints) {
             final metrics = TvShellMetrics.fromConstraints(constraints);
-            final inset = _insetFor(constraints);
+            final system = MediaQuery.paddingOf(context);
+            final inset = metrics.safeInset > system.left
+                ? metrics.safeInset
+                : system.left;
             final height = constraints.maxHeight;
             final browsing = _stop != _Stop.actions;
 
@@ -740,34 +640,12 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
                                     ),
                                   ),
                                 ),
-                                ..._buildSections(
-                                  metrics,
-                                  resume,
-                                  inset: inset,
-                                ),
+                                ..._buildSections(metrics, resume),
                                 // Room for the last section to slide to the top.
                                 SizedBox(height: height * 0.6),
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                    // A thin banner along the backdrop's top edge, clear of
-                    // the artwork's subject and the bottom-left info, while
-                    // the viewer reads and picks. Remove the WebView while
-                    // the rows below are in view so hidden ads stop loading.
-                    Positioned(
-                      top: inset * 0.6,
-                      right: inset,
-                      width: (constraints.maxWidth - inset * 2)
-                          .clamp(0.0, 360.0)
-                          .toDouble(),
-                      child: Visibility(
-                        visible: !browsing,
-                        child: const BannerAdSlot(
-                          placement: 'title_detail',
-                          variant: HostedBannerVariant.standard,
                         ),
                       ),
                     ),
@@ -784,10 +662,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   bool get _hasRowsBelow {
     final data = _loaded;
     if (data == null) return true;
-    return data.recommendations.isNotEmpty ||
-        data.seasons.isNotEmpty ||
-        (_videos?.isNotEmpty ?? false) ||
-        _videosFailed;
+    return data.recommendations.isNotEmpty || data.seasons.isNotEmpty;
   }
 
   Widget _buildHero(
@@ -804,9 +679,9 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
         <String>[
           if (_item.year case final year?) year,
           if (_item.rating case final rating? when rating > 0)
-            '★ ${rating.toStringAsFixed(1)}',
+            '★ ${rating.toLocalFixed(1)}',
         ];
-    final overview = _item.overview;
+    final overview = data == null ? _item.overview : data.overview;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -845,7 +720,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
               item: _item,
               maxHeight: compact ? 104 : 140,
               fallback: Text(
-                _item.title,
+                data?.title ?? _item.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -948,7 +823,7 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
           onActivate: () =>
               _focusStop(_Stop.episodes) || _focusStop(_Stop.seasons),
         ),
-      FutureBuilder<bool>(
+      SettledFutureBuilder<bool>(
         future: _bookmarked,
         builder: (context, snapshot) {
           final saved = snapshot.data ?? false;
@@ -966,23 +841,12 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
           );
         },
       ),
-      if (context.watch<PlaylistProvider?>() case final playlists?)
-        _DetailButton(
-          focusNode: _actionNode('lists'),
-          label: tr('playlist_save'),
-          icon: playlists.listsContaining(_item).isNotEmpty
-              ? PhosphorIcons.listChecks()
-              : PhosphorIcons.listPlus(),
-          onFocused: () => _lastActionId = 'lists',
-          onActivate: () => showTvPlaylistPicker(context, _item),
-        ),
     ];
     _actionOrder = <String>[
       if (canWatch) 'play',
       if (canWatch && resuming) 'restart',
       if (!_isMovie && (_loaded?.seasons.isNotEmpty ?? false)) 'episodes',
       'list',
-      if (context.read<PlaylistProvider?>() != null) 'lists',
     ];
     // One line, even when the buttons run wider than the text above them: a
     // wrapped second line sent Right from the first line's end off to
@@ -1032,15 +896,11 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
     }
   }
 
-  List<Widget> _buildSections(
-    TvShellMetrics metrics,
-    TvResumePoint? resume, {
-    required double inset,
-  }) {
+  List<Widget> _buildSections(TvShellMetrics metrics, TvResumePoint? resume) {
     final compact = metrics.compact;
     final gap = SizedBox(height: compact ? 16 : 24);
     return <Widget>[
-      FutureBuilder<TvMediaDetailsData>(
+      SettledFutureBuilder<TvMediaDetailsData>(
         future: _details,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -1058,153 +918,39 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
             children: <Widget>[
               if (data.seasons.isNotEmpty) ...<Widget>[
                 _buildSeasons(data.seasons),
-                _buildEpisodes(metrics, data, resume, inset: inset),
+                _buildEpisodes(metrics, data, resume),
                 gap,
               ],
+              if (data.recommendations.isNotEmpty)
+                KeyedSubtree(
+                  key: _similarKey,
+                  child: _stopRegion(
+                    _Stop.similar,
+                    TvContentRow<TvMediaItem>(
+                      controller: _similarRow,
+                      title: tr('tv_more_like_this'),
+                      scopeId: 'details-similar:${_item.stableId}',
+                      items:
+                          data.recommendations.take(16).toList(growable: false),
+                      itemId: (item) => item.stableId,
+                      semanticLabel: (item) => item.title,
+                      itemBuilder: (_, item) => TvMediaCard(
+                        item: item,
+                        width: metrics.mediaCardWidth,
+                        badge: TvMediaBadge.recencyOf(item),
+                      ),
+                      itemSpacing: 18,
+                      itemFocusScale: 1.06,
+                      pinFocusedItem: true,
+                      onItemActivated: _openRecommendation,
+                    ),
+                  ),
+                ),
             ],
           );
         },
       ),
-      _buildVideos(metrics, inset: inset, gap: gap),
-      FutureBuilder<TvMediaDetailsData>(
-        future: _details,
-        builder: (context, snapshot) {
-          final data = snapshot.data;
-          if (data == null || data.recommendations.isEmpty) {
-            return const SizedBox.shrink();
-          }
-          return KeyedSubtree(
-            key: _similarKey,
-            child: _stopRegion(
-              _Stop.similar,
-              _buildSimilar(metrics, data, inset: inset),
-            ),
-          );
-        },
-      ),
     ];
-  }
-
-  String get _videosScope => 'details-videos:${_item.stableId}';
-
-  /// The title's trailers, teasers and featurettes, each opening in YouTube.
-  /// Nothing at all while they load or when there are none, so Down never
-  /// stops on an empty row; a Retry when they could not load.
-  Widget _buildVideos(
-    TvShellMetrics metrics, {
-    required double inset,
-    required Widget gap,
-  }) {
-    if (_videosFailed) {
-      return KeyedSubtree(
-        key: _videosKey,
-        child: _stopRegion(
-          _Stop.videos,
-          _SectionMessage(
-            message: tr('tv_videos_could_not_be_loaded'),
-            actionLabel: tr('retry'),
-            onAction: _loadVideos,
-            focusNode: _videosRetry,
-          ),
-        ),
-      );
-    }
-    final videos = _videos;
-    if (videos == null || videos.isEmpty) return const SizedBox.shrink();
-    final width = metrics.mediaCardWidth * 1.75;
-    return Column(
-      key: _videosKey,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _stopRegion(
-          _Stop.videos,
-          TvContentRow<Results>(
-            controller: _videoRow,
-            title: tr('videos'),
-            scopeId: _videosScope,
-            items: videos,
-            itemId: (video) => video.videoLink!,
-            semanticLabel: (video) => <String>[
-              if (video.name?.trim() case final name? when name.isNotEmpty)
-                name,
-              if (video.type?.trim() case final type? when type.isNotEmpty)
-                type,
-            ].join(', '),
-            itemBuilder: (_, video) => _VideoCard(video: video, width: width),
-            itemSpacing: 18,
-            itemFocusScale: 1.06,
-            trailingInset: inset,
-            pinFocusedItem: true,
-            onItemActivated: _openVideo,
-          ),
-        ),
-        gap,
-      ],
-    );
-  }
-
-  /// Hands [video] to YouTube. Focus stays on its card meanwhile, so the
-  /// viewer comes back to it.
-  Future<void> _openVideo(Results video) async {
-    if (await openYouTubeVideo(video) || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('tv_video_could_not_open'))),
-    );
-  }
-
-  /// A grid rather than a row, so the recommendations fill the page below
-  /// the episodes instead of leaving its lower half empty.
-  Widget _buildSimilar(
-    TvShellMetrics metrics,
-    TvMediaDetailsData data, {
-    required double inset,
-  }) {
-    final palette = TvPalette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          // Lines up with the artwork, as the rows' titles do.
-          padding: const EdgeInsets.only(left: TvDesign.focusOutset + 6),
-          child: Text(
-            tr('tv_more_like_this'),
-            style: TextStyle(
-              color: palette.foreground,
-              fontFamily: 'FigtreeSB',
-              fontSize: 21,
-              letterSpacing: -0.15,
-            ),
-          ),
-        ),
-        TvContentGrid<TvMediaItem>(
-          controller: _similarGrid,
-          scopeId: 'details-similar:${_item.stableId}',
-          items: data.recommendations,
-          itemId: (item) => item.stableId,
-          semanticLabel: (item) => item.title,
-          targetItemWidth: metrics.mediaCardWidth,
-          itemAspectRatio: TvMediaCard.artworkAspectRatio,
-          itemDetailsExtent: TvMediaCard.detailsHeight,
-          itemBuilder: (_, item, width) => TvMediaCard(
-            item: item,
-            width: width,
-            badge: TvMediaBadge.recencyOf(item),
-          ),
-          shrinkWrap: true,
-          // The page runs to the screen edge; the grid stops at its margin.
-          padding: EdgeInsets.fromLTRB(
-            TvDesign.focusOutset,
-            8,
-            TvDesign.focusOutset + inset,
-            TvDesign.focusOutset,
-          ),
-          horizontalSpacing: 18,
-          verticalSpacing: 20,
-          onItemActivated: _openRecommendation,
-          onItemFocused: (_) => _scheduleShift(),
-        ),
-      ],
-    );
   }
 
   Widget _buildSeasons(List<Seasons> seasons) {
@@ -1244,16 +990,15 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
   Widget _buildEpisodes(
     TvShellMetrics metrics,
     TvMediaDetailsData data,
-    TvResumePoint? resume, {
-    required double inset,
-  }) {
+    TvResumePoint? resume,
+  ) {
     final season = _selectedSeason;
     final width = metrics.mediaCardWidth * 1.75;
     final cardHeight = width * 9 / 16 + _EpisodeCard.captionHeight;
     final episodes = season == null ? null : _seasons[season];
     final seasonInfo =
         data.seasons.where((item) => item.seasonNumber == season).firstOrNull;
-    return FutureBuilder<List<EpisodeList>>(
+    return SettledFutureBuilder<List<EpisodeList>>(
       key: ValueKey<int?>(season),
       future: episodes,
       builder: (context, snapshot) {
@@ -1310,7 +1055,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
             ),
             itemSpacing: 18,
             itemFocusScale: 1.06,
-            trailingInset: inset,
             pinFocusedItem: true,
             onItemActivated: (episode) => _activateEpisode(episode, items),
             onItemMenu: (episode) => _showEpisode(episode, items),
@@ -1654,107 +1398,6 @@ class _EpisodeCard extends StatelessWidget {
   }
 }
 
-/// A video: its YouTube thumbnail with a play mark, the name and TMDB's
-/// kind of video ("Trailer", "Featurette") below.
-class _VideoCard extends StatelessWidget {
-  const _VideoCard({required this.video, required this.width});
-
-  final Results video;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = TvPalette.of(context);
-    final type = video.type?.trim() ?? '';
-    final placeholder = ColoredBox(
-      color: palette.raisedSurface,
-      child: Center(
-        child: OutlineMark(height: 34, color: palette.mutedText),
-      ),
-    );
-    return SizedBox(
-      width: width,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(TvDesign.cardRadius),
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  CachedNetworkImage(
-                    cacheManager: cacheProp(),
-                    imageUrl:
-                        '$YOUTUBE_THUMBNAIL_URL${video.videoLink}/hqdefault.jpg',
-                    memCacheWidth:
-                        (width * MediaQuery.devicePixelRatioOf(context))
-                            .round(),
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) => placeholder,
-                    errorWidget: (_, __, ___) => placeholder,
-                  ),
-                  Center(
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: const BoxDecoration(
-                        color: Color(0x8C000000),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        PhosphorIcons.play(PhosphorIconsStyle.fill),
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(
-            height: _EpisodeCard.captionHeight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    video.name ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.foreground,
-                      fontFamily: 'FigtreeSB',
-                      fontSize: 15,
-                      height: 1.1,
-                    ),
-                  ),
-                  if (type.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 3),
-                    Text(
-                      type,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.mutedText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The episode row's shape while a season loads.
 class _EpisodePlaceholders extends StatelessWidget {
   const _EpisodePlaceholders({required this.width, required this.height});
@@ -1809,15 +1452,11 @@ class _SectionMessage extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
-    this.focusNode,
   });
 
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
-
-  /// The action's, for a page that moves focus to it itself.
-  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -1836,7 +1475,6 @@ class _SectionMessage extends StatelessWidget {
           if (action != null) ...<Widget>[
             const SizedBox(width: 16),
             TvFocusable(
-              focusNode: focusNode,
               semanticLabel: actionLabel ?? tr('retry'),
               onActivate: action,
               focusScale: 1.04,

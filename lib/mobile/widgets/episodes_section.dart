@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -13,6 +15,7 @@ import '../../models/tv.dart';
 import 'details_parts.dart';
 import 'episode_row.dart';
 import 'filter_chips.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 typedef EpisodeAction = FutureOr<void> Function(
   EpisodeList episode,
@@ -91,6 +94,7 @@ class _EpisodesSectionState extends State<EpisodesSection> {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     final gutter = AppSpace.gutter(context);
     final current = _current;
     final season = _season;
@@ -130,7 +134,8 @@ class _EpisodesSectionState extends State<EpisodesSection> {
                   onPressed: () => widget.onSeasonInfo(current),
                   child: Text(
                     tr('about_season'),
-                    style: AppType.metadata.copyWith(color: palette.mutedText),
+                    style: AppType.metadata.copyWith(
+                        color: palette.mutedText, fontSize: tv ? 18 : null),
                   ),
                 ),
               ],
@@ -138,7 +143,7 @@ class _EpisodesSectionState extends State<EpisodesSection> {
           ),
         ),
         const SizedBox(height: AppSpace.md),
-        FutureBuilder<List<EpisodeList>>(
+        SettledFutureBuilder<List<EpisodeList>>(
           key: ValueKey<int>(season),
           future: _load(season),
           builder: (context, snapshot) {
@@ -162,30 +167,53 @@ class _EpisodesSectionState extends State<EpisodesSection> {
               );
             }
             final now = widget.now?.call() ?? DateTime.now();
-            return Column(
-              children: <Widget>[
-                for (final episode in episodes)
-                  EpisodeRow(
-                    series: widget.series,
-                    episode: episode,
-                    aired: hasAired(episode, now: now),
-                    progress: episodeProgress(
-                      widget.watched,
-                      seriesId: widget.series.id,
-                      season: episode.seasonNumber ?? season,
-                      episode: episode.episodeNumber ?? -1,
-                    ),
-                    canPlay: widget.canPlay,
-                    canDownload: widget.canDownload,
-                    onPlay: () => widget.onPlay(episode, episodes),
-                    onDownload: () => widget.onDownload(episode),
-                    onOpen: () => widget.onOpen(episode, episodes),
+            final rows = <Widget>[
+              for (final episode in episodes)
+                EpisodeRow(
+                  series: widget.series,
+                  episode: episode,
+                  aired: hasAired(episode, now: now),
+                  progress: episodeProgress(
+                    widget.watched,
+                    seriesId: widget.series.id,
+                    season: episode.seasonNumber ?? season,
+                    episode: episode.episodeNumber ?? -1,
                   ),
-              ],
-            );
+                  canPlay: widget.canPlay,
+                  canDownload: widget.canDownload,
+                  onPlay: () => widget.onPlay(episode, episodes),
+                  onDownload: () => widget.onDownload(episode),
+                  onOpen: () => widget.onOpen(episode, episodes),
+                ),
+            ];
+            // On wide PC windows the episodes flow into two or three
+            // columns (one per ~700 px) instead of one long thin list.
+            return LayoutBuilder(builder: (context, box) {
+              final columns = episodeColumnsFor(box.maxWidth);
+              if (columns == 1) return Column(children: rows);
+              return Column(children: <Widget>[
+                for (var start = 0; start < rows.length; start += columns)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (var i = start; i < start + columns; i++)
+                        Expanded(
+                            child: i < rows.length
+                                ? rows[i]
+                                : const SizedBox.shrink()),
+                    ],
+                  ),
+              ]);
+            });
           },
         ),
       ],
     );
   }
 }
+
+/// Episode columns for a section [width]: one up to 1400 px, then one per
+/// ~700 px, at most three.
+@visibleForTesting
+int episodeColumnsFor(double width) =>
+    !width.isFinite || width < 1400 ? 1 : (width / 700).floor().clamp(1, 3);

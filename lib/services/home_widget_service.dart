@@ -48,6 +48,10 @@ class HomeWidgetService {
   static const _scheduleDays = 7;
 
   DateTime? _lastNetworkRefresh;
+
+  /// 4.7.0 item L: the widgets' picks are written in the app language; a
+  /// new language refreshes them however recent the last refresh was.
+  String? _lastNetworkLanguage;
   String? _lastThemeSignature;
   bool _legacyCleared = false;
 
@@ -62,11 +66,14 @@ class HomeWidgetService {
       await refreshLocal(wellness: wellness, bookmarks: bookmarks);
 
       final lastRefresh = _lastNetworkRefresh;
+      final language = settings.appLanguage;
       if (lastRefresh != null &&
+          _lastNetworkLanguage == language &&
           DateTime.now().difference(lastRefresh) < const Duration(hours: 6)) {
         return;
       }
       _lastNetworkRefresh = DateTime.now();
+      _lastNetworkLanguage = language;
 
       final results = await Future.wait<Object?>([
         _refreshMovieSchedule(settings, dependencies),

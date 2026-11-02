@@ -2,7 +2,7 @@
 
 // ignore_for_file: constant_identifier_names
 
-abstract class  LocaleKeys {
+abstract class LocaleKeys {
   static const popularity_descending = 'popularity_descending';
   static const popularity_ascending = 'popularity_ascending';
   static const average_vote_descending = 'average_vote_descending';
@@ -180,16 +180,14 @@ abstract class  LocaleKeys {
   static const background_color = 'background_color';
   static const auto_full_screen = 'auto_full_screen';
   static const player_ambient_glow = 'player_ambient_glow';
-  static const player_ambient_glow_description = 'player_ambient_glow_description';
+  static const player_ambient_glow_description =
+      'player_ambient_glow_description';
   static const auto_load_sources = 'auto_load_sources';
   static const auto_load_sources_description = 'auto_load_sources_description';
   static const choose_playback_provider = 'choose_playback_provider';
-  static const choose_playback_provider_description = 'choose_playback_provider_description';
+  static const choose_playback_provider_description =
+      'choose_playback_provider_description';
   static const seek_second = 'seek_second';
-  static const hold_right_speed = 'hold_right_speed';
-  static const hold_right_speed_description = 'hold_right_speed_description';
-  static const hold_left_speed = 'hold_left_speed';
-  static const hold_left_speed_description = 'hold_left_speed_description';
   static const buffer_amount = 'buffer_amount';
   static const video_resolution = 'video_resolution';
   static const auto = 'auto';
@@ -212,7 +210,8 @@ abstract class  LocaleKeys {
   static const automatic = 'automatic';
   static const seasonal_effects = 'seasonal_effects';
   static const seasonal_effects_description = 'seasonal_effects_description';
-  static const seasonal_theme_selection_description = 'seasonal_theme_selection_description';
+  static const seasonal_theme_selection_description =
+      'seasonal_theme_selection_description';
   static const automatic_theme_description = 'automatic_theme_description';
   static const active_seasonal_theme = 'active_seasonal_theme';
   static const android_12 = 'android_12';
@@ -223,6 +222,7 @@ abstract class  LocaleKeys {
   static const low = 'low';
   static const default_home_screen = 'default_home_screen';
   static const discover = 'discover';
+  static const addon_browser = 'addon_browser';
   static const profile = 'profile';
   static const watch_country = 'watch_country';
   static const choose_subtitle_language = 'choose_subtitle_language';
@@ -535,8 +535,8 @@ abstract class  LocaleKeys {
   static const telegram_prompt_title = 'telegram_prompt_title';
   static const telegram_prompt_message = 'telegram_prompt_message';
   static const telegram_prompt_join = 'telegram_prompt_join';
-  static const telegram_prompt_dont_show_again = 'telegram_prompt_dont_show_again';
-  static const telegram_prompt_scan = 'telegram_prompt_scan';
+  static const telegram_prompt_dont_show_again =
+      'telegram_prompt_dont_show_again';
   static const check_connection = 'check_connection';
   static const open_external = 'open_external';
   static const no_channels = 'no_channels';
@@ -548,7 +548,8 @@ abstract class  LocaleKeys {
   static const fetch_all_subs = 'fetch_all_subs';
   static const enable_next_episode_button = 'enable_next_episode_button';
   static const enable_skip_buttons = 'enable_skip_buttons';
-  static const enable_skip_buttons_description = 'enable_skip_buttons_description';
+  static const enable_skip_buttons_description =
+      'enable_skip_buttons_description';
   static const skip_intro = 'skip_intro';
   static const skip_recap = 'skip_recap';
   static const skip_credits = 'skip_credits';
@@ -627,9 +628,11 @@ abstract class  LocaleKeys {
   static const subtitles_selected = 'subtitles_selected';
   static const apply = 'apply';
   static const refresh = 'refresh';
-  static const subtitle_unavailable_pick_another = 'subtitle_unavailable_pick_another';
+  static const subtitle_unavailable_pick_another =
+      'subtitle_unavailable_pick_another';
   static const failed_load_subtitles = 'failed_load_subtitles';
-  static const downloading_processing_subtitles = 'downloading_processing_subtitles';
+  static const downloading_processing_subtitles =
+      'downloading_processing_subtitles';
   static const added_external_subtitles = 'added_external_subtitles';
   static const all_subtitles_already_added = 'all_subtitles_already_added';
   static const failed_add_subtitles = 'failed_add_subtitles';
@@ -784,29 +787,12 @@ abstract class  LocaleKeys {
   static const recent = 'recent';
   static const all_categories = 'all_categories';
   static const all_sports = 'all_sports';
-  static const my_sports = 'my_sports';
-  static const live_sports_prompt_title = 'live_sports_prompt_title';
-  static const live_sports_prompt_message = 'live_sports_prompt_message';
-  static const live_sports_skip = 'live_sports_skip';
-  static const live_sport_soccer = 'live_sport_soccer';
-  static const live_sport_basketball = 'live_sport_basketball';
-  static const live_sport_tennis = 'live_sport_tennis';
-  static const live_sport_cricket = 'live_sport_cricket';
-  static const live_sport_american_football = 'live_sport_american_football';
-  static const live_sport_combat = 'live_sport_combat';
-  static const live_sport_motorsport = 'live_sport_motorsport';
-  static const live_sport_ice_hockey = 'live_sport_ice_hockey';
-  static const live_sport_baseball = 'live_sport_baseball';
-  static const live_sport_rugby = 'live_sport_rugby';
-  static const live_sport_golf = 'live_sport_golf';
-  static const live_sport_cycling = 'live_sport_cycling';
-  static const live_sport_darts = 'live_sport_darts';
-  static const live_sport_snooker = 'live_sport_snooker';
-  static const live_sport_volleyball = 'live_sport_volleyball';
-  static const live_sport_handball = 'live_sport_handball';
-  static const live_sport_horse_racing = 'live_sport_horse_racing';
+  static const event_count_one = 'event_count.one';
+  static const event_count_other = 'event_count.other';
   static const event_count = 'event_count';
   static const times_in_zone = 'times_in_zone';
+  static const channel_count_one = 'channel_count.one';
+  static const channel_count_other = 'channel_count.other';
   static const channel_count = 'channel_count';
   static const channel_number = 'channel_number';
   static const share_channel = 'share_channel';
@@ -822,6 +808,8 @@ abstract class  LocaleKeys {
   static const choose_episode = 'choose_episode';
   static const guest_stars_line = 'guest_stars_line';
   static const writers_line = 'writers_line';
+  static const video_source_count_one = 'video_source_count.one';
+  static const video_source_count_other = 'video_source_count.other';
   static const video_source_count = 'video_source_count';
   static const never = 'never';
   static const n_minutes_ago = 'n_minutes_ago';
@@ -841,6 +829,8 @@ abstract class  LocaleKeys {
   static const remove = 'remove';
   static const loading_episodes = 'loading_episodes';
   static const collection = 'collection';
+  static const movie_count_one = 'movie_count.one';
+  static const movie_count_other = 'movie_count.other';
   static const movie_count = 'movie_count';
   static const ins_title = 'ins_title';
   static const ins_options = 'ins_options';
@@ -881,6 +871,8 @@ abstract class  LocaleKeys {
   static const ins_export_desc = 'ins_export_desc';
   static const ins_clear_title = 'ins_clear_title';
   static const ins_clear_desc = 'ins_clear_desc';
+  static const ins_active_days_one = 'ins_active_days.one';
+  static const ins_active_days_other = 'ins_active_days.other';
   static const ins_active_days = 'ins_active_days';
   static const ins_caption = 'ins_caption';
   static const ins_caption_top = 'ins_caption_top';
@@ -971,6 +963,8 @@ abstract class  LocaleKeys {
   static const ins_nothing_range = 'ins_nothing_range';
   static const ins_timeline_summary = 'ins_timeline_summary';
   static const ins_no_viewing = 'ins_no_viewing';
+  static const ins_session_count_one = 'ins_session_count.one';
+  static const ins_session_count_other = 'ins_session_count.other';
   static const ins_session_count = 'ins_session_count';
   static const ins_bucket_share = 'ins_bucket_share';
   static const ins_more_this = 'ins_more_this';
@@ -978,6 +972,8 @@ abstract class  LocaleKeys {
   static const ins_col_share = 'ins_col_share';
   static const ins_consistency = 'ins_consistency';
   static const ins_no_streak = 'ins_no_streak';
+  static const ins_streak_row_one = 'ins_streak_row.one';
+  static const ins_streak_row_other = 'ins_streak_row.other';
   static const ins_streak_row = 'ins_streak_row';
   static const ins_longest_streak = 'ins_longest_streak';
   static const ins_daily_semantics = 'ins_daily_semantics';
@@ -1027,6 +1023,8 @@ abstract class  LocaleKeys {
   static const ins_empty_start = 'ins_empty_start';
   static const ins_empty_period_desc = 'ins_empty_period_desc';
   static const ins_empty_start_desc = 'ins_empty_start_desc';
+  static const ins_episode_count_one = 'ins_episode_count.one';
+  static const ins_episode_count_other = 'ins_episode_count.other';
   static const ins_episode_count = 'ins_episode_count';
   static const ins_tracking_begins = 'ins_tracking_begins';
   static const ins_tracking_since = 'ins_tracking_since';
@@ -1098,7 +1096,8 @@ abstract class  LocaleKeys {
   static const player_stream_count = 'player_stream_count';
   static const player_trying_backup = 'player_trying_backup';
   static const player_waiting_for_live = 'player_waiting_for_live';
-  static const player_channel_temporarily_unavailable = 'player_channel_temporarily_unavailable';
+  static const player_channel_temporarily_unavailable =
+      'player_channel_temporarily_unavailable';
   static const player_live_stopped = 'player_live_stopped';
   static const player_live_stalled = 'player_live_stalled';
   static const player_switch_channel_failed = 'player_switch_channel_failed';
@@ -1107,9 +1106,11 @@ abstract class  LocaleKeys {
   static const ins_in_progress = 'ins_in_progress';
   static const ins_clear_selection = 'ins_clear_selection';
   static const download_choose_provider = 'download_choose_provider';
-  static const download_choose_provider_description = 'download_choose_provider_description';
+  static const download_choose_provider_description =
+      'download_choose_provider_description';
   static const download_choose_resolution = 'download_choose_resolution';
-  static const download_resolution_description = 'download_resolution_description';
+  static const download_resolution_description =
+      'download_resolution_description';
   static const download_from_provider = 'download_from_provider';
   static const quality_adaptive = 'quality_adaptive';
   static const quality_uhd = 'quality_uhd';
@@ -1167,23 +1168,28 @@ abstract class  LocaleKeys {
   static const update_downloading = 'update_downloading';
   static const update_paused = 'update_paused';
   static const tv_insights = 'tv_insights';
-  static const tv_check_your_internet_connection = 'tv_check_your_internet_connection';
+  static const tv_check_your_internet_connection =
+      'tv_check_your_internet_connection';
   static const tv_exit_flixquest = 'tv_exit_flixquest';
-  static const tv_are_you_sure_you_want_to_close_the_app = 'tv_are_you_sure_you_want_to_close_the_app';
+  static const tv_are_you_sure_you_want_to_close_the_app =
+      'tv_are_you_sure_you_want_to_close_the_app';
   static const tv_nothing_to_show_yet = 'tv_nothing_to_show_yet';
-  static const tv_flixquest_could_not_find_content_for_this_region = 'tv_flixquest_could_not_find_content_for_this_region';
+  static const tv_flixquest_could_not_find_content_for_this_region =
+      'tv_flixquest_could_not_find_content_for_this_region';
   static const tv_continue_watching = 'tv_continue_watching';
   static const tv_hold_ok_to_remove = 'tv_hold_ok_to_remove';
   static const tv_no_movies_to_show = 'tv_no_movies_to_show';
   static const tv_no_series_to_show = 'tv_no_series_to_show';
-  static const tv_flixquest_could_not_load_this_page_try_again = 'tv_flixquest_could_not_load_this_page_try_again';
+  static const tv_flixquest_could_not_load_this_page_try_again =
+      'tv_flixquest_could_not_load_this_page_try_again';
   static const tv_trending_now = 'tv_trending_now';
   static const tv_streaming_service = 'tv_streaming_service';
   static const tv_top_rated = 'tv_top_rated';
   static const tv_coming_soon = 'tv_coming_soon';
   static const tv_genre = 'tv_genre';
   static const tv_your_list_is_empty = 'tv_your_list_is_empty';
-  static const tv_add_a_movie_or_series_to_my_list_from_its_page_and_it_will_wait_for_you_here = 'tv_add_a_movie_or_series_to_my_list_from_its_page_and_it_will_wait_for_you_here';
+  static const tv_add_a_movie_or_series_to_my_list_from_its_page_and_it_will_wait_for_you_here =
+      'tv_add_a_movie_or_series_to_my_list_from_its_page_and_it_will_wait_for_you_here';
   static const tv_movies_in_my_list = 'tv_movies_in_my_list';
   static const tv_series_in_my_list = 'tv_series_in_my_list';
   static const tv_on = 'tv_on';
@@ -1192,11 +1198,14 @@ abstract class  LocaleKeys {
   static const tv_video_provider_order = 'tv_video_provider_order';
   static const tv_choose_source_priority = 'tv_choose_source_priority';
   static const tv_default_video_resolution = 'tv_default_video_resolution';
-  static const tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing = 'tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing';
+  static const tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing =
+      'tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing';
   static const tv_seek_interval = 'tv_seek_interval';
-  static const tv_how_far_rewind_and_forward_move_through_a_video = 'tv_how_far_rewind_and_forward_move_through_a_video';
+  static const tv_how_far_rewind_and_forward_move_through_a_video =
+      'tv_how_far_rewind_and_forward_move_through_a_video';
   static const tv_buffer_duration = 'tv_buffer_duration';
-  static const tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback = 'tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback';
+  static const tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback =
+      'tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback';
   static const tv_show_next_episode = 'tv_show_next_episode';
   static const tv_default_subtitle_language = 'tv_default_subtitle_language';
   static const tv_subtitle_settings = 'tv_subtitle_settings';
@@ -1204,17 +1213,23 @@ abstract class  LocaleKeys {
   static const tv_check_for_updates = 'tv_check_for_updates';
   static const tv_preferences = 'tv_preferences';
   static const tv_appearance = 'tv_appearance';
-  static const tv_theme_backdrop_and_seasonal_details = 'tv_theme_backdrop_and_seasonal_details';
+  static const tv_theme_backdrop_and_seasonal_details =
+      'tv_theme_backdrop_and_seasonal_details';
   static const tv_content_sources = 'tv_content_sources';
-  static const tv_catalog_images_connection_and_source_priority = 'tv_catalog_images_connection_and_source_priority';
+  static const tv_catalog_images_connection_and_source_priority =
+      'tv_catalog_images_connection_and_source_priority';
   static const tv_playback = 'tv_playback';
-  static const tv_video_quality_seeking_buffering_and_episode_controls = 'tv_video_quality_seeking_buffering_and_episode_controls';
+  static const tv_video_quality_seeking_buffering_and_episode_controls =
+      'tv_video_quality_seeking_buffering_and_episode_controls';
   static const tv_subtitles = 'tv_subtitles';
-  static const tv_preferred_language_and_text_appearance = 'tv_preferred_language_and_text_appearance';
+  static const tv_preferred_language_and_text_appearance =
+      'tv_preferred_language_and_text_appearance';
   static const tv_storage = 'tv_storage';
-  static const tv_clear_cached_and_temporary_files = 'tv_clear_cached_and_temporary_files';
+  static const tv_clear_cached_and_temporary_files =
+      'tv_clear_cached_and_temporary_files';
   static const tv_about_flixquest = 'tv_about_flixquest';
-  static const tv_keep_the_tv_experience_current = 'tv_keep_the_tv_experience_current';
+  static const tv_keep_the_tv_experience_current =
+      'tv_keep_the_tv_experience_current';
   static const tv_amoled = 'tv_amoled';
   static const tv_custom = 'tv_custom';
   static const tv_indigo = 'tv_indigo';
@@ -1237,10 +1252,13 @@ abstract class  LocaleKeys {
   static const tv_fuchsia = 'tv_fuchsia';
   static const tv_deep_emerald = 'tv_deep_emerald';
   static const tv_coral = 'tv_coral';
-  static const tv_choose_how_flixquest_looks_on_this_tv = 'tv_choose_how_flixquest_looks_on_this_tv';
-  static const tv_higher_quality_uses_more_bandwidth_and_may_load_more_slowly = 'tv_higher_quality_uses_more_bandwidth_and_may_load_more_slowly';
+  static const tv_choose_how_flixquest_looks_on_this_tv =
+      'tv_choose_how_flixquest_looks_on_this_tv';
+  static const tv_higher_quality_uses_more_bandwidth_and_may_load_more_slowly =
+      'tv_higher_quality_uses_more_bandwidth_and_may_load_more_slowly';
   static const tv_done = 'tv_done';
-  static const tv_automatic_uses_the_highest_priority_active_occasion = 'tv_automatic_uses_the_highest_priority_active_occasion';
+  static const tv_automatic_uses_the_highest_priority_active_occasion =
+      'tv_automatic_uses_the_highest_priority_active_occasion';
   static const tv_white = 'tv_white';
   static const tv_magenta = 'tv_magenta';
   static const tv_transparent = 'tv_transparent';
@@ -1248,41 +1266,63 @@ abstract class  LocaleKeys {
   static const tv_black_70 = 'tv_black_70';
   static const tv_black = 'tv_black';
   static const tv_subtitle_font_size = 'tv_subtitle_font_size';
-  static const tv_choose_the_subtitle_text_size = 'tv_choose_the_subtitle_text_size';
+  static const tv_choose_the_subtitle_text_size =
+      'tv_choose_the_subtitle_text_size';
   static const tv_subtitle_text_color = 'tv_subtitle_text_color';
   static const tv_subtitle_background_color = 'tv_subtitle_background_color';
-  static const tv_choose_a_color_for_subtitles = 'tv_choose_a_color_for_subtitles';
+  static const tv_choose_a_color_for_subtitles =
+      'tv_choose_a_color_for_subtitles';
   static const tv_subtitle_text_weight = 'tv_subtitle_text_weight';
-  static const tv_choose_the_subtitle_font_weight = 'tv_choose_the_subtitle_font_weight';
-  static const tv_prefer_this_language_when_subtitles_are_available_choose_any_to_leave_the_language_selection_automatic = 'tv_prefer_this_language_when_subtitles_are_available_choose_any_to_leave_the_language_selection_automatic';
+  static const tv_choose_the_subtitle_font_weight =
+      'tv_choose_the_subtitle_font_weight';
+  static const tv_prefer_this_language_when_subtitles_are_available_choose_any_to_leave_the_language_selection_automatic =
+      'tv_prefer_this_language_when_subtitles_are_available_choose_any_to_leave_the_language_selection_automatic';
   static const tv_selected = 'tv_selected';
   static const tv_cache_clearing_incomplete = 'tv_cache_clearing_incomplete';
   static const tv_cache_cleared = 'tv_cache_cleared';
   static const tv_no_cache_to_clear = 'tv_no_cache_to_clear';
-  static const tv_some_cached_files_could_not_be_cleared_please_try_again = 'tv_some_cached_files_could_not_be_cleared_please_try_again';
-  static const tv_cached_and_temporary_files_were_cleared = 'tv_cached_and_temporary_files_were_cleared';
-  static const tv_there_are_no_cached_or_temporary_files_to_clear = 'tv_there_are_no_cached_or_temporary_files_to_clear';
+  static const tv_some_cached_files_could_not_be_cleared_please_try_again =
+      'tv_some_cached_files_could_not_be_cleared_please_try_again';
+  static const tv_cached_and_temporary_files_were_cleared =
+      'tv_cached_and_temporary_files_were_cleared';
+  static const tv_there_are_no_cached_or_temporary_files_to_clear =
+      'tv_there_are_no_cached_or_temporary_files_to_clear';
   static const tv_clearing = 'tv_clearing';
   static const tv_clear_temporary_files = 'tv_clear_temporary_files';
   static const tv_font_size = 'tv_font_size';
-  static const tv_unable_to_connect_please_try_again = 'tv_unable_to_connect_please_try_again';
-  static const tv_the_email_or_password_is_incorrect = 'tv_the_email_or_password_is_incorrect';
-  static const tv_no_account_exists_for_that_email = 'tv_no_account_exists_for_that_email';
-  static const tv_enter_a_valid_email_address = 'tv_enter_a_valid_email_address';
-  static const tv_this_account_has_been_disabled = 'tv_this_account_has_been_disabled';
-  static const tv_that_email_is_already_registered = 'tv_that_email_is_already_registered';
-  static const tv_that_username_is_already_in_use = 'tv_that_username_is_already_in_use';
-  static const tv_use_a_password_with_at_least_7_characters = 'tv_use_a_password_with_at_least_7_characters';
-  static const tv_check_your_internet_connection_and_retry = 'tv_check_your_internet_connection_and_retry';
-  static const tv_authentication_failed_please_try_again = 'tv_authentication_failed_please_try_again';
-  static const tv_that_email_is_already_used_by_an_email_and_password_account_sign_in_with_your_email_and_password_instead = 'tv_that_email_is_already_used_by_an_email_and_password_account_sign_in_with_your_email_and_password_instead';
-  static const tv_google_sign_in_is_currently_unavailable = 'tv_google_sign_in_is_currently_unavailable';
-  static const tv_unable_to_sign_in_with_google = 'tv_unable_to_sign_in_with_google';
-  static const tv_unable_to_sign_in_with_google_please_try_again = 'tv_unable_to_sign_in_with_google_please_try_again';
+  static const tv_unable_to_connect_please_try_again =
+      'tv_unable_to_connect_please_try_again';
+  static const tv_the_email_or_password_is_incorrect =
+      'tv_the_email_or_password_is_incorrect';
+  static const tv_no_account_exists_for_that_email =
+      'tv_no_account_exists_for_that_email';
+  static const tv_enter_a_valid_email_address =
+      'tv_enter_a_valid_email_address';
+  static const tv_this_account_has_been_disabled =
+      'tv_this_account_has_been_disabled';
+  static const tv_that_email_is_already_registered =
+      'tv_that_email_is_already_registered';
+  static const tv_that_username_is_already_in_use =
+      'tv_that_username_is_already_in_use';
+  static const tv_use_a_password_with_at_least_7_characters =
+      'tv_use_a_password_with_at_least_7_characters';
+  static const tv_check_your_internet_connection_and_retry =
+      'tv_check_your_internet_connection_and_retry';
+  static const tv_authentication_failed_please_try_again =
+      'tv_authentication_failed_please_try_again';
+  static const tv_that_email_is_already_used_by_an_email_and_password_account_sign_in_with_your_email_and_password_instead =
+      'tv_that_email_is_already_used_by_an_email_and_password_account_sign_in_with_your_email_and_password_instead';
+  static const tv_google_sign_in_is_currently_unavailable =
+      'tv_google_sign_in_is_currently_unavailable';
+  static const tv_unable_to_sign_in_with_google =
+      'tv_unable_to_sign_in_with_google';
+  static const tv_unable_to_sign_in_with_google_please_try_again =
+      'tv_unable_to_sign_in_with_google_please_try_again';
   static const tv_sign_in_to_flixquest = 'tv_sign_in_to_flixquest';
   static const tv_create_your_account = 'tv_create_your_account';
   static const tv_enter_your_full_name = 'tv_enter_your_full_name';
-  static const tv_use_at_least_3_letters_or_numbers = 'tv_use_at_least_3_letters_or_numbers';
+  static const tv_use_at_least_3_letters_or_numbers =
+      'tv_use_at_least_3_letters_or_numbers';
   static const tv_use_at_least_7_characters = 'tv_use_at_least_7_characters';
   static const tv_confirm_password = 'tv_confirm_password';
   static const tv_passwords_do_not_match = 'tv_passwords_do_not_match';
@@ -1290,33 +1330,46 @@ abstract class  LocaleKeys {
   static const tv_sign_in = 'tv_sign_in';
   static const tv_create_account = 'tv_create_account';
   static const tv_choose_a_profile_image = 'tv_choose_a_profile_image';
-  static const tv_unable_to_continue_as_guest_check_your_connection = 'tv_unable_to_continue_as_guest_check_your_connection';
-  static const tv_guest_access_is_currently_unavailable = 'tv_guest_access_is_currently_unavailable';
-  static const tv_unable_to_continue_as_guest = 'tv_unable_to_continue_as_guest';
+  static const tv_unable_to_continue_as_guest_check_your_connection =
+      'tv_unable_to_continue_as_guest_check_your_connection';
+  static const tv_guest_access_is_currently_unavailable =
+      'tv_guest_access_is_currently_unavailable';
+  static const tv_unable_to_continue_as_guest =
+      'tv_unable_to_continue_as_guest';
   static const tv_ready_to_watch = 'tv_ready_to_watch';
-  static const tv_use_your_remote_to_choose_how_you_want_to_continue = 'tv_use_your_remote_to_choose_how_you_want_to_continue';
+  static const tv_use_your_remote_to_choose_how_you_want_to_continue =
+      'tv_use_your_remote_to_choose_how_you_want_to_continue';
   static const tv_signing_in_with_google = 'tv_signing_in_with_google';
   static const tv_starting_guest_session = 'tv_starting_guest_session';
   static const tv_continue_as_guest = 'tv_continue_as_guest';
-  static const tv_movies_series_and_your_watchlist_designed_for_the_big_screen = 'tv_movies_series_and_your_watchlist_designed_for_the_big_screen';
-  static const tv_local_watchlist_and_browsing_session = 'tv_local_watchlist_and_browsing_session';
+  static const tv_movies_series_and_your_watchlist_designed_for_the_big_screen =
+      'tv_movies_series_and_your_watchlist_designed_for_the_big_screen';
+  static const tv_local_watchlist_and_browsing_session =
+      'tv_local_watchlist_and_browsing_session';
   static const tv_flixquest_member = 'tv_flixquest_member';
   static const tv_sign_out = 'tv_sign_out';
-  static const tv_you_will_return_to_the_flixquest_tv_welcome_screen = 'tv_you_will_return_to_the_flixquest_tv_welcome_screen';
-  static const tv_your_list_and_history_stay_on_this_tv = 'tv_your_list_and_history_stay_on_this_tv';
-  static const tv_your_list_and_history_stay_in_sync_across_your_signed_in_devices = 'tv_your_list_and_history_stay_in_sync_across_your_signed_in_devices';
+  static const tv_you_will_return_to_the_flixquest_tv_welcome_screen =
+      'tv_you_will_return_to_the_flixquest_tv_welcome_screen';
+  static const tv_your_list_and_history_stay_on_this_tv =
+      'tv_your_list_and_history_stay_on_this_tv';
+  static const tv_your_list_and_history_stay_in_sync_across_your_signed_in_devices =
+      'tv_your_list_and_history_stay_in_sync_across_your_signed_in_devices';
   static const tv_account = 'tv_account';
   static const tv_local_profile = 'tv_local_profile';
   static const tv_signed_in = 'tv_signed_in';
   static const tv_move_earlier = 'tv_move_earlier';
   static const tv_move_later = 'tv_move_later';
-  static const tv_sources_are_tried_from_top_to_bottom_select_a_source_to_move_it_earlier_or_later = 'tv_sources_are_tried_from_top_to_bottom_select_a_source_to_move_it_earlier_or_later';
+  static const tv_sources_are_tried_from_top_to_bottom_select_a_source_to_move_it_earlier_or_later =
+      'tv_sources_are_tried_from_top_to_bottom_select_a_source_to_move_it_earlier_or_later';
   static const tv_loading_sources = 'tv_loading_sources';
-  static const tv_could_not_refresh_sources_your_saved_order_is_unchanged = 'tv_could_not_refresh_sources_your_saved_order_is_unchanged';
-  static const tv_check_your_connection_and_try_again = 'tv_check_your_connection_and_try_again';
+  static const tv_could_not_refresh_sources_your_saved_order_is_unchanged =
+      'tv_could_not_refresh_sources_your_saved_order_is_unchanged';
+  static const tv_check_your_connection_and_try_again =
+      'tv_check_your_connection_and_try_again';
   static const tv_more_info = 'tv_more_info';
   static const tv_loading = 'tv_loading';
-  static const tv_remove_from_continue_watching = 'tv_remove_from_continue_watching';
+  static const tv_remove_from_continue_watching =
+      'tv_remove_from_continue_watching';
   static const tv_space = 'tv_space';
   static const tv_delete = 'tv_delete';
   static const tv_search_nothing_typed = 'tv_search_nothing_typed';
@@ -1326,24 +1379,32 @@ abstract class  LocaleKeys {
   static const tv_checking_for_updates = 'tv_checking_for_updates';
   static const tv_featured_movie = 'tv_featured_movie';
   static const tv_featured_series = 'tv_featured_series';
-  static const tv_checking_for_a_required_update = 'tv_checking_for_a_required_update';
-  static const tv_unable_to_read_the_installed_version_please_retry = 'tv_unable_to_read_the_installed_version_please_retry';
-  static const tv_checking_your_installed_version = 'tv_checking_your_installed_version';
+  static const tv_checking_for_a_required_update =
+      'tv_checking_for_a_required_update';
+  static const tv_unable_to_read_the_installed_version_please_retry =
+      'tv_unable_to_read_the_installed_version_please_retry';
+  static const tv_checking_your_installed_version =
+      'tv_checking_your_installed_version';
   static const tv_exit_app = 'tv_exit_app';
   static const tv_what_s_new = 'tv_what_s_new';
   static const tv_flixquest_for_tv = 'tv_flixquest_for_tv';
   static const tv_release_notes = 'tv_release_notes';
   static const tv_use_to_scroll = 'tv_use_to_scroll';
   static const tv_update_required = 'tv_update_required';
-  static const tv_update_flixquest_to_continue_watching_you_can_also_exit_the_app = 'tv_update_flixquest_to_continue_watching_you_can_also_exit_the_app';
+  static const tv_update_flixquest_to_continue_watching_you_can_also_exit_the_app =
+      'tv_update_flixquest_to_continue_watching_you_can_also_exit_the_app';
   static const tv_return_to_update = 'tv_return_to_update';
-  static const tv_unable_to_prepare_the_update_please_try_again = 'tv_unable_to_prepare_the_update_please_try_again';
-  static const tv_the_download_link_is_not_available_yet_please_try_again_later = 'tv_the_download_link_is_not_available_yet_please_try_again_later';
+  static const tv_unable_to_prepare_the_update_please_try_again =
+      'tv_unable_to_prepare_the_update_please_try_again';
+  static const tv_the_download_link_is_not_available_yet_please_try_again_later =
+      'tv_the_download_link_is_not_available_yet_please_try_again_later';
   static const tv_update_could_not_complete = 'tv_update_could_not_complete';
   static const tv_ok = 'tv_ok';
-  static const tv_the_downloaded_file_is_missing_delete_it_and_download_again = 'tv_the_downloaded_file_is_missing_delete_it_and_download_again';
+  static const tv_the_downloaded_file_is_missing_delete_it_and_download_again =
+      'tv_the_downloaded_file_is_missing_delete_it_and_download_again';
   static const tv_retry_download = 'tv_retry_download';
-  static const tv_download_failed_check_your_connection_and_retry = 'tv_download_failed_check_your_connection_and_retry';
+  static const tv_download_failed_check_your_connection_and_retry =
+      'tv_download_failed_check_your_connection_and_retry';
   static const tv_delete_download = 'tv_delete_download';
   static const tv_update_available = 'tv_update_available';
   static const tv_teams_and_leagues = 'tv_teams_and_leagues';
@@ -1356,17 +1417,24 @@ abstract class  LocaleKeys {
   static const tv_favorites_channels = 'tv_favorites_channels';
   static const tv_recent_channels = 'tv_recent_channels';
   static const tv_all_letters = 'tv_all_letters';
-  static const tv_channels_starting_with_a_number_or_symbol = 'tv_channels_starting_with_a_number_or_symbol';
-  static const tv_try_another_search_category_or_collection = 'tv_try_another_search_category_or_collection';
+  static const tv_channels_starting_with_a_number_or_symbol =
+      'tv_channels_starting_with_a_number_or_symbol';
+  static const tv_try_another_search_category_or_collection =
+      'tv_try_another_search_category_or_collection';
   static const tv_channel_options = 'tv_channel_options';
-  static const tv_try_another_team_league_or_day = 'tv_try_another_team_league_or_day';
-  static const tv_refresh_to_load_today_s_schedule = 'tv_refresh_to_load_today_s_schedule';
-  static const tv_live_tv_is_currently_unavailable = 'tv_live_tv_is_currently_unavailable';
+  static const tv_try_another_team_league_or_day =
+      'tv_try_another_team_league_or_day';
+  static const tv_refresh_to_load_today_s_schedule =
+      'tv_refresh_to_load_today_s_schedule';
+  static const tv_live_tv_is_currently_unavailable =
+      'tv_live_tv_is_currently_unavailable';
   static const tv_opening_channel = 'tv_opening_channel';
   static const tv_your_viewing_story = 'tv_your_viewing_story';
-  static const tv_active_playback_only_private_to_this_profile = 'tv_active_playback_only_private_to_this_profile';
+  static const tv_active_playback_only_private_to_this_profile =
+      'tv_active_playback_only_private_to_this_profile';
   static const tv_your_story_starts_here = 'tv_your_story_starts_here';
-  static const tv_watch_something_and_your_private_viewing_insights_will_appear_here_try_a_different_range_to_see_older_activity = 'tv_watch_something_and_your_private_viewing_insights_will_appear_here_try_a_different_range_to_see_older_activity';
+  static const tv_watch_something_and_your_private_viewing_insights_will_appear_here_try_a_different_range_to_see_older_activity =
+      'tv_watch_something_and_your_private_viewing_insights_will_appear_here_try_a_different_range_to_see_older_activity';
   static const tv_active_playback = 'tv_active_playback';
   static const tv_active_days = 'tv_active_days';
   static const tv_current_streak = 'tv_current_streak';
@@ -1381,7 +1449,8 @@ abstract class  LocaleKeys {
   static const tv_rewatched = 'tv_rewatched';
   static const tv_average_session = 'tv_average_session';
   static const tv_recent_viewing = 'tv_recent_viewing';
-  static const tv_viewing_by_weekday_and_hour_across_this_range = 'tv_viewing_by_weekday_and_hour_across_this_range';
+  static const tv_viewing_by_weekday_and_hour_across_this_range =
+      'tv_viewing_by_weekday_and_hour_across_this_range';
   static const tv_days_of_the_week = 'tv_days_of_the_week';
   static const tv_parts_of_the_day = 'tv_parts_of_the_day';
   static const tv_viewing_patterns = 'tv_viewing_patterns';
@@ -1389,29 +1458,33 @@ abstract class  LocaleKeys {
   static const tv_weekends = 'tv_weekends';
   static const tv_sessions = 'tv_sessions';
   static const tv_rewatches = 'tv_rewatches';
-  static const tv_more_viewing_will_reveal_this_insight = 'tv_more_viewing_will_reveal_this_insight';
+  static const tv_more_viewing_will_reveal_this_insight =
+      'tv_more_viewing_will_reveal_this_insight';
   static const tv_movies_and_series = 'tv_movies_and_series';
   static const tv_no_matches = 'tv_no_matches';
   static const tv_find_something_to_watch = 'tv_find_something_to_watch';
-  static const tv_type_a_movie_or_series_title_with_the_keyboard = 'tv_type_a_movie_or_series_title_with_the_keyboard';
+  static const tv_type_a_movie_or_series_title_with_the_keyboard =
+      'tv_type_a_movie_or_series_title_with_the_keyboard';
   static const tv_movie_genre = 'tv_movie_genre';
   static const tv_series_genre = 'tv_series_genre';
   static const tv_recent_searches = 'tv_recent_searches';
   static const tv_recent_search = 'tv_recent_search';
   static const tv_top_searches_today = 'tv_top_searches_today';
-  static const tv_episodes_could_not_be_loaded = 'tv_episodes_could_not_be_loaded';
+  static const tv_episodes_could_not_be_loaded =
+      'tv_episodes_could_not_be_loaded';
   static const tv_episode_information = 'tv_episode_information';
-  static const tv_no_episode_overview_is_available = 'tv_no_episode_overview_is_available';
+  static const tv_no_episode_overview_is_available =
+      'tv_no_episode_overview_is_available';
   static const tv_play_episode = 'tv_play_episode';
   static const tv_next_episode = 'tv_next_episode';
   static const tv_play_from_start = 'tv_play_from_start';
   static const tv_play_from_first_episode = 'tv_play_from_first_episode';
-  static const tv_some_details_could_not_be_loaded = 'tv_some_details_could_not_be_loaded';
+  static const tv_some_details_could_not_be_loaded =
+      'tv_some_details_could_not_be_loaded';
   static const tv_more_like_this = 'tv_more_like_this';
-  static const tv_videos_could_not_be_loaded = 'tv_videos_could_not_be_loaded';
-  static const tv_video_could_not_open = 'tv_video_could_not_open';
   static const tv_specials = 'tv_specials';
-  static const tv_no_episodes_are_listed_for_this_season_yet = 'tv_no_episodes_are_listed_for_this_season_yet';
+  static const tv_no_episodes_are_listed_for_this_season_yet =
+      'tv_no_episodes_are_listed_for_this_season_yet';
   static const tv_hold_ok_for_episode_info = 'tv_hold_ok_for_episode_info';
   static const tv_untitled_movie = 'tv_untitled_movie';
   static const tv_untitled_series = 'tv_untitled_series';
@@ -1423,18 +1496,13 @@ abstract class  LocaleKeys {
   static const tv_google_unavailable_device = 'tv_google_unavailable_device';
   static const tv_search_no_matches = 'tv_search_no_matches';
   static const tv_collection_empty = 'tv_collection_empty';
-  static const tv_see_all_semantics = 'tv_see_all_semantics';
-  static const tv_see_all_description = 'tv_see_all_description';
-  static const tv_trending_movies_today = 'tv_trending_movies_today';
-  static const tv_trending_series_today = 'tv_trending_series_today';
-  static const tv_see_all_trending_today = 'tv_see_all_trending_today';
-  static const tv_see_all_trending_today_description = 'tv_see_all_trending_today_description';
-  static const tv_collection_load_more_failed = 'tv_collection_load_more_failed';
   static const tv_service_description = 'tv_service_description';
   static const tv_genre_description = 'tv_genre_description';
   static const tv_popular_on = 'tv_popular_on';
   static const tv_search_genre_description = 'tv_search_genre_description';
   static const tv_library_all = 'tv_library_all';
+  static const tv_title_count_one = 'tv_title_count.one';
+  static const tv_title_count_other = 'tv_title_count.other';
   static const tv_title_count = 'tv_title_count';
   static const tv_library_description = 'tv_library_description';
   static const tv_resume_episode = 'tv_resume_episode';
@@ -1462,7 +1530,11 @@ abstract class  LocaleKeys {
   static const tv_category_semantics = 'tv_category_semantics';
   static const tv_letter_channels = 'tv_letter_channels';
   static const tv_day_schedule = 'tv_day_schedule';
+  static const tv_events_count_one = 'tv_events_count.one';
+  static const tv_events_count_other = 'tv_events_count.other';
   static const tv_events_count = 'tv_events_count';
+  static const tv_channels_count_one = 'tv_channels_count.one';
+  static const tv_channels_count_other = 'tv_channels_count.other';
   static const tv_channels_count = 'tv_channels_count';
   static const tv_event_semantics = 'tv_event_semantics';
   static const tv_expanded = 'tv_expanded';
@@ -1473,7 +1545,11 @@ abstract class  LocaleKeys {
   static const tv_active_period_summary = 'tv_active_period_summary';
   static const tv_busiest_period = 'tv_busiest_period';
   static const tv_active_days_of = 'tv_active_days_of';
+  static const tv_days_count_one = 'tv_days_count.one';
+  static const tv_days_count_other = 'tv_days_count.other';
   static const tv_days_count = 'tv_days_count';
+  static const tv_episodes_count_one = 'tv_episodes_count.one';
+  static const tv_episodes_count_other = 'tv_episodes_count.other';
   static const tv_episodes_count = 'tv_episodes_count';
   static const tv_busiest_window = 'tv_busiest_window';
   static const tv_duration = 'tv_duration';
@@ -1496,422 +1572,5 @@ abstract class  LocaleKeys {
   static const video_quality = 'video_quality';
   static const tv_current_provider = 'tv_current_provider';
   static const tv_font_weight_light = 'tv_font_weight_light';
-  static const ad_blocker_title = 'ad_blocker_title';
-  static const ad_blocker_playback_stopped = 'ad_blocker_playback_stopped';
-  static const ad_blocker_message = 'ad_blocker_message';
-  static const ad_blocker_private_dns_hint = 'ad_blocker_private_dns_hint';
-  static const ad_blocker_still_detected = 'ad_blocker_still_detected';
-  static const ad_blocker_retry = 'ad_blocker_retry';
-  static const download_choose_audio = 'download_choose_audio';
-  static const download_audio_description = 'download_audio_description';
-  static const download_audio_loading = 'download_audio_loading';
-  static const download_audio_error = 'download_audio_error';
-  static const stream_feedback_title = 'stream_feedback_title';
-  static const stream_feedback_description = 'stream_feedback_description';
-  static const stream_feedback_good = 'stream_feedback_good';
-  static const stream_feedback_okay = 'stream_feedback_okay';
-  static const stream_feedback_bad = 'stream_feedback_bad';
-  static const stream_feedback_issue_question = 'stream_feedback_issue_question';
-  static const stream_feedback_issue_buffering = 'stream_feedback_issue_buffering';
-  static const stream_feedback_issue_did_not_play = 'stream_feedback_issue_did_not_play';
-  static const stream_feedback_issue_quality = 'stream_feedback_issue_quality';
-  static const stream_feedback_issue_audio = 'stream_feedback_issue_audio';
-  static const stream_feedback_issue_subtitles = 'stream_feedback_issue_subtitles';
-  static const stream_feedback_issue_wrong_content = 'stream_feedback_issue_wrong_content';
-  static const stream_feedback_issue_other = 'stream_feedback_issue_other';
-  static const stream_feedback_skip = 'stream_feedback_skip';
-  static const stream_feedback_submit = 'stream_feedback_submit';
-  static const tmdb_proxy_automatic = 'tmdb_proxy_automatic';
-  static const tmdb_proxy_turn_off = 'tmdb_proxy_turn_off';
-  static const tmdb_proxy_auto_off = 'tmdb_proxy_auto_off';
-  static const streaming_dnd = 'streaming_dnd';
-  static const streaming_dnd_description = 'streaming_dnd_description';
-  static const streaming_dnd_access_required = 'streaming_dnd_access_required';
-  static const streaming_dnd_permission_description = 'streaming_dnd_permission_description';
-  static const streaming_dnd_open_settings = 'streaming_dnd_open_settings';
-  static const streaming_dnd_unavailable = 'streaming_dnd_unavailable';
-  static const plus_name = 'plus_name';
-  static const plus_youre_ad_free = 'plus_youre_ad_free';
-  static const plus_ad_free_until = 'plus_ad_free_until';
-  static const plus_renews_on = 'plus_renews_on';
-  static const plus_price_line = 'plus_price_line';
-  static const plus_come_back = 'plus_come_back';
-  static const plus_get = 'plus_get';
-  static const plus_get_plus = 'plus_get_plus';
-  static const plus_sign_in_short = 'plus_sign_in_short';
-  static const plus_sign_in_required = 'plus_sign_in_required';
-  static const plus_go_ad_free = 'plus_go_ad_free';
-  static const plus_remove_ads = 'plus_remove_ads';
-  static const plus_days_left = 'plus_days_left';
-  static const plus_welcome_title = 'plus_welcome_title';
-  static const plus_welcome_body = 'plus_welcome_body';
-  static const plus_welcome_until = 'plus_welcome_until';
-  static const plus_tap_to_continue = 'plus_tap_to_continue';
-  static const plus_press_any_key = 'plus_press_any_key';
-  static const plus_auto_renew_on = 'plus_auto_renew_on';
-  static const plus_auto_renew_off = 'plus_auto_renew_off';
-  static const plus_balance_chip = 'plus_balance_chip';
-  static const plus_offline_chip = 'plus_offline_chip';
-  static const plus_start_from_balance = 'plus_start_from_balance';
-  static const plus_not_on_sale = 'plus_not_on_sale';
-  static const plus_payment_confirming_title = 'plus_payment_confirming_title';
-  static const plus_payment_confirming_body = 'plus_payment_confirming_body';
-  static const plus_view = 'plus_view';
-  static const plus_your_plan = 'plus_your_plan';
-  static const plus_renew_from_balance = 'plus_renew_from_balance';
-  static const plus_balance = 'plus_balance';
-  static const plus_add_funds = 'plus_add_funds';
-  static const plus_redeem_code = 'plus_redeem_code';
-  static const plus_what_you_get = 'plus_what_you_get';
-  static const plus_benefit_banners = 'plus_benefit_banners';
-  static const plus_benefit_popups = 'plus_benefit_popups';
-  static const plus_benefit_video = 'plus_benefit_video';
-  static const plus_benefit_blocker = 'plus_benefit_blocker';
-  static const plus_benefit_devices = 'plus_benefit_devices';
-  static const plus_wallet_reference = 'plus_wallet_reference';
-  static const plus_reference_copied = 'plus_reference_copied';
-  static const plus_next_renewal_on = 'plus_next_renewal_on';
-  static const plus_renewal_off_until = 'plus_renewal_off_until';
-  static const plus_renewal_off_line = 'plus_renewal_off_line';
-  static const plus_wallet_on_hold = 'plus_wallet_on_hold';
-  static const plus_wallet_on_hold_body = 'plus_wallet_on_hold_body';
-  static const plus_covers_none = 'plus_covers_none';
-  static const plus_covers_more_periods = 'plus_covers_more_periods';
-  static const plus_covers_periods_short = 'plus_covers_periods_short';
-  static const plus_covers_periods = 'plus_covers_periods';
-  static const plus_discount_percent = 'plus_discount_percent';
-  static const plus_discount_amount = 'plus_discount_amount';
-  static const plus_redeemed = 'plus_redeemed';
-  static const plus_redeemed_free_days = 'plus_redeemed_free_days';
-  static const plus_redeemed_percent = 'plus_redeemed_percent';
-  static const plus_redeemed_amount = 'plus_redeemed_amount';
-  static const plus_redeem_intro = 'plus_redeem_intro';
-  static const plus_code = 'plus_code';
-  static const plus_redeem = 'plus_redeem';
-  static const plus_discount_applied = 'plus_discount_applied';
-  static const plus_consent_discount = 'plus_consent_discount';
-  static const plus_have_code = 'plus_have_code';
-  static const plus_tv_code_hint = 'plus_tv_code_hint';
-  static const plus_done = 'plus_done';
-  static const plus_terms_changed = 'plus_terms_changed';
-  static const plus_terms_changed_body = 'plus_terms_changed_body';
-  static const plus_review = 'plus_review';
-  static const plus_low_balance = 'plus_low_balance';
-  static const plus_low_balance_body = 'plus_low_balance_body';
-  static const plus_paused = 'plus_paused';
-  static const plus_paused_body = 'plus_paused_body';
-  static const plus_how_it_works = 'plus_how_it_works';
-  static const plus_how_1_title = 'plus_how_1_title';
-  static const plus_how_1_body = 'plus_how_1_body';
-  static const plus_how_2_title = 'plus_how_2_title';
-  static const plus_how_2_body = 'plus_how_2_body';
-  static const plus_how_3_title = 'plus_how_3_title';
-  static const plus_how_3_body = 'plus_how_3_body';
-  static const plus_fine_print = 'plus_fine_print';
-  static const plus_turn_off_renewal = 'plus_turn_off_renewal';
-  static const plus_turn_on_renewal = 'plus_turn_on_renewal';
-  static const plus_turn_off_body = 'plus_turn_off_body';
-  static const plus_turn_off_body_no_time = 'plus_turn_off_body_no_time';
-  static const plus_turn_off = 'plus_turn_off';
-  static const plus_renewal_off = 'plus_renewal_off';
-  static const plus_renewal_on = 'plus_renewal_on';
-  static const plus_start_plus = 'plus_start_plus';
-  static const plus_consent_now = 'plus_consent_now';
-  static const plus_consent_later = 'plus_consent_later';
-  static const plus_consent_stop_anytime = 'plus_consent_stop_anytime';
-  static const plus_agree_and_continue = 'plus_agree_and_continue';
-  static const plus_add_funds_intro = 'plus_add_funds_intro';
-  static const plus_other_amount = 'plus_other_amount';
-  static const plus_amount_usd = 'plus_amount_usd';
-  static const plus_amount_invalid = 'plus_amount_invalid';
-  static const plus_amount_range = 'plus_amount_range';
-  static const plus_start_when_confirmed = 'plus_start_when_confirmed';
-  static const plus_start_when_confirmed_consent = 'plus_start_when_confirmed_consent';
-  static const plus_disclosure_crypto = 'plus_disclosure_crypto';
-  static const plus_disclosure_credit = 'plus_disclosure_credit';
-  static const plus_disclosure_no_auto_charge = 'plus_disclosure_no_auto_charge';
-  static const plus_continue_to_payment = 'plus_continue_to_payment';
-  static const plus_pay_amount = 'plus_pay_amount';
-  static const plus_payment = 'plus_payment';
-  static const plus_no_payment = 'plus_no_payment';
-  static const plus_step_choose_coin = 'plus_step_choose_coin';
-  static const plus_step_send = 'plus_step_send';
-  static const plus_step_of = 'plus_step_of';
-  static const plus_choose_coin = 'plus_choose_coin';
-  static const plus_choose_coin_body = 'plus_choose_coin_body';
-  static const plus_keep_coin = 'plus_keep_coin';
-  static const plus_search_coins = 'plus_search_coins';
-  static const plus_email_receipt = 'plus_email_receipt';
-  static const plus_email_receipt_body = 'plus_email_receipt_body';
-  static const plus_coins_popular = 'plus_coins_popular';
-  static const plus_coins_all = 'plus_coins_all';
-  static const plus_coins_matches = 'plus_coins_matches';
-  static const plus_coins_none = 'plus_coins_none';
-  static const plus_send_amount = 'plus_send_amount';
-  static const plus_send_rest = 'plus_send_rest';
-  static const plus_send_rest_body = 'plus_send_rest_body';
-  static const plus_coin_on_network = 'plus_coin_on_network';
-  static const plus_qr_label = 'plus_qr_label';
-  static const plus_amount_label = 'plus_amount_label';
-  static const plus_remaining_label = 'plus_remaining_label';
-  static const plus_address_label = 'plus_address_label';
-  static const plus_memo_label = 'plus_memo_label';
-  static const plus_tag_label = 'plus_tag_label';
-  static const plus_copy = 'plus_copy';
-  static const plus_copied_value = 'plus_copied_value';
-  static const plus_network_warning = 'plus_network_warning';
-  static const plus_memo_warning = 'plus_memo_warning';
-  static const plus_tag_warning = 'plus_tag_warning';
-  static const plus_exchange_fee_warning = 'plus_exchange_fee_warning';
-  static const plus_quote_held = 'plus_quote_held';
-  static const plus_quote_expired = 'plus_quote_expired';
-  static const plus_quote_refresh = 'plus_quote_refresh';
-  static const plus_open_wallet = 'plus_open_wallet';
-  static const plus_open_wallet_failed = 'plus_open_wallet_failed';
-  static const plus_change_coin = 'plus_change_coin';
-  static const plus_waiting_live = 'plus_waiting_live';
-  static const plus_confirming_body = 'plus_confirming_body';
-  static const plus_payment_id = 'plus_payment_id';
-  static const plus_tv_phone_send_body = 'plus_tv_phone_send_body';
-  static const plus_tv_phone_rest_body = 'plus_tv_phone_rest_body';
-  static const plus_error_coin_too_small = 'plus_error_coin_too_small';
-  static const plus_error_coin_unavailable = 'plus_error_coin_unavailable';
-  static const plus_error_checkout_limit = 'plus_error_checkout_limit';
-  static const plus_error_topup_closed = 'plus_error_topup_closed';
-  static const plus_step_confirming = 'plus_step_confirming';
-  static const plus_step_credited = 'plus_step_credited';
-  static const plus_payment_keep_checking = 'plus_payment_keep_checking';
-  static const plus_payment_reference_hint = 'plus_payment_reference_hint';
-  static const plus_try_again = 'plus_try_again';
-  static const plus_checking = 'plus_checking';
-  static const plus_check_now = 'plus_check_now';
-  static const plus_payment_received = 'plus_payment_received';
-  static const plus_payment_received_plus = 'plus_payment_received_plus';
-  static const plus_payment_received_balance = 'plus_payment_received_balance';
-  static const plus_payment_partial = 'plus_payment_partial';
-  static const plus_payment_partial_body = 'plus_payment_partial_body';
-  static const plus_payment_expired = 'plus_payment_expired';
-  static const plus_payment_failed = 'plus_payment_failed';
-  static const plus_payment_nothing_charged = 'plus_payment_nothing_charged';
-  static const plus_payment_reversed = 'plus_payment_reversed';
-  static const plus_payment_reversed_body = 'plus_payment_reversed_body';
-  static const plus_payment_preparing = 'plus_payment_preparing';
-  static const plus_payment_preparing_body = 'plus_payment_preparing_body';
-  static const plus_payment_still_waiting = 'plus_payment_still_waiting';
-  static const plus_payment_still_waiting_body = 'plus_payment_still_waiting_body';
-  static const plus_payment_waiting = 'plus_payment_waiting';
-  static const plus_reference = 'plus_reference';
-  static const plus_wallet = 'plus_wallet';
-  static const plus_available = 'plus_available';
-  static const plus_confirming = 'plus_confirming';
-  static const plus_topup_of = 'plus_topup_of';
-  static const plus_history = 'plus_history';
-  static const plus_history_empty = 'plus_history_empty';
-  static const plus_tx_topup = 'plus_tx_topup';
-  static const plus_tx_period = 'plus_tx_period';
-  static const plus_tx_reversal = 'plus_tx_reversal';
-  static const plus_tx_refund = 'plus_tx_refund';
-  static const plus_tx_adjustment = 'plus_tx_adjustment';
-  static const plus_balance_after = 'plus_balance_after';
-  static const plus_spotlight_body = 'plus_spotlight_body';
-  static const plus_not_now = 'plus_not_now';
-  static const plus_delete_credit_title = 'plus_delete_credit_title';
-  static const plus_delete_balance = 'plus_delete_balance';
-  static const plus_delete_pending = 'plus_delete_pending';
-  static const plus_delete_anyway = 'plus_delete_anyway';
-  static const plus_tv_sign_in_body = 'plus_tv_sign_in_body';
-  static const plus_tv_chip_no_ads = 'plus_tv_chip_no_ads';
-  static const plus_tv_chip_devices = 'plus_tv_chip_devices';
-  static const plus_error_offline = 'plus_error_offline';
-  static const plus_error_insufficient_balance = 'plus_error_insufficient_balance';
-  static const plus_error_wallet_frozen = 'plus_error_wallet_frozen';
-  static const plus_error_mode_conflict = 'plus_error_mode_conflict';
-  static const plus_error_terms_outdated = 'plus_error_terms_outdated';
-  static const plus_error_unavailable = 'plus_error_unavailable';
-  static const plus_error_checkout_pending = 'plus_error_checkout_pending';
-  static const plus_error_try_again = 'plus_error_try_again';
-  static const plus_error_coupon_invalid = 'plus_error_coupon_invalid';
-  static const plus_error_coupon_exhausted = 'plus_error_coupon_exhausted';
-  static const plus_error_coupon_used = 'plus_error_coupon_used';
-  static const plus_error_discount_active = 'plus_error_discount_active';
-  static const plus_error_period_overlap = 'plus_error_period_overlap';
-  static const plus_error_rate_limited = 'plus_error_rate_limited';
-  static const plus_error_generic = 'plus_error_generic';
-  static const verified_account = 'verified_account';
-  static const plus_cta_guest = 'plus_cta_guest';
-  static const plus_cta_member = 'plus_cta_member';
-  static const plus_sign_up_or_in = 'plus_sign_up_or_in';
-  static const plus_code_waiting_title = 'plus_code_waiting_title';
-  static const plus_code_waiting_body = 'plus_code_waiting_body';
-  static const plus_redeem_code_title = 'plus_redeem_code_title';
-  static const plus_tv_phone_title = 'plus_tv_phone_title';
-  static const plus_tv_phone_step1 = 'plus_tv_phone_step1';
-  static const plus_tv_phone_step2 = 'plus_tv_phone_step2';
-  static const plus_tv_phone_step3 = 'plus_tv_phone_step3';
-  static const plus_tv_phone_expires = 'plus_tv_phone_expires';
-  static const plus_tv_phone_refresh = 'plus_tv_phone_refresh';
-  static const plus_tv_phone_paying_title = 'plus_tv_phone_paying_title';
-  static const plus_tv_phone_paying_body = 'plus_tv_phone_paying_body';
-  static const plus_tv_back_to_code = 'plus_tv_back_to_code';
-  static const plus_tv_reminder_body = 'plus_tv_reminder_body';
-  static const plus_delete_balance_lost = 'plus_delete_balance_lost';
-  static const flix_ai_history = 'flix_ai_history';
-  static const flix_ai_no_history = 'flix_ai_no_history';
-  static const flix_ai_delete = 'flix_ai_delete';
-  static const flix_ai_new_chat = 'flix_ai_new_chat';
-  static const flix_ai_remaining = 'flix_ai_remaining';
-  static const flix_ai_more_with_plus = 'flix_ai_more_with_plus';
-  static const flix_ai_thinking = 'flix_ai_thinking';
-  static const flix_ai_limit = 'flix_ai_limit';
-  static const flix_ai_busy = 'flix_ai_busy';
-  static const flix_ai_error = 'flix_ai_error';
-  static const flix_ai_retry = 'flix_ai_retry';
-  static const flix_ai_refresh = 'flix_ai_refresh';
-  static const flix_ai_unavailable = 'flix_ai_unavailable';
-  static const flix_ai_reset = 'flix_ai_reset';
-  static const flix_ai_hint = 'flix_ai_hint';
-  static const flix_ai_send = 'flix_ai_send';
-  static const flix_ai_privacy = 'flix_ai_privacy';
-  static const flix_ai_sign_in = 'flix_ai_sign_in';
-  static const flix_ai_intro = 'flix_ai_intro';
-  static const flix_ai_subtitle = 'flix_ai_subtitle';
-  static const flix_ai_example_romance = 'flix_ai_example_romance';
-  static const flix_ai_example_tv = 'flix_ai_example_tv';
-  static const flix_ai_example_thriller = 'flix_ai_example_thriller';
-  static const flix_ai_broadened = 'flix_ai_broadened';
-  static const flix_ai_no_matches = 'flix_ai_no_matches';
-  static const flix_ai_search_cta = 'flix_ai_search_cta';
-  static const flix_ai_try = 'flix_ai_try';
-  static const flix_ai_delete_message = 'flix_ai_delete_message';
-  static const tv_create_free_account = 'tv_create_free_account';
-  static const tv_landing_pitch = 'tv_landing_pitch';
-  static const tv_benefit_resume = 'tv_benefit_resume';
-  static const tv_benefit_plus = 'tv_benefit_plus';
-  static const tv_guest_caption = 'tv_guest_caption';
-  static const tv_guest_confirm_title = 'tv_guest_confirm_title';
-  static const tv_guest_confirm_body = 'tv_guest_confirm_body';
-  static const tv_sign_in_subtitle = 'tv_sign_in_subtitle';
-  static const tv_create_account_subtitle = 'tv_create_account_subtitle';
-  static const tv_new_to_flixquest = 'tv_new_to_flixquest';
-  static const tv_already_have_an_account = 'tv_already_have_an_account';
-  static const tv_keyboard_next = 'tv_keyboard_next';
-  static const tv_keyboard_shift = 'tv_keyboard_shift';
-  static const tv_show_password = 'tv_show_password';
-  static const tv_hide_password = 'tv_hide_password';
-  static const done = 'done';
-  static const paste = 'paste';
-  static const playlist = 'playlist';
-  static const playlists = 'playlists';
-  static const playlist_new = 'playlist_new';
-  static const playlist_create = 'playlist_create';
-  static const playlist_name = 'playlist_name';
-  static const playlist_description = 'playlist_description';
-  static const playlist_add_description = 'playlist_add_description';
-  static const playlist_name_required = 'playlist_name_required';
-  static const playlist_too_many_lists = 'playlist_too_many_lists';
-  static const playlist_list_full = 'playlist_list_full';
-  static const playlist_missing = 'playlist_missing';
-  static const playlist_save = 'playlist_save';
-  static const playlist_save_to = 'playlist_save_to';
-  static const playlist_added_to = 'playlist_added_to';
-  static const playlist_removed_from = 'playlist_removed_from';
-  static const playlist_from_tmdb = 'playlist_from_tmdb';
-  static const playlist_from_imdb = 'playlist_from_imdb';
-  static const playlist_title_count = 'playlist_title_count';
-  static const playlist_edit_details = 'playlist_edit_details';
-  static const playlist_edit_titles = 'playlist_edit_titles';
-  static const playlist_edit_all_removed = 'playlist_edit_all_removed';
-  static const playlist_drag = 'playlist_drag';
-  static const playlist_delete = 'playlist_delete';
-  static const playlist_delete_title = 'playlist_delete_title';
-  static const playlist_delete_message = 'playlist_delete_message';
-  static const playlist_deleted = 'playlist_deleted';
-  static const playlist_sort_by = 'playlist_sort_by';
-  static const playlist_sort_custom = 'playlist_sort_custom';
-  static const playlist_sort_recentlyAdded = 'playlist_sort_recentlyAdded';
-  static const playlist_sort_title = 'playlist_sort_title';
-  static const playlist_sort_rating = 'playlist_sort_rating';
-  static const playlist_empty_title = 'playlist_empty_title';
-  static const playlist_empty_message = 'playlist_empty_message';
-  static const playlists_empty_title = 'playlists_empty_title';
-  static const playlists_empty_message = 'playlists_empty_message';
-  static const playlist_import = 'playlist_import';
-  static const playlist_import_tmdb_intro = 'playlist_import_tmdb_intro';
-  static const playlist_import_link = 'playlist_import_link';
-  static const playlist_import_find = 'playlist_import_find';
-  static const playlist_import_imdb_intro = 'playlist_import_imdb_intro';
-  static const playlist_import_imdb_step_open = 'playlist_import_imdb_step_open';
-  static const playlist_import_imdb_step_export = 'playlist_import_imdb_step_export';
-  static const playlist_import_imdb_step_choose = 'playlist_import_imdb_step_choose';
-  static const playlist_import_choose_csv = 'playlist_import_choose_csv';
-  static const playlist_import_reading = 'playlist_import_reading';
-  static const playlist_import_progress = 'playlist_import_progress';
-  static const playlist_import_found = 'playlist_import_found';
-  static const playlist_import_duplicates = 'playlist_import_duplicates';
-  static const playlist_import_unresolved = 'playlist_import_unresolved';
-  static const playlist_import_unsupported = 'playlist_import_unsupported';
-  static const playlist_import_skipped = 'playlist_import_skipped';
-  static const playlist_import_truncated = 'playlist_import_truncated';
-  static const playlist_import_problems = 'playlist_import_problems';
-  static const playlist_problem_not_found = 'playlist_problem_not_found';
-  static const playlist_problem_episode = 'playlist_problem_episode';
-  static const playlist_problem_type = 'playlist_problem_type';
-  static const playlist_import_destination = 'playlist_import_destination';
-  static const playlist_import_existing = 'playlist_import_existing';
-  static const playlist_import_add = 'playlist_import_add';
-  static const playlist_import_added = 'playlist_import_added';
-  static const playlist_import_again = 'playlist_import_again';
-  static const playlist_import_failed = 'playlist_import_failed';
-  static const playlist_import_none_found = 'playlist_import_none_found';
-  static const playlist_import_sign_in = 'playlist_import_sign_in';
-  static const playlist_import_error_link = 'playlist_import_error_link';
-  static const playlist_import_error_not_found = 'playlist_import_error_not_found';
-  static const playlist_import_error_private = 'playlist_import_error_private';
-  static const playlist_import_error_csv = 'playlist_import_error_csv';
-  static const playlist_import_error_csv_empty = 'playlist_import_error_csv_empty';
-  static const playlist_import_error_busy = 'playlist_import_error_busy';
-  static const playlist_import_error_offline = 'playlist_import_error_offline';
-  static const playlist_import_error_unavailable = 'playlist_import_error_unavailable';
-  static const playlist_import_error_source = 'playlist_import_error_source';
-  static const tv_playlist_import_title = 'tv_playlist_import_title';
-  static const tv_playlist_import_intro = 'tv_playlist_import_intro';
-  static const tv_playlist_import_hint = 'tv_playlist_import_hint';
-  static const tv_playlist_import_imdb = 'tv_playlist_import_imdb';
-  static const tv_playlist_import_description = 'tv_playlist_import_description';
-  static const tv_playlist_new_description = 'tv_playlist_new_description';
-  static const tv_playlist_hold_to_manage = 'tv_playlist_hold_to_manage';
-  static const tv_playlist_rename = 'tv_playlist_rename';
-  static const tv_playlist_remove_title = 'tv_playlist_remove_title';
-  static const tv_playlist_remove_body = 'tv_playlist_remove_body';
-  static const tv_playlist_in = 'tv_playlist_in';
-  static const tv_playlists_empty_hint = 'tv_playlists_empty_hint';
-  static const playlist_public = 'playlist_public';
-  static const playlist_share_title = 'playlist_share_title';
-  static const playlist_share_anyone = 'playlist_share_anyone';
-  static const playlist_share_explainer = 'playlist_share_explainer';
-  static const playlist_share_sign_in = 'playlist_share_sign_in';
-  static const playlist_share_failed = 'playlist_share_failed';
-  static const playlist_share_link = 'playlist_share_link';
-  static const playlist_share_stop = 'playlist_share_stop';
-  static const playlist_share_text = 'playlist_share_text';
-  static const playlist_link_copied = 'playlist_link_copied';
-  static const playlist_copy_link = 'playlist_copy_link';
-  static const playlist_shared = 'playlist_shared';
-  static const playlist_shared_by = 'playlist_shared_by';
-  static const playlist_shared_missing_title = 'playlist_shared_missing_title';
-  static const playlist_shared_missing_message = 'playlist_shared_missing_message';
-  static const playlist_shared_failed = 'playlist_shared_failed';
-  static const playlist_save_copy = 'playlist_save_copy';
-  static const playlist_save_copy_hint = 'playlist_save_copy_hint';
-  static const playlist_copy_saved = 'playlist_copy_saved';
-  static const tv_playlist_browse = 'tv_playlist_browse';
-  static const tv_playlist_share_scan = 'tv_playlist_share_scan';
-  static const device_limit_title = 'device_limit_title';
-  static const device_limit_body = 'device_limit_body';
-  static const device_unknown = 'device_unknown';
-  static const device_platform_tv = 'device_platform_tv';
-  static const device_platform_ios = 'device_platform_ios';
-  static const device_platform_android = 'device_platform_android';
-  static const device_last_used = 'device_last_used';
-
+  static const pro_opening = 'pro_opening';
 }

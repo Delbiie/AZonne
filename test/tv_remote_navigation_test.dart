@@ -187,19 +187,19 @@ void main() {
 
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
-      'TV setting theme mode',
+      'TV setting app language',
     );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(find.text('Choose how FlixQuest looks on this TV.'), findsOneWidget);
+    expect(find.text('Choose language'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('Choose how FlixQuest looks on this TV.'), findsNothing);
+    expect(find.text('Choose language'), findsNothing);
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
-      'TV setting theme mode',
+      'TV setting app language',
     );
     expect(tester.takeException(), isNull);
   });
@@ -231,10 +231,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (var index = 0; index < 4; index++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-    }
+    // 4.4.1: App mode sits under App language in Account.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'App mode, TV');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);

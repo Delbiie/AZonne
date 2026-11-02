@@ -1,5 +1,6 @@
-import 'dart:math' as math;
-
+import '../../ratings/rating_strip.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 import 'package:flutter/material.dart';
 
 import '../../catalog/home_feed_controller.dart';
@@ -13,9 +14,10 @@ import 'media_rows.dart';
 import 'poster_card.dart';
 import 'section_header.dart';
 import 'title_sheet.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 /// One of Home's random genre rows, laid out as [HomeCategory.layout] says:
-/// FlixQuest's categorized feed, in the new cards.
+/// AZonne's categorized feed, in the new cards.
 ///
 /// Its titles are fetched when it first comes into view; [load] should hand
 /// back the same future each time, so scrolling past and back again doesn't
@@ -38,7 +40,7 @@ class CategorySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<MediaItem>>(
+    return SettledFutureBuilder<List<MediaItem>>(
       future: load(),
       builder: (context, snapshot) {
         final items = snapshot.data;
@@ -137,20 +139,15 @@ class FeatureCard extends StatelessWidget {
   /// In place of opening the title's details.
   final VoidCallback? onTap;
 
-  /// The card's height: 16:9 across the page, kept to two-fifths of a
-  /// tablet's screen so a landscape one shows what comes after it.
-  static double heightFor(BuildContext context) {
-    final media = MediaQuery.sizeOf(context);
-    final frame = (media.width - AppSpace.gutter(context) * 2) * 9 / 16;
-    return AppBreakpoints.isTablet(context)
-        ? math.min(frame, media.height * .4)
-        : frame;
-  }
-
   @override
   Widget build(BuildContext context) {
     final gutter = AppSpace.gutter(context);
     final width = MediaQuery.sizeOf(context).width - gutter * 2;
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final height = isDesktop
+        ? (MediaQuery.sizeOf(context).height * (tv ? .38 : .34))
+            .clamp(tv ? 230.0 : 180.0, tv ? 420.0 : 320.0)
+        : width * 9 / 16;
     const white = Color(0xFFFFFFFF);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -159,7 +156,8 @@ class FeatureCard extends StatelessWidget {
         onTap: onTap ?? () => MobilePlayback.openDetails(context, item),
         onLongPress: () => showTitleSheet(context, item),
         child: SizedBox(
-          height: heightFor(context),
+          key: const ValueKey('feature-card-art'),
+          height: height,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.card),
             child: Stack(
@@ -190,10 +188,10 @@ class FeatureCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       SizedBox(
-                        height: 44,
+                        height: tv ? 64 : 44,
                         child: TitleLogo(
                           item: item,
-                          maxHeight: 44,
+                          maxHeight: tv ? 64 : 44,
                           alignment: AlignmentDirectional.bottomStart,
                           fallback: Align(
                             alignment: AlignmentDirectional.bottomStart,
@@ -203,7 +201,7 @@ class FeatureCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: AppType.sectionHeader.copyWith(
                                 fontFamily: AppType.bold,
-                                fontSize: 20,
+                                fontSize: tv ? 30 : 20,
                                 color: white,
                               ),
                             ),
@@ -214,11 +212,17 @@ class FeatureCard extends StatelessWidget {
                       Text(
                         mediaFacts(item),
                         style: AppType.metadata.copyWith(
+                          fontSize: tv ? 20 : null,
                           color: const Color(0xD9FFFFFF),
                         ),
                       ),
                     ],
                   ),
+                ),
+                PositionedDirectional(
+                  top: 10,
+                  end: 10,
+                  child: RatingStrip(item: item),
                 ),
               ],
             ),

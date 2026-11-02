@@ -30,6 +30,21 @@ class AppColor {
 }
 
 class AppColorsList {
+  /// The phone/PC settings row shows these: one clearly different hue
+  /// each (indigo, pink, emerald, amber, cyan, red, blue, slate). The
+  /// others stay valid for saved choices and the TV picker.
+  static const List<int> featured = <int>[1, 2, 3, 4, 6, 7, 11, 17];
+
+  /// The default, the [featured] hues, plus [selected] when it is one of
+  /// the others, so a saved choice never disappears from the row.
+  List<AppColor> featuredColors(bool isDark, {int? selected}) => <AppColor>[
+        for (final c in appColors(isDark))
+          if (c.index == AppColor.defaultIndex ||
+              featured.contains(c.index) ||
+              c.index == selected)
+            c,
+      ];
+
   List<AppColor> appColors(bool isDark, {int? customColor}) {
     // Curated color palette with modern, vibrant colors
     final List<Color> baseColors = [

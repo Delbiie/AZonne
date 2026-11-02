@@ -144,6 +144,7 @@ class TvNavigationRailState extends State<TvNavigationRail> {
                         fallbackAsset: 'assets/images/fq_mark.svg',
                         height: 24,
                         fallbackColor: colors.primary,
+                        pro: false,
                       ),
                     ),
                   ),
@@ -151,7 +152,7 @@ class TvNavigationRailState extends State<TvNavigationRail> {
                     child: _Label(
                       visible: expanded,
                       child: Text(
-                        'FLIXQUEST',
+                        'AZONNE',
                         style: TextStyle(
                           color: colors.primary,
                           fontFamily: 'FigtreeBold',

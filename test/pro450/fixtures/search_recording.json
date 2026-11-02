@@ -1,0 +1,167 @@
+{
+ "_note": "Answer times per source for the search benchmark (ms); null = never answers. Measured live from the build box on 2026-10-18: VixSrc full provider load (API, embed page, playlist) 1527 ms for movie 603 and 3227 ms for 27205 (test/pro450/search_live_test.dart) and a TMDB-sized lookup (~300 ms). The scraper-provider and add-on times are representative estimates, not measurements: the box cannot reach the AZonne scraper instance (set by remote config) or the add-ons installed on the phone.",
+ "providerList": 350,
+ "imdbLookup": 300,
+ "subtitles": 2500,
+ "scenarios": [
+  {
+   "id": "en_app_popular_movie",
+   "app": "en",
+   "original": "en",
+   "sources": [
+    {
+     "key": "builtin:vixsrc",
+     "ms": 1527,
+     "builtIn": [
+      "auto"
+     ],
+     "hls": true
+    },
+    {
+     "key": "builtin:p1",
+     "ms": 1400,
+     "builtIn": [
+      "1080p",
+      "720p"
+     ]
+    },
+    {
+     "key": "builtin:p2",
+     "ms": 2600,
+     "builtIn": [
+      "720p"
+     ]
+    },
+    {
+     "key": "builtin:p3",
+     "ms": null
+    },
+    {
+     "key": "addon:torrents",
+     "ms": 2300,
+     "addon": [
+      "Film 2160p WEB-DL\n👤 420",
+      "Film 1080p BluRay\n👤 900"
+     ]
+    },
+    {
+     "key": "addon:slow",
+     "ms": 6500,
+     "addon": [
+      "Film 1080p WEB\n👤 12"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "de_app_german_torrent",
+   "app": "de",
+   "original": "en",
+   "sources": [
+    {
+     "key": "builtin:vixsrc",
+     "ms": 1527,
+     "builtIn": [
+      "auto"
+     ],
+     "hls": true
+    },
+    {
+     "key": "builtin:p1",
+     "ms": 1400,
+     "builtIn": [
+      "1080p"
+     ]
+    },
+    {
+     "key": "builtin:p3",
+     "ms": null
+    },
+    {
+     "key": "addon:torrents",
+     "ms": 2300,
+     "addon": [
+      "Film 2160p WEB-DL\n👤 420",
+      "Film German DL 1080p BluRay\n👤 150"
+     ]
+    },
+    {
+     "key": "addon:slow",
+     "ms": 6500,
+     "addon": [
+      "Film German 2160p\n👤 30"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "de_app_no_german",
+   "app": "de",
+   "original": "en",
+   "sources": [
+    {
+     "key": "builtin:vixsrc",
+     "ms": 1527,
+     "builtIn": [
+      "auto"
+     ],
+     "hls": true
+    },
+    {
+     "key": "builtin:p1",
+     "ms": 1400,
+     "builtIn": [
+      "1080p"
+     ]
+    },
+    {
+     "key": "builtin:p3",
+     "ms": null
+    },
+    {
+     "key": "addon:torrents",
+     "ms": 2300,
+     "addon": [
+      "Film 2160p WEB-DL\n👤 420"
+     ]
+    },
+    {
+     "key": "addon:slow",
+     "ms": 6500,
+     "addon": [
+      "Film 1080p WEB\n👤 12"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "en_app_all_fast",
+   "app": "en",
+   "original": "en",
+   "sources": [
+    {
+     "key": "builtin:vixsrc",
+     "ms": 1527,
+     "builtIn": [
+      "auto"
+     ],
+     "hls": true
+    },
+    {
+     "key": "builtin:p1",
+     "ms": 900,
+     "builtIn": [
+      "1080p"
+     ]
+    },
+    {
+     "key": "addon:torrents",
+     "ms": 1700,
+     "addon": [
+      "Film 1080p BluRay\n👤 900"
+     ]
+    }
+   ]
+  }
+ ]
+}

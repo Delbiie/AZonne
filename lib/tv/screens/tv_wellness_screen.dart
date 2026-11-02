@@ -13,6 +13,7 @@ import '../widgets/tv_page_header.dart';
 import '../widgets/tv_pill_button.dart';
 import '../widgets/tv_loading_skeletons.dart';
 
+import '../../l10n/number_format.dart';
 class TvWellnessScreen extends StatelessWidget {
   const TvWellnessScreen(
       {required this.metrics, this.focusController, super.key});
@@ -526,7 +527,7 @@ String _dataSize(int bytes) {
     value /= 1024;
     unit++;
   }
-  return '${value.toStringAsFixed(value < 10 ? 1 : 0)} ${units[unit]}';
+  return '${value.toLocalFixed(value < 10 ? 1 : 0)} ${units[unit]}';
 }
 
 Widget _facts(String title, List<(String, String)> rows) => _InsightPanel(

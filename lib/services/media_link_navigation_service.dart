@@ -3,19 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mobile/screens/playlist_import_screen.dart';
-import '../mobile/screens/shared_playlist_screen.dart';
 import '../provider/app_dependency_provider.dart';
-import '../tv/screens/tv_playlist_import_screen.dart';
-import '../tv/screens/tv_shared_playlist_screen.dart';
 import '../screens/common/live_tv_screen.dart';
-import 'daddylive_service.dart';
+import 'live_tv_service.dart';
 
 import 'deep_link_dispatcher.dart';
 import 'deep_link_routes.dart';
 import 'live_channel_focus.dart';
 import 'media_link.dart';
-import 'plus_navigation.dart';
 import 'device_presentation_service.dart';
 import 'home_widget_navigation_service.dart';
 
@@ -75,25 +70,9 @@ class MediaLinkNavigationService {
     }
     DeepLinkDispatcher.submit(
       key: value,
-      open: (navigator) => switch (target) {
-        LiveChannelLink() => _openChannel(navigator, target),
-        CouponLink() => openCouponLink(navigator, target.code),
-        SharedListLink() => navigator.push(
-            MaterialPageRoute<void>(
-              builder: (_) => DevicePresentationService.instance.isTelevision
-                  ? TvSharedPlaylistScreen(code: target.code)
-                  : SharedPlaylistScreen(code: target.code),
-            ),
-          ),
-        TmdbListLink() || ImdbListLink() => navigator.push(
-            MaterialPageRoute<void>(
-              builder: (_) => DevicePresentationService.instance.isTelevision
-                  ? TvPlaylistImportScreen(initialUrl: value)
-                  : PlaylistImportScreen(initialUrl: value),
-            ),
-          ),
-        _ => navigator.push(_route(target)),
-      },
+      open: (navigator) => target is LiveChannelLink
+          ? _openChannel(navigator, target)
+          : navigator.push(_route(target)),
     );
   }
 
@@ -106,11 +85,11 @@ class MediaLinkNavigationService {
     final dependencies = navigator.context.read<AppDependencyProvider?>();
     if (!(dependencies?.displayLiveTV ?? false)) {
       ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 4),
+        SnackBar(
+          duration: const Duration(seconds: 4),
           content: Text(
             liveTvUnavailableMessage,
-            style: TextStyle(fontFamily: 'Figtree'),
+            style: const TextStyle(fontFamily: 'Figtree'),
           ),
         ),
       );
@@ -160,9 +139,6 @@ class MediaLinkNavigationService {
         ImdbNameLink() => DeepLinkRoutes.imdbName(imdbId: target.imdbId),
         LiveChannelLink() =>
           throw StateError('Live channels open via _openChannel'),
-        CouponLink() => throw StateError('Codes open via openCouponLink'),
-        TmdbListLink() || ImdbListLink() || SharedListLink() =>
-          throw StateError('Lists open their own screens'),
       };
 
   /// Text handed over with no address in it that this app knows.

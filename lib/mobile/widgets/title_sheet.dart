@@ -1,40 +1,41 @@
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
+import '../../desktop/experience/adaptive_sheet.dart';
+import '../../l10n/content_language.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:provider/provider.dart';
 
 import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../widgets/playback_action.dart';
-import '../../provider/playlist_provider.dart';
 import '../my_list.dart';
-import '../playlists.dart';
-import 'page_kit.dart';
 import '../playback.dart';
 import 'media_art.dart';
 import 'pill_button.dart';
+
+import '../../l10n/number_format.dart';
 
 /// "2024 · Movie · ★ 7.6": what a title is, in one short line.
 String mediaFacts(MediaItem item) => <String>[
       if (item.year case final year?) year,
       tr(item.kind == MediaKind.movie ? 'movie' : 'series_one'),
       if (item.rating case final rating? when rating > 0)
-        '★ ${rating.toStringAsFixed(1)}',
+        '★ ${rating.toLocalFixed(1)}',
     ].join('  ·  ');
 
 /// A title's quick actions, from a long press on its card: Play, My List and
 /// Details, under its poster and synopsis.
 Future<void> showTitleSheet(BuildContext context, MediaItem item) {
   final palette = AppPalette.of(context);
-  return showModalBottomSheet<void>(
+  return showAdaptiveSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: palette.surface,
-    constraints: appSheetConstraints(context),
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
     ),
     builder: (sheetContext) => _TitleSheet(item: item, host: context),
@@ -54,6 +55,8 @@ class _TitleSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final saved = MyList.contains(context, item);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final posterWidth = isDesktop ? (tv ? 200.0 : 140.0) : 84.0;
     void close() => Navigator.of(context).pop();
     return SafeArea(
       top: false,
@@ -70,12 +73,12 @@ class _TitleSheet extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadii.card),
                     child: SizedBox(
-                      width: 84,
-                      height: 126,
+                      width: posterWidth,
+                      height: posterWidth * 1.5,
                       child: MediaArt(
                         item: item,
                         path: item.posterPath ?? item.backdropPath,
-                        width: 84,
+                        width: posterWidth,
                       ),
                     ),
                   ),
@@ -100,18 +103,21 @@ class _TitleSheet extends StatelessWidget {
                             color: palette.mutedText,
                           ),
                         ),
-                        if (item.overview.isNotEmpty) ...<Widget>[
+                        if (item.hasTmdbId ||
+                            item.overview.isNotEmpty) ...<Widget>[
                           const SizedBox(height: AppSpace.sm),
-                          Text(
-                            item.overview,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.body.copyWith(
-                              color: palette.secondaryText,
-                              fontSize: 13,
-                              height: 18 / 13,
-                            ),
-                          ),
+                          LocalizedItemText(
+                              item: item,
+                              builder: (context, _, overview) => Text(
+                                    overview,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.body.copyWith(
+                                      color: palette.secondaryText,
+                                      fontSize: tv ? 21 : 14,
+                                      height: 18 / 13,
+                                    ),
+                                  )),
                         ],
                       ],
                     ),
@@ -164,33 +170,10 @@ class _TitleSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              if (context.watch<PlaylistProvider?>() case final playlists?)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: ListRow(
-                    flush: true,
-                    icon: PhosphorIcons.listPlus(),
-                    label: tr('playlist_save_to'),
-                    subtitle: _listNames(playlists, item),
-                    onTap: () {
-                      close();
-                      showSaveToListSheet(host, item);
-                    },
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-/// The lists [item] is already in, for the line under "Save to a list".
-String? _listNames(PlaylistProvider playlists, MediaItem item) {
-  final names = <String>[
-    for (final list in playlists.lists)
-      if (list.contains(item)) list.name,
-  ];
-  return names.isEmpty ? null : names.join(', ');
 }

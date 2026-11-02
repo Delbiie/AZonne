@@ -1,0 +1,4 @@
+en: Fixes in 4.7.7
+de: Korrekturen in 4.7.7
+en: On the PC the window now reflows instead of zooming when you resize it, keeps its page and layout in every state (maximised, full screen, snapped, small player window), remembers being maximised, fits 800 × 500 up to 4K screens, and "/" opens the search on German keyboards.
+de: Am PC ordnet sich das Fenster beim Ändern der Größe jetzt neu an, statt zu zoomen, behält Seite und Layout in jedem Zustand (maximiert, Vollbild, angedockt, kleines Playerfenster), merkt sich, dass es maximiert war, passt von 800 × 500 bis zu 4K-Bildschirmen, und „/“ öffnet die Suche auf deutschen Tastaturen.

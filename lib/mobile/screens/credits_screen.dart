@@ -2,6 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'dart:math' as math;
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
@@ -11,6 +14,7 @@ import '../../screens/person/crew_detail.dart';
 import '../../screens/person/guest_star_detail.dart';
 import '../widgets/media_art.dart';
 import '../widgets/page_kit.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 enum _Group { cast, guests, crew }
 
@@ -20,6 +24,7 @@ enum _Group { cast, guests, crew }
 class CreditsScreen extends StatefulWidget {
   const CreditsScreen({
     required this.credits,
+    this.reload,
     this.title,
     this.kicker,
     super.key,
@@ -31,6 +36,7 @@ class CreditsScreen extends StatefulWidget {
   /// What [title] belongs to: a season's or an episode's series.
   final String? kicker;
   final Future<Credits> credits;
+  final Future<Credits> Function()? reload;
 
   @override
   State<CreditsScreen> createState() => _CreditsScreenState();
@@ -39,6 +45,12 @@ class CreditsScreen extends StatefulWidget {
 class _CreditsScreenState extends State<CreditsScreen> {
   late Future<Credits> _credits = widget.credits;
   _Group? _group;
+
+  @override
+  void didUpdateWidget(CreditsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.credits != widget.credits) _credits = widget.credits;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +65,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
           (null, null) => null,
         },
         title: tr('cast_and_crew'),
-        contentWidth: 760,
       ),
-      body: FutureBuilder<Credits>(
+      body: SettledFutureBuilder<Credits>(
         future: _credits,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -70,7 +81,11 @@ class _CreditsScreenState extends State<CreditsScreen> {
           if (snapshot.hasError) {
             return EmptyState.error(
               message: tr('check_connection'),
-              onRetry: () => setState(() => _credits = widget.credits),
+              onRetry: widget.reload == null
+                  ? null
+                  : () => setState(() {
+                        _credits = widget.reload!();
+                      }),
             );
           }
           return _body(context, snapshot.data ?? Credits());
@@ -99,6 +114,9 @@ class _CreditsScreenState extends State<CreditsScreen> {
     return CustomScrollView(
       slivers: <Widget>[
         SliverReadableWidth(
+          maxWidth: isDesktop
+              ? (DesktopExperience.of(context).isTv ? 1560 : 1280)
+              : 760,
           slivers: <Widget>[
             if (groups.length > 1)
               SliverPadding(
@@ -136,7 +154,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
     return <Widget>[
       SliverPadding(
         padding: const EdgeInsets.only(top: AppSpace.sm),
-        sliver: SliverList.builder(
+        sliver: _peopleSliver(
+          context,
           itemCount: people.length,
           itemBuilder: (context, index) {
             final person = people[index];
@@ -179,7 +198,8 @@ class _CreditsScreenState extends State<CreditsScreen> {
       <Widget>[
         SliverPadding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
-          sliver: SliverList.builder(
+          sliver: _peopleSliver(
+            context,
             itemCount: guests.length,
             itemBuilder: (context, index) {
               final person = guests[index];
@@ -230,26 +250,54 @@ class _CreditsScreenState extends State<CreditsScreen> {
             ),
           ),
         ),
-        SliverList.list(
-          children: <Widget>[
-            for (final (person, jobs) in department.value.values)
-              PersonRow(
-                name: person.name ?? '',
-                role: jobs.join(', '),
-                profilePath: person.profilePath,
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CrewDetailPage(
-                      crew: person,
-                      heroId: 'credits_crew_${person.id}_${department.key}',
-                    ),
+        _peopleSliver(
+          context,
+          itemCount: department.value.length,
+          itemBuilder: (context, index) {
+            final (person, jobs) = department.value.values.elementAt(index);
+            return PersonRow(
+              name: person.name ?? '',
+              role: jobs.join(', '),
+              profilePath: person.profilePath,
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => CrewDetailPage(
+                    crew: person,
+                    heroId: 'credits_crew_${person.id}_${department.key}',
                   ),
                 ),
               ),
-          ],
+            );
+          },
         ),
       ],
     ];
+  }
+
+  Widget _peopleSliver(BuildContext context,
+      {required int itemCount, required IndexedWidgetBuilder itemBuilder}) {
+    if (!isDesktop) {
+      return SliverList.builder(itemCount: itemCount, itemBuilder: itemBuilder);
+    }
+    final tv = DesktopExperience.of(context).isTv;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = math.max(
+        tv ? 120.0 : 88.0,
+        scaler.scale(tv ? 26 : 15) * 1.3 +
+            scaler.scale(tv ? 20 : 13) * 2.7 +
+            (tv ? 28 : 20));
+    return SliverLayoutBuilder(builder: (context, constraints) {
+      final columns = math.max(
+          1,
+          math.min(tv ? 2 : 3,
+              (constraints.crossAxisExtent / (tv ? 520 : 360)).floor()));
+      return SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns, mainAxisExtent: height),
+        itemCount: itemCount,
+        itemBuilder: itemBuilder,
+      );
+    });
   }
 }
 
@@ -268,39 +316,40 @@ class PersonRow extends StatelessWidget {
   final String? profilePath;
   final VoidCallback onTap;
 
-  static const _face = 48.0;
-
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final face = tv ? 72.0 : 48.0;
     final gutter = AppSpace.gutter(context);
     final url = tmdbImageUrl(context, profilePath, size: 'w185/');
     final placeholder = Icon(
       PhosphorIcons.user(),
       color: palette.mutedText,
-      size: 22,
+      size: tv ? 32 : 22,
     );
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+        padding:
+            EdgeInsets.symmetric(horizontal: gutter, vertical: tv ? 12 : 8),
         child: Row(
           children: <Widget>[
             ClipOval(
               child: Container(
-                width: _face,
-                height: _face,
+                width: face,
+                height: face,
                 color: palette.raisedSurface,
                 alignment: Alignment.center,
                 child: url == null
                     ? placeholder
                     : CachedNetworkImage(
                         imageUrl: url,
-                        width: _face,
-                        height: _face,
+                        width: face,
+                        height: face,
                         fit: BoxFit.cover,
                         memCacheWidth:
-                            (_face * MediaQuery.devicePixelRatioOf(context))
+                            (face * MediaQuery.devicePixelRatioOf(context))
                                 .round(),
                         errorWidget: (_, __, ___) => placeholder,
                       ),
@@ -316,7 +365,7 @@ class PersonRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.cardTitle.copyWith(
-                      fontSize: 15,
+                      fontSize: tv ? 26 : 15,
                       height: 1.3,
                       color: palette.foreground,
                     ),
@@ -327,7 +376,7 @@ class PersonRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.metadata.copyWith(
-                        fontSize: 13,
+                        fontSize: tv ? 20 : 13,
                         height: 1.35,
                         color: palette.mutedText,
                       ),

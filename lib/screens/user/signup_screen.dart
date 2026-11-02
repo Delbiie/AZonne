@@ -1,27 +1,28 @@
-import 'package:flixquest/services/flixquest_auth_service.dart';
 // ignore_for_file: use_build_context_synchronously
+import '/functions/function.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import '/constants/app_constants.dart';
 import '/models/profile_image_list.dart';
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
-import '../../provider/settings_provider.dart';
 import '../../services/globle_method.dart';
+import '../../services/flixquest_auth_service.dart';
 import '../../services/auth_navigation_service.dart';
+import '../../services/bookmark_sync_service.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../mobile/widgets/account_form.dart';
 
-class LaravelSignupScreen extends StatefulWidget {
-  const LaravelSignupScreen({super.key});
+class SignupScreen extends StatefulWidget {
+  const SignupScreen({super.key});
 
   @override
-  State<LaravelSignupScreen> createState() => _SignupScreenState();
+  State<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<LaravelSignupScreen> {
+class _SignupScreenState extends State<SignupScreen> {
   final FocusNode _emailFocusNode = FocusNode();
   final FocusNode _usernameFocusNode = FocusNode();
   final FocusNode _passwordFocusNode = FocusNode();
@@ -37,7 +38,7 @@ class _SignupScreenState extends State<LaravelSignupScreen> {
   String _userName = '';
   bool _isUserVerified = false;
   final _formKey = GlobalKey<FormState>();
-  final FlixQuestAuthService _authService = FlixQuestAuthService();
+  final AZonneAuthService _authService = AZonneAuthService();
   final GlobalMethods _globalMethods = GlobalMethods();
   bool _isLoading = false;
 
@@ -56,6 +57,23 @@ class _SignupScreenState extends State<LaravelSignupScreen> {
     FocusScope.of(context).unfocus();
     if (!isValid) return;
 
+    if (!await checkConnection()) {
+      if (mounted) {
+        GlobalMethods.showCustomScaffoldMessage(
+          SnackBar(
+            content: Text(
+              tr('check_connection'),
+              maxLines: 3,
+              style: kTextSmallBodyStyle,
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+          context,
+        );
+      }
+      return;
+    }
+
     if (!mounted) return;
     _formKey.currentState!.save();
     setState(() => _isLoading = true);
@@ -69,14 +87,12 @@ class _SignupScreenState extends State<LaravelSignupScreen> {
         verified: _isUserVerified,
       );
       if (!mounted) return;
-      Provider.of<SettingsProvider>(context, listen: false)
-          .analytics
-          .trackSignup();
+      BookmarkSyncService.instance.autoSyncIfSignedIn();
       await AuthNavigationService.returnToAppRoot(
         context,
-        authenticatedUserId: credential.user.id.toString(),
+        authenticatedUserId: credential.user!.uid,
       );
-    } on AuthActionException catch (error) {
+    } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       if (error.code == 'weak-password') {
         _globalMethods.authErrorHandle(tr('weak_password'), context);
@@ -92,7 +108,7 @@ class _SignupScreenState extends State<LaravelSignupScreen> {
         _globalMethods.authErrorHandle(tr('check_connection'), context);
       } else {
         _globalMethods.authErrorHandle(
-          error.message,
+          error.message ?? tr('error_occured'),
           context,
         );
       }
@@ -321,10 +337,4 @@ class _SignupScreenState extends State<LaravelSignupScreen> {
       ],
     );
   }
-}
-
-class SignupScreen extends StatelessWidget {
-  const SignupScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const LaravelSignupScreen();
 }

@@ -1,12 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
-import 'package:dio/dio.dart';
-
-import '../core/error/failure_exception.dart';
-import '../core/network/network_runtime.dart';
-import '../data/repositories/tmdb_repository.dart';
-import '../data/sources/tmdb_api.dart';
+import 'package:http/http.dart' as http;
 
 import '../api/endpoints.dart';
 import 'media_item.dart';
@@ -21,10 +17,13 @@ class TitleLogos {
     required String language,
     required this.proxyEnabled,
     required this.proxyUrl,
-    Dio? dio,
+    http.Client? client,
   })  : language = languageCode(language),
-        _repository = dio == null ? NetworkRuntime.tmdb
-            : TmdbRepository(TmdbApi(dio));
+        _client = client ?? debugClient?.call() ?? http.Client();
+
+  /// Tests: answers the lookups offline.
+  @visibleForTesting
+  static http.Client Function()? debugClient;
 
   /// ISO 639-1, the form TMDB tags images with.
   final String language;
@@ -34,8 +33,7 @@ class TitleLogos {
       language.split(RegExp('[-_]')).first.toLowerCase();
   final bool proxyEnabled;
   final String proxyUrl;
-  final TmdbRepository _repository;
-  final CancelToken _cancelToken = CancelToken();
+  final http.Client _client;
 
   /// Bounds the cache on long sessions; a lookup is small, so this is about
   /// never growing without limit rather than about memory.
@@ -71,22 +69,26 @@ class TitleLogos {
     return _pending[key] = pending;
   }
 
-  void dispose() => _cancelToken.cancel('Title logos disposed');
+  void dispose() => _client.close();
 
-  static String _key(MediaItem item) => '${item.kind.name}:${item.id}';
+  // Keyed by language too (4.6.1): a logo is picked per app language.
+  String _key(MediaItem item) => '$language:${item.kind.name}:${item.id}';
 
   Future<String?> _fetch(MediaItem item) async {
     final images = item.kind == MediaKind.movie
         ? Endpoints.getImages(item.id)
         : Endpoints.getTVImages(item.id);
-    final url = '$images&include_image_language=$language,en,null';
-    final result = await _repository.getJson(url,
-        proxyUrl: proxyUrl,
-        cancelToken: _cancelToken,
-        timeout: const Duration(seconds: 12));
-    final body = result.when(ok: (data) => data,
-        err: (failure) => throw FailureException(failure));
-    final logos = body['logos'];
+    var url = '$images&include_image_language=$language,en,null';
+    if (proxyEnabled && proxyUrl.isNotEmpty) {
+      url = '$proxyUrl?destination=$url';
+    }
+    final response =
+        await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw http.ClientException('TMDB images ${response.statusCode}');
+    }
+    final body = jsonDecode(response.body);
+    final logos = body is Map<String, dynamic> ? body['logos'] : null;
     return pickTitleLogo(
       logos is List ? logos.whereType<Map<String, dynamic>>() : const [],
       language: language,

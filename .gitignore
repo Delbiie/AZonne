@@ -66,3 +66,37 @@ android/app/google-services.json
 
 /branding/
 /tools/
+test/**/failures/
+test/failures/
+
+# --- AZonne: private data and build output (never commit) ---
+.env
+*.env
+.env.*
+!.env.example
+.claude/
+.fvm/
+build/
+**/flutter/ephemeral/
+native/fqtorrent/build/
+supabase/.temp/
+userdata/
+local.properties
+**/local.properties
+key.properties
+**/key.properties
+*.jks
+*.keystore
+*.pem.key
+*.p12
+google-services.json
+**/google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*serviceAccount*.json
+.flutter-plugins
+.flutter-plugins-dependencies
+*.log
+*.pdb
+.gradle/
+.cxx/

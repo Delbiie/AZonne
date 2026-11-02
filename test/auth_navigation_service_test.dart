@@ -1,6 +1,6 @@
 import 'package:flixquest/services/auth_navigation_service.dart';
 import 'package:flixquest/services/auth_session_controller.dart';
-import 'package:flixquest/services/in_app_messaging_service.dart';
+import 'package:flixquest/services/app_navigator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,14 +13,14 @@ void main() {
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        navigatorKey: InAppMessagingService.navigatorKey,
+        navigatorKey: AppNavigator.navigatorKey,
         home: const Scaffold(body: Text('authenticated home')),
       ),
     );
 
     // This reproduces the old mobile logout behavior that replaced UserState's
     // root route with a standalone landing page.
-    InAppMessagingService.navigatorKey.currentState!
+    AppNavigator.navigatorKey.currentState!
         .pushReplacement<void, void>(
       MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('standalone landing')),
@@ -28,7 +28,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    InAppMessagingService.navigatorKey.currentState!.push<void>(
+    AppNavigator.navigatorKey.currentState!.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('login form')),
       ),
@@ -54,7 +54,7 @@ void main() {
     final nestedNavigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
-        navigatorKey: InAppMessagingService.navigatorKey,
+        navigatorKey: AppNavigator.navigatorKey,
         home: Navigator(
           key: nestedNavigatorKey,
           onGenerateRoute: (_) => MaterialPageRoute<void>(

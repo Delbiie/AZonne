@@ -5,7 +5,8 @@ import 'app_palette.dart';
 import 'app_tokens.dart';
 
 /// A page's shape while it loads: quiet blocks where its content will go,
-/// breathing slowly between two surface tones, as the TV's skeleton does.
+/// breathing slowly between two surface tones, with a soft highlight
+/// sweeping across every [SkeletonBlock] (4.6.0 shimmer).
 ///
 /// One pulse drives every [SkeletonBlock] and [SkeletonTint] beneath it, and
 /// every pulse keeps the same beat, so skeletons mounted at different times
@@ -30,6 +31,11 @@ class SkeletonPulse extends StatefulWidget {
     return Color.lerp(palette.surface, palette.raisedSurface, tone.value)!;
   }
 
+  /// Where the shimmer's highlight is for [context], 0 to 1 across a
+  /// block; null when animations are off or outside a pulse.
+  static double? sweepOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PulseTone>()?.sweep.value;
+
   @override
   State<SkeletonPulse> createState() => _SkeletonPulseState();
 }
@@ -46,8 +52,15 @@ class _SkeletonPulseState extends State<SkeletonPulse>
     return Curves.easeInOut.transform(t);
   }
 
+  static double? _sweepNow() =>
+      (_clock.elapsedMilliseconds % (_half + 500)) / (_half + 500);
+
   final ValueNotifier<double> _tone = ValueNotifier<double>(_now());
-  late final Ticker _ticker = createTicker((_) => _tone.value = _now());
+  final ValueNotifier<double?> _sweep = ValueNotifier<double?>(_sweepNow());
+  late final Ticker _ticker = createTicker((_) {
+    _tone.value = _now();
+    _sweep.value = _sweepNow();
+  });
 
   @override
   void didChangeDependencies() {
@@ -56,6 +69,7 @@ class _SkeletonPulseState extends State<SkeletonPulse>
     if (still) {
       _ticker.stop();
       _tone.value = .5;
+      _sweep.value = null;
     } else if (!_ticker.isActive) {
       _ticker.start();
     }
@@ -65,13 +79,14 @@ class _SkeletonPulseState extends State<SkeletonPulse>
   void dispose() {
     _ticker.dispose();
     _tone.dispose();
+    _sweep.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final blocks = ExcludeSemantics(
-      child: _PulseTone(notifier: _tone, child: widget.child),
+      child: _PulseTone(notifier: _tone, sweep: _sweep, child: widget.child),
     );
     final label = widget.label;
     return label == null ? blocks : Semantics(label: label, child: blocks);
@@ -79,7 +94,10 @@ class _SkeletonPulseState extends State<SkeletonPulse>
 }
 
 class _PulseTone extends InheritedNotifier<ValueNotifier<double>> {
-  const _PulseTone({required super.notifier, required super.child});
+  const _PulseTone(
+      {required super.notifier, required this.sweep, required super.child});
+
+  final ValueNotifier<double?> sweep;
 }
 
 /// One placeholder shape: a rounded block, or a circle for faces and
@@ -88,10 +106,10 @@ class SkeletonBlock extends StatelessWidget {
   const SkeletonBlock({
     this.width = double.infinity,
     this.height,
-    this.radius = AppRadii.card,
+    double? radius,
     this.circle = false,
     super.key,
-  });
+  }) : _radius = radius;
 
   /// A line of text [width] wide at [height], with a text line's softer
   /// corners.
@@ -99,28 +117,46 @@ class SkeletonBlock extends StatelessWidget {
     this.width = double.infinity,
     this.height = 12,
     super.key,
-  })  : radius = 4,
+  })  : _radius = 4,
         circle = false;
 
   final double width;
 
   /// Null fills the height it's given, as inside an [AspectRatio].
   final double? height;
-  final double radius;
+  final double? _radius;
+
+  /// The design's card corners unless given.
+  double get radius => _radius ?? AppRadii.card;
   final bool circle;
 
   @override
   Widget build(BuildContext context) {
     final block = Builder(
-      builder: (context) => Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: SkeletonPulse.colorOf(context),
-          shape: circle ? BoxShape.circle : BoxShape.rectangle,
-          borderRadius: circle ? null : BorderRadius.circular(radius),
-        ),
-      ),
+      builder: (context) {
+        final base = SkeletonPulse.colorOf(context);
+        final sweep = SkeletonPulse.sweepOf(context);
+        final highlight =
+            Color.lerp(base, AppPalette.of(context).foreground, .07)!;
+        return Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: sweep == null ? base : null,
+            gradient: sweep == null
+                ? null
+                : LinearGradient(
+                    begin: const Alignment(-1, -.3),
+                    end: const Alignment(1, .3),
+                    colors: <Color>[base, highlight, base],
+                    stops: const <double>[.35, .5, .65],
+                    transform: _Slide(sweep * 3 - 1.5),
+                  ),
+            shape: circle ? BoxShape.circle : BoxShape.rectangle,
+            borderRadius: circle ? null : BorderRadius.circular(radius),
+          ),
+        );
+      },
     );
     return _pulsing(context) ? block : SkeletonPulse(child: block);
   }
@@ -182,4 +218,15 @@ class SkeletonSwitcher extends StatelessWidget {
           child: loading ? skeleton : child,
         ),
       );
+}
+
+/// Moves a gradient sideways by [fraction] of the box's width.
+class _Slide extends GradientTransform {
+  const _Slide(this.fraction);
+
+  final double fraction;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(bounds.width * fraction, 0, 0);
 }

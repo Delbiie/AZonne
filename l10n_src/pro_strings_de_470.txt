@@ -1,0 +1,126 @@
+en: Start the app in full screen
+de: App im Vollbild starten
+en: F11 or Esc leaves full screen
+de: F11 oder Esc beendet das Vollbild
+en: Minimise
+de: Minimieren
+en: Maximise
+de: Maximieren
+en: Restore
+de: Wiederherstellen
+en: Live TV is temporarily unavailable. Please try again.
+de: Live-TV ist gerade nicht erreichbar. Bitte versuch es noch einmal.
+en: Couldn’t connect to Live TV. Check your internet connection and try again.
+de: Keine Verbindung zu Live-TV. Prüf deine Internetverbindung und versuch es noch einmal.
+en: Live TV is taking too long to respond. Please try again.
+de: Live-TV antwortet zu langsam. Bitte versuch es noch einmal.
+en: This channel is only available in Germany (the broadcaster blocks other countries).
+de: Dieser Sender ist nur in Deutschland verfügbar (der Sender sperrt andere Länder).
+en: Live TV returned an invalid response. Please try again later.
+de: Live-TV hat eine ungültige Antwort geliefert. Bitte versuch es später noch einmal.
+en: No shows found
+de: Keine Sendungen gefunden
+en: Try another channel or day.
+de: Probier einen anderen Sender oder Tag.
+en: The programme guide couldn’t be loaded. Tap refresh to try again.
+de: Das Programm konnte nicht geladen werden. Tipp auf Aktualisieren, um es erneut zu versuchen.
+en: Search shows and channels
+de: Sendungen und Sender suchen
+en: All channels
+de: Alle Sender
+en: 1 show
+de: 1 Sendung
+en: {0} shows
+de: {0} Sendungen
+en: Shows and channels
+de: Sendungen und Sender
+en: {0}  •  Pick a show to watch
+de: {0}  •  Wähl eine Sendung zum Schauen
+en: Checking source… {0} peers, {1}
+de: Quelle wird geprüft … {0} Peers, {1}
+en: Slow source: playback may pause to buffer
+de: Langsame Quelle: Die Wiedergabe kann zum Puffern pausieren
+en: No faster source found – playing the best one
+de: Keine schnellere Quelle gefunden – die beste wird abgespielt
+en: Source too slow ({0}) – checking the next one
+de: Quelle zu langsam ({0}) – die nächste wird geprüft
+en: Too slow.
+de: Zu langsam.
+en: Fast · {0} · {1} peers
+de: Schnell · {0} · {1} Peers
+en: Slow · {0} · {1} peers
+de: Langsam · {0} · {1} Peers
+en: cached
+de: zwischengespeichert
+en: No peers to download from.
+de: Keine Peers zum Herunterladen.
+en: No peers sent the torrent's details.
+de: Kein Peer hat die Torrent-Details gesendet.
+en: Peers sent no data for {0} s.
+de: Peers haben {0} s lang keine Daten gesendet.
+en: Not measured yet
+de: Noch nicht gemessen
+en: Measured speed: {0} Mbit/s ({1})
+de: Gemessene Geschwindigkeit: {0} Mbit/s ({1})
+en: Measuring speed…
+de: Geschwindigkeit wird gemessen …
+en: Measured at start and when the network changes
+de: Beim Start und bei Netzwechsel gemessen
+en: Test now
+de: Jetzt testen
+en: Test again
+de: Erneut testen
+en: Limit quality to my connection
+de: Qualität an meine Verbindung anpassen
+en: Picks the best stream your measured speed plays without buffering
+de: Wählt den besten Stream, den deine gemessene Geschwindigkeit ohne Puffern abspielt
+en: Speed test on mobile data
+de: Geschwindigkeitstest bei mobilen Daten
+en: Uses up to 25 MB
+de: Verbraucht bis zu 25 MB
+en: Intro & credits
+de: Intro & Abspann
+en: Auto-skip intro
+de: Intro automatisch überspringen
+en: From the second episode of a season you watch; the first one plays it with a Skip button
+de: Ab der zweiten Folge einer Staffel, die du schaust; die erste zeigt es mit Überspringen-Taste
+en: Auto-skip credits
+de: Abspann automatisch überspringen
+en: At the credits the next episode starts after a countdown
+de: Beim Abspann startet die nächste Folge nach einem Countdown
+en: Intro skipped
+de: Intro übersprungen
+en: Skip intro
+de: Intro überspringen
+en: Skip recap
+de: Rückblick überspringen
+en: Skip credits
+de: Abspann überspringen
+en: Next episode
+de: Nächste Folge
+en: Skip preview
+de: Vorschau überspringen
+en: Next episode in {0} s
+de: Nächste Folge in {0} s
+
+# B: controller
+en: Type
+de: Tippen
+en: Space
+de: Leerzeichen
+en: Done
+de: Fertig
+en: Select
+de: Auswählen
+en: Info
+de: Info
+en: Menu
+de: Menü
+en: {0} connected
+de: {0} verbunden
+en: {0} disconnected
+de: {0} getrennt
+en: Back {0} s
+de: {0} s zurück
+en: Forward {0} s
+de: {0} s vor

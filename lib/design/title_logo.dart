@@ -41,6 +41,10 @@ class TitleLogo extends StatefulWidget {
   /// spotlight's text.
   final AlignmentGeometry alignment;
 
+  /// Tests: draws a logo's image without the network or the image cache.
+  @visibleForTesting
+  static ImageProvider Function(String url)? debugImage;
+
   @override
   State<TitleLogo> createState() => _TitleLogoState();
 }
@@ -120,29 +124,41 @@ class _TitleLogoState extends State<TitleLogo> {
             maxWidth: maxWidth,
             maxHeight: widget.maxHeight,
           ),
-          child: CachedNetworkImage(
-            cacheManager: cacheProp(),
-            imageUrl: '$baseUrl$_imageSize$path',
-            memCacheWidth:
-                (maxWidth * MediaQuery.devicePixelRatioOf(context)).round(),
-            fit: BoxFit.contain,
-            alignment: widget.alignment.resolve(Directionality.of(context)),
-            fadeInDuration: const Duration(milliseconds: 220),
-            fadeOutDuration: Duration.zero,
-            // The name holds the space until the artwork has decoded, and
-            // stays if it never does.
-            placeholder: (_, __) => widget.fallback,
-            errorWidget: (_, __, ___) => widget.fallback,
-            imageBuilder: (_, image) => Semantics(
-              label: widget.item.title,
-              image: true,
-              child: Image(
-                image: image,
-                fit: BoxFit.contain,
-                alignment: widget.alignment,
-              ),
-            ),
-          ),
+          child: TitleLogo.debugImage != null
+              ? Semantics(
+                  label: widget.item.title,
+                  image: true,
+                  child: Image(
+                    image: TitleLogo.debugImage!('$baseUrl$_imageSize$path'),
+                    fit: BoxFit.contain,
+                    alignment: widget.alignment,
+                  ),
+                )
+              : CachedNetworkImage(
+                  cacheManager: cacheProp(),
+                  imageUrl: '$baseUrl$_imageSize$path',
+                  memCacheWidth:
+                      (maxWidth * MediaQuery.devicePixelRatioOf(context))
+                          .round(),
+                  fit: BoxFit.contain,
+                  alignment:
+                      widget.alignment.resolve(Directionality.of(context)),
+                  fadeInDuration: const Duration(milliseconds: 220),
+                  fadeOutDuration: Duration.zero,
+                  // The name holds the space until the artwork has decoded, and
+                  // stays if it never does.
+                  placeholder: (_, __) => widget.fallback,
+                  errorWidget: (_, __, ___) => widget.fallback,
+                  imageBuilder: (_, image) => Semantics(
+                    label: widget.item.title,
+                    image: true,
+                    child: Image(
+                      image: image,
+                      fit: BoxFit.contain,
+                      alignment: widget.alignment,
+                    ),
+                  ),
+                ),
         );
       },
     );

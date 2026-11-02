@@ -62,6 +62,7 @@ class ExternalTitleMatch {
     this.title,
     this.posterPath,
     this.backdropPath,
+    this.overview,
   });
 
   static ExternalTitleMatch? _first(Object? rows, String titleKey) {
@@ -73,6 +74,7 @@ class ExternalTitleMatch {
         title: ExternalIdLookup._text(row[titleKey]),
         posterPath: ExternalIdLookup._text(row['poster_path']),
         backdropPath: ExternalIdLookup._text(row['backdrop_path']),
+        overview: ExternalIdLookup._text(row['overview']),
       );
     }
     return null;
@@ -82,6 +84,9 @@ class ExternalTitleMatch {
   final String? title;
   final String? posterPath;
   final String? backdropPath;
+
+  /// In the language asked for; null when TMDB has no translation.
+  final String? overview;
 }
 
 class ExternalPersonMatch {

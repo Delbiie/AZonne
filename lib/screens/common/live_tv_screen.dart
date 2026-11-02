@@ -14,21 +14,19 @@ import '../../design/skeleton.dart';
 import '../../functions/function.dart';
 import '../../functions/live_channel_letters.dart';
 import '../../functions/live_schedule_sports.dart';
-import '../../functions/live_sport_preferences.dart';
 import '../../models/live_tv.dart';
 import '../../provider/app_dependency_provider.dart';
-import '../../provider/settings_provider.dart';
-import '../../services/daddylive_service.dart';
+import '../../l10n/tx.dart';
+import '../../services/free_tv_service.dart';
+import '../../services/live_tv_service.dart';
 import '../../services/media_link.dart';
 // EthioTV source (commented out - disabled):
 // import '../../services/ethio_sports_service.dart';
-import '../../services/adsterra_playback_ads_service.dart';
-import '../../services/analytics_service.dart';
 import '../../mobile/widgets/filter_chips.dart';
 import '../../mobile/widgets/page_kit.dart';
 import '../../mobile/widgets/pill_button.dart';
 import 'live_player.dart';
-import '../../widgets/hosted_ads_banner.dart';
+import '../../design/toast.dart';
 
 enum _ChannelScope { all, favorites, recent }
 
@@ -40,7 +38,10 @@ enum _LiveTvMode { channels, schedule }
 const _allCategoriesKey = '__all_categories__';
 
 class ChannelList extends StatefulWidget {
-  const ChannelList({this.initialChannelId, super.key});
+  const ChannelList({this.initialChannelId, this.service, super.key});
+
+  /// The Live TV source; tests pass one with a fake network.
+  final FreeTvService? service;
 
   /// A channel to scroll to and highlight once the list has loaded, for a flix.quest/l/… link. It is
   /// left for the person to play.
@@ -52,7 +53,7 @@ class ChannelList extends StatefulWidget {
 
 class _ChannelListState extends State<ChannelList> {
   static const _analyticsSurface = 'standard';
-  final _daddyDatabase = LiveTVDatabaseController();
+  final _daddyDatabase = LiveTVDatabaseController(namespace: 'freetv');
   // EthioTV source (commented out - disabled):
   // final _ethioDatabase = LiveTVDatabaseController(namespace: 'ethiosports');
   final _searchController = TextEditingController();
@@ -61,7 +62,7 @@ class _ChannelListState extends State<ChannelList> {
   final _linkedChannelKey = GlobalKey(debugLabel: 'Linked live channel');
   Timer? _highlightTimer;
   String? _highlightedId;
-  DaddyLiveService? _service;
+  FreeTvService? _service;
   // EthioTV source (commented out - disabled):
   // EthioSportsService? _ethioService;
   List<Channel> _channels = const <Channel>[];
@@ -71,7 +72,6 @@ class _ChannelListState extends State<ChannelList> {
   String? _selectedCategory;
   String? _letter;
   String? _resolvingId;
-  PlaybackAdPreload? _adPreload;
   String _query = '';
   String? _error;
   bool _loading = true;
@@ -82,9 +82,6 @@ class _ChannelListState extends State<ChannelList> {
   // _LiveTvSource _source = _LiveTvSource.daddyLive;
   int _selectedDayIndex = 0;
   String? _sport;
-  // Sports the viewer follows, by [LiveSport.id]; their sections lead the
-  // schedule.
-  Set<String> _preferredSports = <String>{};
   // Schedule events start collapsed; keys come from [_eventKey].
   final Set<String> _expandedEvents = <String>{};
 
@@ -92,41 +89,8 @@ class _ChannelListState extends State<ChannelList> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _analytics.trackLiveTVScreenOpened(surface: _analyticsSurface);
-      _load().then((_) => _showInitialChannel()).then((_) => _askSports());
+      _load().then((_) => _showInitialChannel());
     });
-  }
-
-  /// Asks a first-time viewer which sports they follow, once the catalog is
-  /// in. A link to a channel is not interrupted, and a failed load leaves the
-  /// question for the next visit.
-  Future<void> _askSports() async {
-    if (!mounted || widget.initialChannelId != null || _error != null) return;
-    if (await _daddyDatabase.getPreferredSports() != null || !mounted) return;
-    await _editSports(firstTime: true);
-  }
-
-  /// Opens the sports picker. Dismissing it the first time counts as
-  /// skipping, so the viewer is not asked on every visit.
-  Future<void> _editSports({bool firstTime = false}) async {
-    final picked = await showAppSheet<Set<String>>(
-      context,
-      builder: (_) => _SportPickerSheet(
-        initial: _preferredSports,
-        firstTime: firstTime,
-      ),
-    );
-    if (!mounted || (picked == null && !firstTime)) return;
-    final sports = picked ?? const <String>{};
-    await _daddyDatabase.setPreferredSports(sports);
-    if (!mounted) return;
-    setState(() => _preferredSports = sports);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'preferred_sports_changed',
-      value: sports.isEmpty ? 'none' : (sports.toList()..sort()).join(','),
-      resultCount: sports.length,
-    );
   }
 
   /// Scrolls to the channel a link asked for and highlights it for a few seconds. A channel the
@@ -179,7 +143,6 @@ class _ChannelListState extends State<ChannelList> {
 
   @override
   void dispose() {
-    _adPreload?.dispose();
     _highlightTimer?.cancel();
     _scrollController.dispose();
     _searchAnalyticsDebounce?.cancel();
@@ -190,9 +153,7 @@ class _ChannelListState extends State<ChannelList> {
     super.dispose();
   }
 
-  DaddyLiveService _api() => _service ??= DaddyLiveService(
-        baseUrl: context.read<AppDependencyProvider>().flixquestAPIURL,
-      );
+  FreeTvService _api() => _service ??= widget.service ?? FreeTvService();
 
   // EthioTV source (commented out - disabled):
   // EthioSportsService _ethioApi() => _ethioService ??= EthioSportsService(
@@ -205,11 +166,7 @@ class _ChannelListState extends State<ChannelList> {
   // LiveTVDatabaseController get _database =>
   //     _source == _LiveTvSource.ethioSports ? _ethioDatabase : _daddyDatabase;
 
-  AnalyticsService get _analytics => context.read<SettingsProvider>().analytics;
-
   Future<void> _load({bool refresh = false}) async {
-    final stopwatch = Stopwatch()..start();
-    var cacheHit = false;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -219,68 +176,41 @@ class _ChannelListState extends State<ChannelList> {
     try {
       final favorites = await _daddyDatabase.getFavoriteIds();
       final recent = await _daddyDatabase.getRecentIds();
-      final preferredSports = await _daddyDatabase.getPreferredSports();
       List<Channel> channels;
       DaddyLiveEpg? epg;
-      if (!refresh && await _daddyDatabase.isCacheValid()) {
-        cacheHit = true;
-        channels = await _daddyDatabase.getCachedChannels();
-        epg = await _daddyDatabase.getCachedEpg();
-      } else {
-        final catalog = await _api().getCatalog(refresh: refresh);
-        channels = catalog.channels;
-        epg = catalog.epg;
-        await _daddyDatabase.cacheChannels(channels);
-        await _daddyDatabase.cacheEpg(catalog.epg);
-      }
-      channels = channels.toList()..sort((a, b) => a.name.compareTo(b.name));
+      // Official free-to-air channels, app language first, then English.
+      final catalog =
+          await loadFreeTvCatalog(_api(), _daddyDatabase, refresh: refresh);
+      channels = catalog.channels;
+      epg = catalog.epg;
       if (!mounted) return;
       setState(() {
         _channels = channels;
         _epg = epg;
         _favoriteIds = favorites;
         _recentIds = recent;
-        _preferredSports = preferredSports ?? <String>{};
         _loading = false;
       });
-      _analytics.trackLiveTVCatalogLoad(
-        surface: _analyticsSurface,
-        refresh: refresh,
-        cacheHit: cacheHit,
-        success: true,
-        durationMs: stopwatch.elapsedMilliseconds,
-        channelCount: channels.length,
-        epgDayCount: epg?.days.length ?? 0,
-      );
     } catch (error) {
       final cached = await _daddyDatabase.getCachedChannels();
       final cachedEpg = await _daddyDatabase.getCachedEpg();
-      final preferredSports = await _daddyDatabase.getPreferredSports();
       if (!mounted) return;
       setState(() {
         _channels = cached;
         _epg = cachedEpg;
-        _preferredSports = preferredSports ?? <String>{};
         _loading = false;
         _error = cached.isEmpty ? friendlyLiveTvError(error) : null;
       });
-      _analytics.trackLiveTVCatalogLoad(
-        surface: _analyticsSurface,
-        refresh: refresh,
-        cacheHit: cacheHit,
-        success: false,
-        fallbackToCache: cached.isNotEmpty,
-        durationMs: stopwatch.elapsedMilliseconds,
-        channelCount: cached.length,
-        epgDayCount: cachedEpg?.days.length ?? 0,
-        error: error.toString(),
-      );
     }
   }
 
   List<String> get _categories {
-    final values = _channels.expand((channel) => channel.categories).toSet();
-    return values.toList()..sort();
+    // Curated group order (public, regional, news, kids, English).
+    final values = <String>{};
+    for (final channel in _channels) {
+      values.addAll(channel.categories);
+    }
+    return values.toList();
   }
 
   /// Channels matching every filter except the letter, which indexes them.
@@ -328,12 +258,6 @@ class _ChannelListState extends State<ChannelList> {
   void _selectLetter(String? letter) {
     if (letter == _activeLetter) return;
     setState(() => _letter = letter);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'letter_changed',
-      value: letter ?? 'all',
-      resultCount: _visibleChannels.length,
-    );
   }
 
   static bool _channelMatches(Channel channel, List<String> tokens) {
@@ -358,12 +282,13 @@ class _ChannelListState extends State<ChannelList> {
   List<LiveSportSection> get _sportSections {
     final epg = _epg;
     if (epg == null || epg.days.isEmpty) return const <LiveSportSection>[];
-    return prioritizeSportSections(
-      groupScheduleBySport(
-        epg.days[_selectedDayIndex.clamp(0, epg.days.length - 1)],
-      ),
-      _preferredSports,
-    );
+    // One section per channel, in channel order.
+    final day = epg.days[_selectedDayIndex.clamp(0, epg.days.length - 1)];
+    return <LiveSportSection>[
+      for (final category in day.categories)
+        LiveSportSection(
+            name: category.name, emoji: '', events: category.events),
+    ];
   }
 
   /// The chosen sport, or null when it is not on the selected day.
@@ -407,12 +332,6 @@ class _ChannelListState extends State<ChannelList> {
         _favoriteIds.remove(channel.id);
       }
     });
-    _analytics.trackLiveTVFavorite(
-      surface: _analyticsSurface,
-      channelId: channel.id,
-      channelName: channel.name,
-      added: isFavorite,
-    );
   }
 
   Future<void> _shareChannel(Channel channel) async {
@@ -429,33 +348,14 @@ class _ChannelListState extends State<ChannelList> {
   Future<void> _play(Channel channel) async {
     if (_resolvingId != null) return;
     setState(() => _resolvingId = channel.id);
-    _adPreload =
-        AdsterraPlaybackAdsService.instance.preloadStreamFound(context);
-    final stopwatch = Stopwatch()..start();
     try {
       final stream = await _api().getStream(channel.id);
       await _daddyDatabase.addRecent(channel.id);
       if (!mounted) return;
-      _analytics.trackLiveTVChannelView(
-        channelName: channel.name,
-        streamId: channel.id,
-      );
-      _analytics.trackLiveTVStreamResolution(
-        surface: _analyticsSurface,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'success',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: _mode.name,
-      );
       if (!mounted) return;
-      // The channel works: the same stream-found popup as movies, first.
-      final proceed = await AdsterraPlaybackAdsService.instance
-          .streamFound(context, preload: _adPreload);
-      _adPreload?.dispose();
-      _adPreload = null;
-      if (!proceed || !mounted) return;
-      final autoFullScreen = context.read<SettingsProvider>().defaultViewMode;
+      if (!mounted) return;
+      // Live TV always plays fullscreen.
+      const autoFullScreen = true;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => LivePlayer(
@@ -465,7 +365,6 @@ class _ChannelListState extends State<ChannelList> {
             mediaType: stream.mediaType,
             clearKey: stream.clearKey,
             variants: stream.variants,
-            streamDiscovery: stream.discovery,
             autoFullScreen: autoFullScreen,
             colors: <Color>[
               Theme.of(context).colorScheme.primary,
@@ -475,7 +374,6 @@ class _ChannelListState extends State<ChannelList> {
             channels: _channels,
             initialChannelId: channel.id,
             service: _api(),
-            analytics: _analytics,
             analyticsSurface: _analyticsSurface,
             scraperApiUrl:
                 context.read<AppDependencyProvider>().flixquestAPIURL,
@@ -488,23 +386,10 @@ class _ChannelListState extends State<ChannelList> {
       _recentIds = await _daddyDatabase.getRecentIds();
       if (mounted) setState(() {});
     } catch (error) {
-      _analytics.trackLiveTVStreamResolution(
-        surface: _analyticsSurface,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'error',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: _mode.name,
-        error: error.toString(),
-      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyLiveTvError(error))),
-        );
+        showToast(context, friendlyLiveTvError(error));
       }
     } finally {
-      _adPreload?.dispose();
-      _adPreload = null;
       if (mounted) setState(() => _resolvingId = null);
     }
   }
@@ -514,25 +399,12 @@ class _ChannelListState extends State<ChannelList> {
     _searchAnalyticsDebounce?.cancel();
     _searchAnalyticsDebounce = Timer(const Duration(milliseconds: 750), () {
       if (!mounted || value != _query) return;
-      _analytics.trackLiveTVInteraction(
-        surface: _analyticsSurface,
-        action: 'search',
-        value: _mode.name,
-        resultCount: _mode == _LiveTvMode.channels
-            ? _visibleChannels.length
-            : _visibleEventCount,
-      );
     });
   }
 
   void _selectMode(_LiveTvMode mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'view_changed',
-      value: mode.name,
-    );
   }
 
   // EthioTV source (commented out - disabled):
@@ -552,23 +424,11 @@ class _ChannelListState extends State<ChannelList> {
   void _selectScope(_ChannelScope scope) {
     if (scope == _scope) return;
     setState(() => _scope = scope);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'collection_changed',
-      value: scope.name,
-      resultCount: _visibleChannels.length,
-    );
   }
 
   void _selectCategory(String? category) {
     if (category == _selectedCategory) return;
     setState(() => _selectedCategory = category);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'category_changed',
-      value: category ?? 'all',
-      resultCount: _visibleChannels.length,
-    );
   }
 
   String _eventKey(String section, DaddyLiveEpgEvent event) =>
@@ -583,23 +443,11 @@ class _ChannelListState extends State<ChannelList> {
   void _selectSport(String? sport) {
     if (sport == _activeSport) return;
     setState(() => _sport = sport);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'schedule_sport_changed',
-      value: sport ?? 'all',
-      resultCount: _visibleEventCount,
-    );
   }
 
   void _selectDay(int index) {
     if (index == _selectedDayIndex) return;
     setState(() => _selectedDayIndex = index);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      action: 'schedule_day_changed',
-      value: _epg?.days[index].label,
-      resultCount: _visibleEventCount,
-    );
   }
 
   @override
@@ -610,7 +458,6 @@ class _ChannelListState extends State<ChannelList> {
       backgroundColor: palette.page,
       appBar: PageAppBar(
         title: tr('live_tv'),
-        contentWidth: 900,
         actions: <Widget>[
           IconButton(
             tooltip: tr('refresh'),
@@ -670,7 +517,6 @@ class _ChannelListState extends State<ChannelList> {
         controller: _scrollController,
         slivers: <Widget>[
           SliverToBoxAdapter(child: _buildHeader()),
-          _bannerSliver(_headerPlacement),
           if (_mode == _LiveTvMode.channels)
             ..._buildChannelSlivers()
           else
@@ -683,35 +529,6 @@ class _ChannelListState extends State<ChannelList> {
         ],
       ),
     );
-  }
-
-  /// Stable placement names for centrally configured Live TV banners.
-  static const _headerPlacement = 'live_tv_top';
-  static const _listPlacements = <String>[
-    'live_tv_list_a',
-    'live_tv_list_b',
-    'live_tv_list_c',
-  ];
-
-  /// Live TV uses the larger rectangle variant by default.
-  Widget _bannerSliver(String placement) => SliverToBoxAdapter(
-        child: RemoteHostedAdsBanner(
-          placement: placement,
-          variant: HostedBannerVariant.tall,
-        ),
-      );
-
-  /// Splits [items] into [parts] near-equal slices so banners can sit between
-  /// them. Empty slices are kept so the banner positions never shift.
-  static List<List<T>> _chunk<T>(List<T> items, int parts) {
-    final size = (items.length / parts).ceil();
-    return <List<T>>[
-      for (var i = 0; i < parts; i++)
-        items.sublist(
-          math.min(i * size, items.length),
-          math.min((i + 1) * size, items.length),
-        ),
-    ];
   }
 
   void _clearSearch() {
@@ -772,15 +589,7 @@ class _ChannelListState extends State<ChannelList> {
           ),
         );
 
-    // The header banner sits above; these three break the list up.
-    final chunks = _chunk(visible, _listPlacements.length + 1);
-    return <Widget>[
-      grid(chunks[0]),
-      for (var i = 0; i < _listPlacements.length; i++) ...<Widget>[
-        _bannerSliver(_listPlacements[i]),
-        grid(chunks[i + 1]),
-      ],
-    ];
+    return <Widget>[grid(visible)];
   }
 
   List<Widget> _buildScheduleSlivers() {
@@ -793,11 +602,12 @@ class _ChannelListState extends State<ChannelList> {
           child: EmptyState(
             icon: PhosphorIcons.calendarDots(),
             title: epgAvailable
-                ? tr('no_matches_found')
+                ? tx('No shows found')
                 : tr('schedule_unavailable'),
             message: epgAvailable
-                ? tr('try_another_match_filter')
-                : tr('pull_to_refresh_schedule'),
+                ? tx('Try another channel or day.')
+                : tx(
+                    'The programme guide couldn’t be loaded. Tap refresh to try again.'),
             actionLabel: epgAvailable ? null : tr('refresh'),
             actionIcon: PhosphorIcons.arrowsClockwise(),
             onAction: () => _load(refresh: true),
@@ -807,10 +617,7 @@ class _ChannelListState extends State<ChannelList> {
     }
     final gutter = AppSpace.gutter(context);
     final palette = AppPalette.of(context);
-    // The header banner sits above; spread the rest after the first
-    // sections, then append any slots the schedule is too short to reach.
     final slivers = <Widget>[];
-    var banner = 0;
     for (final section in sections) {
       slivers.add(SliverReadableWidth(maxWidth: 900, slivers: <Widget>[
         SliverToBoxAdapter(
@@ -840,14 +647,6 @@ class _ChannelListState extends State<ChannelList> {
           ),
         ),
       ]));
-      if (banner < _listPlacements.length) {
-        slivers.add(_bannerSliver(_listPlacements[banner]));
-      }
-      banner++;
-    }
-    while (banner < _listPlacements.length) {
-      slivers.add(_bannerSliver(_listPlacements[banner]));
-      banner++;
     }
     return slivers;
   }
@@ -871,7 +670,9 @@ class _ChannelListState extends State<ChannelList> {
             padding: EdgeInsets.symmetric(horizontal: gutter),
             child: SearchPill(
               controller: _searchController,
-              hint: isSchedule ? tr('search_matches') : tr('search_channels'),
+              hint: isSchedule
+                  ? tx('Search shows and channels')
+                  : tr('search_channels'),
               onChanged: _onSearchChanged,
             ),
           ),
@@ -934,14 +735,7 @@ class _ChannelListState extends State<ChannelList> {
               FilterChips(
                 chips: <FilterChipSpec>[
                   FilterChipSpec(
-                    label: tr('my_sports'),
-                    icon: _preferredSports.isEmpty
-                        ? PhosphorIcons.star()
-                        : PhosphorIcons.star(PhosphorIconsStyle.fill),
-                    onTap: _editSports,
-                  ),
-                  FilterChipSpec(
-                    label: tr('all_sports'),
+                    label: tx('All channels'),
                     selected: _activeSport == null,
                     onTap: () => _selectSport(null),
                   ),
@@ -964,7 +758,9 @@ class _ChannelListState extends State<ChannelList> {
             ),
             child: Text(
               isSchedule
-                  ? '${plural('event_count', _visibleEventCount)} · '
+                  ? '${_visibleEventCount == 1 ? tx('1 show') : tx('{0} shows', [
+                              _visibleEventCount
+                            ])} · '
                       '${tr('times_in_zone', namedArgs: {
                           'zone': _localTimeZoneLabel,
                         })}'
@@ -1508,113 +1304,6 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
   }
 }
 
-/// Which sports the viewer follows: every sport on [liveSports] as a pill
-/// to toggle, then Save. Pops the chosen ids on Save. The first time it
-/// offers Skip, which pops an empty set; after that Cancel, which pops null
-/// and keeps the saved sports.
-class _SportPickerSheet extends StatefulWidget {
-  const _SportPickerSheet({required this.initial, required this.firstTime});
-
-  final Set<String> initial;
-  final bool firstTime;
-
-  @override
-  State<_SportPickerSheet> createState() => _SportPickerSheetState();
-}
-
-class _SportPickerSheetState extends State<_SportPickerSheet> {
-  late final Set<String> _selected = <String>{...widget.initial};
-
-  void _toggle(String id) {
-    setState(() {
-      if (!_selected.remove(id)) _selected.add(id);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final gutter = AppSpace.gutter(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .82,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.xs),
-            child: Text(
-              tr('live_sports_prompt_title'),
-              style: AppType.sectionHeader.copyWith(
-                fontFamily: AppType.bold,
-                color: palette.foreground,
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.md),
-            child: Text(
-              tr('live_sports_prompt_message'),
-              style: AppType.body.copyWith(color: palette.mutedText),
-            ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              child: Wrap(
-                spacing: AppSpace.sm,
-                children: <Widget>[
-                  for (final sport in liveSports)
-                    ChoicePill(
-                      spec: FilterChipSpec(
-                        label: '${sport.emoji} ${tr(sport.labelKey)}',
-                        selected: _selected.contains(sport.id),
-                        onTap: () => _toggle(sport.id),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              gutter,
-              AppSpace.md,
-              gutter,
-              AppSpace.lg,
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: PillButton(
-                    label: widget.firstTime
-                        ? tr('live_sports_skip')
-                        : tr('cancel'),
-                    onPressed: () => Navigator.pop(
-                      context,
-                      widget.firstTime ? const <String>{} : null,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: PillButton(
-                    label: tr('save'),
-                    primary: true,
-                    onPressed: () => Navigator.pop(context, _selected),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Live TV's shape while the catalog loads: the search pill, a row of
 /// chips and the first channels (or matches).
 class _LiveTvSkeleton extends StatelessWidget {
@@ -1632,7 +1321,7 @@ class _LiveTvSkeleton extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const SkeletonBlock(
+            SkeletonBlock(
               height: SearchPill.height,
               radius: AppRadii.hero,
             ),

@@ -28,7 +28,13 @@ class _FileLoader extends AssetLoader {
           as Map<String, dynamic>;
 }
 
-const _locales = [Locale('en'), Locale('ar'), Locale('es'), Locale('hi')];
+const _locales = [
+  Locale('en'),
+  Locale('de'),
+  Locale('ar'),
+  Locale('es'),
+  Locale('hi')
+];
 
 Future<void> _pumpLocalized(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(960, 540);
@@ -97,10 +103,9 @@ void main() {
       for (final key in [
         'settings',
         'tv_appearance',
-        'tv_content_sources',
         'tv_playback',
         'tv_seek_interval',
-        'tv_default_subtitle_language',
+        'tv_subtitle_settings',
         'tv_storage',
       ]) {
         expect(find.text(tr(key)), findsOneWidget, reason: '$locale: $key');
@@ -135,10 +140,10 @@ void main() {
     await _pumpLocalized(
         tester, _settingsWidget(settings, focusController: focusController));
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    // 4.4.1: App language is the first row (Account) and takes focus.
     await tester.pumpAndSettle();
     final languageFocus = FocusManager.instance.primaryFocus;
-    expect(languageFocus?.debugLabel, 'App language, English');
+    expect(languageFocus?.debugLabel, 'TV setting app language');
 
     Future<void> press(LogicalKeyboardKey key) async {
       await tester.sendKeyEvent(key);
@@ -153,8 +158,8 @@ void main() {
         isNull);
     expect(FocusManager.instance.primaryFocus, same(languageFocus));
 
-    const codes = ['en', 'ar', 'es', 'hi'];
-    for (final target in ['es', 'ar', 'hi', 'en']) {
+    const codes = ['en', 'de', 'ar', 'es', 'hi'];
+    for (final target in ['es', 'de', 'ar', 'hi', 'en']) {
       final previous = settings.appLanguage;
       await press(LogicalKeyboardKey.select);
       final rows = tester.widgetList<TvListRow>(find.descendant(

@@ -10,12 +10,11 @@ class TVStreamMetadata {
   int? tvId;
   String? airDate;
   List<String> genres;
-
-  /// The series' TMDB genre ids, when the caller has them; they settle
-  /// whether it is ad-free without asking TMDB.
-  List<int>? genreIds;
   List<String> languages;
   List<String> countries;
+
+  /// TMDB original_language (ISO 639-1), for the subtitle rule.
+  String? originalLanguage;
   List<EpisodeMetadata>?
       seasonEpisodes; // List of all episodes in the current season
   List<SeasonMetadata>? allSeasons; // List of all available seasons
@@ -33,9 +32,9 @@ class TVStreamMetadata {
     required this.tvId,
     required this.airDate,
     this.genres = const <String>[],
-    this.genreIds,
     this.languages = const <String>[],
     this.countries = const <String>[],
+    this.originalLanguage,
     this.backdropPath,
     this.seasonEpisodes,
     this.allSeasons,

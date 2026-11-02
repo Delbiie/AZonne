@@ -1,4 +1,4 @@
-import '../../catalog/catalog_controller.dart';
+import '../../api/endpoints.dart';
 import '../../functions/network.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
@@ -46,33 +46,30 @@ class TvHomeController {
     required AppDependencyProvider dependencies,
   }) async {
     final language = settings.appLanguage;
-    // The same lists the rows' See all opens.
-    String url(TvMediaKind kind, CatalogList list) =>
-        CatalogController.listUrl(kind, list, language);
     final popularMoviesFuture = fetchMovies(
-      url(TvMediaKind.movie, CatalogList.popular),
+      Endpoints.popularMoviesUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     );
     final trendingMoviesFuture = fetchMovies(
-      url(TvMediaKind.movie, CatalogList.trendingWeek),
+      Endpoints.trendingMoviesUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     );
     final popularSeriesFuture = fetchTV(
-      url(TvMediaKind.series, CatalogList.popular),
+      Endpoints.popularTVUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     );
     final trendingSeriesFuture = fetchTV(
-      url(TvMediaKind.series, CatalogList.trendingWeek),
+      Endpoints.trendingTVUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     );
 
     // The Top 10 rows are extras: without them the page still stands.
     final topMoviesFuture = fetchMovies(
-      url(TvMediaKind.movie, CatalogList.trendingToday),
+      Endpoints.trendingMoviesTodayUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     ).then(
@@ -80,7 +77,7 @@ class TvHomeController {
       onError: (Object _) => <TvMediaItem>[],
     );
     final topSeriesFuture = fetchTV(
-      url(TvMediaKind.series, CatalogList.trendingToday),
+      Endpoints.trendingTVTodayUrl(language),
       settings.enableProxy,
       dependencies.tmdbProxy,
     ).then(

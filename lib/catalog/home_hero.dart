@@ -17,7 +17,7 @@ class HomeHero {
 const heroContinueWindow = Duration(days: 3);
 
 /// Home's heroes for [filter], in the order the hero turns through them:
-/// FlixQuest's spotlight, trending alternating with random picks.
+/// AZonne's spotlight, trending alternating with random picks.
 ///
 /// Under All, a title the viewer is in the middle of leads, if it has artwork
 /// and was played in the last [heroContinueWindow]. With no spotlight, the

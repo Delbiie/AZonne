@@ -1,4 +1,5 @@
-import '../data/sync/library_scope.dart';
+import 'dart:async';
+import '../cloud/profile_storage.dart';
 import 'package:flutter/material.dart';
 
 import '../catalog/up_next.dart';
@@ -9,8 +10,10 @@ import '../services/recently_watched_sync_service.dart';
 
 class RecentProvider extends ChangeNotifier {
   RecentProvider({UpNextStore? upNextStore}) : _upNextStore = upNextStore {
-    RecentlyWatchedSyncService.instance.statusNotifier
-        .addListener(_onSyncStatusChanged);
+    ProfileStorage.changes.addListener(_profileChanged);
+    RecentlyWatchedSyncService.instance.statusNotifier.addListener(
+      _onSyncStatusChanged,
+    );
   }
 
   final RecentlyWatchedMoviesController _movieController =
@@ -30,22 +33,14 @@ class RecentProvider extends ChangeNotifier {
   /// The most series [upNext] remembers; the oldest go first.
   static const upNextLimit = 50;
 
-  String? _bookOwner;
-  UpNextBook get _book {
-    final owner = LibraryScope.enabled ? LibraryScope.owner : 'guest';
-    if (_bookOwner != owner && _upNextStore == null) _upNextBook = null;
-    _bookOwner = owner;
-    return _upNextBook ??= UpNextBook(
-        store: _upNextStore ?? _defaultStore(),
-        limit: upNextLimit,
-      );
-  }
+  UpNextBook get _book => _upNextBook ??= UpNextBook(
+    store: _upNextStore ?? _defaultStore(),
+    limit: upNextLimit,
+  );
 
   static UpNextStore? _defaultStore() {
     try {
-      return UpNextStore(sharedPrefsSingleton, storageKey: LibraryScope.enabled
-          ? 'sync.${LibraryScope.owner}.up_next' : UpNextStore.key,
-          kvStore: LibraryScope.enabled ? LibraryScope.store : null);
+      return UpNextStore(sharedPrefsSingleton);
     } catch (_) {
       // Preferences aren't ready: keep them in memory.
       return null;
@@ -67,28 +62,37 @@ class RecentProvider extends ChangeNotifier {
     fetchEpisodes();
   }
 
-  void resetForOwner() {
-    _movies = []; _episodes = []; _upNextBook = null; notifyListeners();
+  void _profileChanged() {
+    _movies = [];
+    _episodes = [];
+    _upNextBook = null;
+    notifyListeners();
+    unawaited(fetchMovies());
+    unawaited(fetchEpisodes());
   }
 
-  Future<void> fetchMovies() async {
-    final owner = LibraryScope.owner; final generation = LibraryScope.generation;
-    final db = await _movieController.databaseForOwner(owner);
-    final movies = (await db.query(_movieController.tableName,
-        where: 'deleted_at_utc IS NULL', orderBy: 'date_watched DESC'))
-        .map(RecentMovie.fromMapObject).toList();
-    if (generation != LibraryScope.generation) return;
+  Future<void> fetchMovies() => ProfileStorage.run(() => _scopedFetchMovies());
+
+  Future<void> _scopedFetchMovies() async {
+    final movies = await _movieController.getRecentMovieList();
+    if (!ProfileStorage.isCurrent) return;
     _movies = movies;
     notifyListeners();
   }
 
-  Future<void> addMovie(RecentMovie movie) async {
+  Future<void> addMovie(RecentMovie movie) =>
+      ProfileStorage.run(() => _scopedAddMovie(movie));
+
+  Future<void> _scopedAddMovie(RecentMovie movie) async {
     await _movieController.insertMovie(movie);
     await fetchMovies();
     RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
-  Future<void> updateMovie(RecentMovie movie, int id) async {
+  Future<void> updateMovie(RecentMovie movie, int id) =>
+      ProfileStorage.run(() => _scopedUpdateMovie(movie, id));
+
+  Future<void> _scopedUpdateMovie(RecentMovie movie, int id) async {
     await _movieController.updateMovie(movie, id);
     await fetchMovies();
     RecentlyWatchedSyncService.instance.onRecentChanged();
@@ -96,7 +100,10 @@ class RecentProvider extends ChangeNotifier {
 
   /// Keeps a tombstone instead of dropping the row so the removal reaches the
   /// user's other devices rather than being undone by their next sync.
-  Future<void> deleteMovie(int id) async {
+  Future<void> deleteMovie(int id) =>
+      ProfileStorage.run(() => _scopedDeleteMovie(id));
+
+  Future<void> _scopedDeleteMovie(int id) async {
     await _movieController.tombstoneMovie(id);
     await fetchMovies();
     RecentlyWatchedSyncService.instance.onRecentChanged();
@@ -104,20 +111,22 @@ class RecentProvider extends ChangeNotifier {
 
   /// Episode
 
-  Future<void> fetchEpisodes() async {
-    final owner = LibraryScope.owner; final generation = LibraryScope.generation;
-    final db = await _episodeController.databaseForOwner(owner);
-    final episodes = (await db.query(_episodeController.tableName,
-        where: 'deleted_at_utc IS NULL', orderBy: 'date_added DESC'))
-        .map(RecentEpisode.fromMapObject).toList();
-    if (generation != LibraryScope.generation) return;
+  Future<void> fetchEpisodes() =>
+      ProfileStorage.run(() => _scopedFetchEpisodes());
+
+  Future<void> _scopedFetchEpisodes() async {
+    final episodes = await _episodeController.getEpisodeList();
+    if (!ProfileStorage.isCurrent) return;
     _episodes = episodes;
     _book.reload();
     notifyListeners();
   }
 
   /// Remembers [entry] as the series' next episode, replacing any before.
-  Future<void> recordUpNext(UpNext entry) async {
+  Future<void> recordUpNext(UpNext entry) =>
+      ProfileStorage.run(() => _scopedRecordUpNext(entry));
+
+  Future<void> _scopedRecordUpNext(UpNext entry) async {
     final saved = _book.record(entry);
     notifyListeners();
     await saved;
@@ -125,25 +134,51 @@ class RecentProvider extends ChangeNotifier {
 
   /// Forgets [seriesId]'s next episode: the series is done, or was taken off
   /// Continue Watching.
-  Future<void> clearUpNext(int seriesId) async {
+  Future<void> clearUpNext(int seriesId) =>
+      ProfileStorage.run(() => _scopedClearUpNext(seriesId));
+
+  Future<void> _scopedClearUpNext(int seriesId) async {
     if (await _book.clear(seriesId)) notifyListeners();
   }
 
-  Future<void> addEpisode(RecentEpisode episode) async {
+  Future<void> addEpisode(RecentEpisode episode) =>
+      ProfileStorage.run(() => _scopedAddEpisode(episode));
+
+  Future<void> _scopedAddEpisode(RecentEpisode episode) async {
     await _episodeController.insertTV(episode);
     await fetchEpisodes();
     RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   Future<void> updateEpisode(
-      RecentEpisode episode, int id, int episodeNum, int seasonNum) async {
+    RecentEpisode episode,
+    int id,
+    int episodeNum,
+    int seasonNum,
+  ) => ProfileStorage.run(
+    () => _scopedUpdateEpisode(episode, id, episodeNum, seasonNum),
+  );
+
+  Future<void> _scopedUpdateEpisode(
+    RecentEpisode episode,
+    int id,
+    int episodeNum,
+    int seasonNum,
+  ) async {
     await _episodeController.updateTV(episode, id, episodeNum, seasonNum);
     await fetchEpisodes();
     RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   /// See [deleteMovie] for why this tombstones rather than deletes.
-  Future<void> deleteEpisode(int id, int episodeNum, int seasonNum) async {
+  Future<void> deleteEpisode(int id, int episodeNum, int seasonNum) =>
+      ProfileStorage.run(() => _scopedDeleteEpisode(id, episodeNum, seasonNum));
+
+  Future<void> _scopedDeleteEpisode(
+    int id,
+    int episodeNum,
+    int seasonNum,
+  ) async {
     await _episodeController.tombstoneTV(id, episodeNum, seasonNum);
     await fetchEpisodes();
     RecentlyWatchedSyncService.instance.onRecentChanged();
@@ -151,8 +186,10 @@ class RecentProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    RecentlyWatchedSyncService.instance.statusNotifier
-        .removeListener(_onSyncStatusChanged);
+    ProfileStorage.changes.removeListener(_profileChanged);
+    RecentlyWatchedSyncService.instance.statusNotifier.removeListener(
+      _onSyncStatusChanged,
+    );
     super.dispose();
   }
 }

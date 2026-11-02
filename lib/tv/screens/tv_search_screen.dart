@@ -21,6 +21,7 @@ import '../widgets/tv_browse_view.dart';
 import '../widgets/tv_search_keyboard.dart';
 import '../widgets/tv_shortcut_tile.dart';
 import '../widgets/tv_state_panel.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 /// Search the Netflix way: a keyboard on the left, and on the right the
 /// browse page's spotlight and rows, following focus.
@@ -341,7 +342,7 @@ class _TvSearchScreenState extends State<TvSearchScreen> {
       }
       return _buildResultRows(query, items);
     }
-    return FutureBuilder<TvSearchSuggestions>(
+    return SettledFutureBuilder<TvSearchSuggestions>(
       future: _suggestions,
       builder: (context, snapshot) {
         final suggestions = snapshot.data;

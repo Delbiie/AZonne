@@ -1,5 +1,5 @@
-import '../data/sync/library_scope.dart';
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,23 +8,17 @@ import '../models/wellness.dart';
 
 class WellnessDatabaseController {
   WellnessDatabaseController._();
-  WellnessDatabaseController.forDatabase(Database database) : _database = database;
 
   static final WellnessDatabaseController instance =
       WellnessDatabaseController._();
 
   Database? _database;
-  Future<Database>? _opening;
 
   Future<Database> get database async {
     final existing = _database;
     if (existing != null) return existing;
-    return _database = await (_opening ??= initializeDatabase());
-  }
-
-  Future<Database> initializeDatabase({String? databasePath}) async {
-    final path = databasePath ?? join(await getDatabasesPath(), 'flixquest_wellness_v1.db');
-    return openDatabase(
+    final path = join(await getDatabasesPath(), 'flixquest_wellness_v1.db');
+    return _database = await openDatabase(
       path,
       // Columns added since version 1 are nullable and added in [onOpen]
       // rather than by a version bump, so a build that predates them can
@@ -97,6 +91,11 @@ class WellnessDatabaseController {
   static Future<void> _addMissingColumns(Database db) async {
     final columns = await db.rawQuery('PRAGMA table_info(wellness_sessions)');
     final names = columns.map((column) => column['name']).toSet();
+    if (!names.contains('episode_still_path')) {
+      await db.execute(
+        'ALTER TABLE wellness_sessions ADD COLUMN episode_still_path TEXT',
+      );
+    }
     if (!names.contains('network_bytes')) {
       await db.execute(
         'ALTER TABLE wellness_sessions ADD COLUMN network_bytes INTEGER',
@@ -106,11 +105,7 @@ class WellnessDatabaseController {
 
   Future<void> upsertSession(WellnessViewingSession session) async {
     final db = await database;
-    await db.insert(
-      'wellness_sessions',
-      session.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((tx) => _upsert(tx, session));
     await rebuildDailySummaries(session.ownerId);
   }
 
@@ -121,14 +116,29 @@ class WellnessDatabaseController {
     final db = await database;
     await db.transaction((txn) async {
       for (final session in sessions) {
-        await txn.insert(
-          'wellness_sessions',
-          session.toMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await _upsert(txn, session);
       }
     });
     await rebuildDailySummaries(ownerId);
+  }
+
+  Future<void> _upsert(Transaction tx, WellnessViewingSession session) async {
+    final rows = await tx.query('wellness_sessions',
+        columns: ['updated_at_utc', 'deleted_at_utc'],
+        where: 'id = ?',
+        whereArgs: [session.id]);
+    if (rows.isNotEmpty) {
+      final current = rows.first;
+      // A user deleting an ongoing viewing session must not have it restored
+      // by the player's next periodic save or another installation.
+      if (current['deleted_at_utc'] != null && session.deletedAtUtc == null)
+        return;
+      if ((current['updated_at_utc'] as int) >
+              session.updatedAtUtc.millisecondsSinceEpoch &&
+          session.deletedAtUtc == null) return;
+    }
+    await tx.insert('wellness_sessions', session.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<WellnessViewingSession>> sessionsForOwner(
@@ -173,7 +183,11 @@ class WellnessDatabaseController {
     return rows.isEmpty ? null : WellnessViewingSession.fromMap(rows.first);
   }
 
-  Future<void> markSynced(String ownerId, Iterable<String> ids) async {
+  Future<void> markSynced(
+    String ownerId,
+    Iterable<String> ids, {
+    Map<String, int>? versions,
+  }) async {
     final values = ids.toList(growable: false);
     if (values.isEmpty) return;
     final db = await database;
@@ -182,8 +196,9 @@ class WellnessDatabaseController {
         await txn.update(
           'wellness_sessions',
           <String, Object?>{'synced': 1},
-          where: 'owner_id = ? AND id = ?',
-          whereArgs: <Object?>[ownerId, id],
+          where:
+              'owner_id = ? AND id = ?${versions == null ? '' : ' AND updated_at_utc = ?'}',
+          whereArgs: <Object?>[ownerId, id, if (versions != null) versions[id]],
         );
       }
     });
@@ -191,7 +206,7 @@ class WellnessDatabaseController {
 
   Future<void> tombstoneSession(String ownerId, String id) async {
     final db = await database;
-    final now = LibraryScope.nowUtcMs();
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await db.update(
       'wellness_sessions',
       <String, Object?>{
@@ -207,7 +222,7 @@ class WellnessDatabaseController {
 
   Future<void> tombstoneAll(String ownerId) async {
     final db = await database;
-    final now = LibraryScope.nowUtcMs();
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await db.update(
       'wellness_sessions',
       <String, Object?>{
@@ -231,12 +246,32 @@ class WellnessDatabaseController {
     return (rows.first['count'] as num?)?.toInt() ?? 0;
   }
 
+  Future<void> copyGuestHistory(String toOwnerId) async {
+    if (!toOwnerId.startsWith('user:'))
+      throw ArgumentError('A viewer profile is required');
+    final profile = toOwnerId.substring(5);
+    final db = await database;
+    await db.transaction((tx) async {
+      final rows = await tx.query('wellness_sessions',
+          where: 'owner_id = ?', whereArgs: ['guest']);
+      for (final row in rows) {
+        final id = sha256
+            .convert(utf8.encode('guest-import:$profile:${row['id']}'))
+            .toString();
+        await tx.insert('wellness_sessions',
+            {...row, 'id': id, 'owner_id': toOwnerId, 'synced': 0},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+    await rebuildDailySummaries(toOwnerId);
+  }
+
   Future<void> moveOwner({
     required String fromOwnerId,
     required String toOwnerId,
   }) async {
     final db = await database;
-    final now = LibraryScope.nowUtcMs();
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     await db.update(
       'wellness_sessions',
       <String, Object?>{
@@ -282,10 +317,7 @@ class WellnessDatabaseController {
     final rows = await db.query(
       'wellness_sessions',
       where: 'owner_id = ? AND deleted_at_utc IS NULL AND watched_ms >= ?',
-      whereArgs: <Object?>[
-        ownerId,
-        const Duration(seconds: 30).inMilliseconds,
-      ],
+      whereArgs: <Object?>[ownerId, const Duration(seconds: 30).inMilliseconds],
     );
     final sessions = rows.map(WellnessViewingSession.fromMap).toList();
     final buckets = <String, _MutableDailySummary>{};
@@ -463,11 +495,7 @@ Map<String, int> _dailyAllocations(WellnessViewingSession session) {
       Duration(minutes: session.timezoneOffsetMinutes),
     );
     while (cursor.isBefore(end)) {
-      final midnight = DateTime.utc(
-        cursor.year,
-        cursor.month,
-        cursor.day + 1,
-      );
+      final midnight = DateTime.utc(cursor.year, cursor.month, cursor.day + 1);
       final sliceEnd = midnight.isBefore(end) ? midnight : end;
       final value = sliceEnd.difference(cursor).inMilliseconds;
       allocations.update(

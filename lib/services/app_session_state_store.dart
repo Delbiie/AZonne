@@ -13,6 +13,7 @@ class AppSessionStateStore {
     'new',
     'discover',
     'search',
+    'addons',
     'mine',
   };
 

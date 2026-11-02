@@ -1,3 +1,4 @@
+import '../sources/source_list.dart' show languageNames;
 import 'genre_ids.dart';
 
 class MovieList {
@@ -34,9 +35,7 @@ class MovieList {
 
 class CollectionMovieList {
   List<Movie>? movies;
-  CollectionMovieList({
-    this.movies,
-  });
+  CollectionMovieList({this.movies});
 
   CollectionMovieList.fromJson(Map<String, dynamic> json) {
     if (json['parts'] != null) {
@@ -164,7 +163,6 @@ class Movie {
   }
 
   Movie.fromMapObject(Map<String, dynamic> map) {
-    dateAdded = map['date_added'] as String?;
     id = map['id'];
     title = map['title'];
     genreIds = parseGenreIds(map['genre_ids']);
@@ -183,8 +181,14 @@ class Movie {
 }
 
 class MovieDetails {
+  String? posterPath;
+  String? backdropPath;
+  String? releaseDate;
+  String? originalLanguage;
   int? runtime;
   String? tagline;
+  String? overview;
+  String? title;
   String? originalTitle;
   String? status;
   int? budget;
@@ -199,8 +203,12 @@ class MovieDetails {
   // BelongsToCollection? belongsToCollection;
 
   MovieDetails({
+    this.releaseDate,
+    this.originalLanguage,
     this.runtime,
     this.tagline,
+    this.overview,
+    this.title,
     this.status,
     this.budget,
     this.id,
@@ -214,8 +222,14 @@ class MovieDetails {
     /*this.belongsToCollection*/
   });
   MovieDetails.fromJson(Map<String, dynamic> json) {
+    releaseDate = json['release_date'];
+    originalLanguage = json['original_language'];
+    posterPath = json['poster_path'];
+    backdropPath = json['backdrop_path'];
     runtime = json['runtime'];
     tagline = json['tagline'];
+    overview = json['overview'];
+    title = json['title'];
     status = json['status'];
     budget = json['budget'];
     revenue = json['revenue'];
@@ -287,14 +301,26 @@ class ProductionCountries {
 
 class SpokenLanguages {
   String? englishName;
-  SpokenLanguages({this.englishName});
+
+  /// ISO 639-1 code ("de"), for the name in the app language (4.7.1).
+  String? iso6391;
+  SpokenLanguages({this.englishName, this.iso6391});
   SpokenLanguages.fromJson(Map<String, dynamic> json) {
     englishName = json['english_name'];
+    iso6391 = json['iso_639_1'];
   }
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
     data['english_name'] = englishName;
+    if (iso6391 != null) data['iso_639_1'] = iso6391;
     return data;
+  }
+
+  /// The language's name in the app language when known, else TMDB's
+  /// English name.
+  String? get displayName {
+    final code = iso6391?.toLowerCase();
+    return (code == null ? null : languageNames[code]) ?? englishName;
   }
 }
 

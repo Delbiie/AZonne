@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '/models/credits.dart';
-import '/provider/settings_provider.dart';
 import '/widgets/person_widgets.dart';
 
 class CastDetailPage extends StatefulWidget {
@@ -21,21 +19,6 @@ class CastDetailPage extends StatefulWidget {
 
 class CastDetailPageState extends State<CastDetailPage>
     with AutomaticKeepAliveClientMixin<CastDetailPage> {
-  @override
-  void initState() {
-    super.initState();
-    mixpanelUpload(context);
-  }
-
-  void mixpanelUpload(BuildContext context) {
-    Provider.of<SettingsProvider>(context, listen: false)
-        .analytics
-        .trackPersonPageView(
-          personName: widget.cast!.name,
-          personId: widget.cast!.id,
-        );
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);

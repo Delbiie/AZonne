@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../desktop/desktop_downloads.dart';
+import '../desktop/platform.dart';
 import '../models/offline_download.dart';
 import '../services/offline_download_service.dart';
 
 class OfflineDownloadProvider extends ChangeNotifier {
   OfflineDownloadProvider({OfflineDownloadGateway? service})
-      : _service = service ?? OfflineDownloadService.instance;
+      : _service = service ??
+            (isDesktop
+                ? DesktopDownloadService.instance
+                : OfflineDownloadService.instance);
 
   final OfflineDownloadGateway _service;
   StreamSubscription<List<OfflineDownload>>? _subscription;

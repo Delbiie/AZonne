@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/loading_colors.dart';
 
-/// Shared responsive primitives for the FlixQuest UI.
+/// Shared responsive primitives for the AZonne UI.
 abstract final class AppUI {
   static const double phonePadding = 20;
   static const double tabletPadding = 28;

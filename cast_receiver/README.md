@@ -1,4 +1,4 @@
-# FlixQuest Cast Receiver
+# AZonne Cast Receiver
 
 This is the custom CAF Web Receiver used when a source requires request
 headers for its HLS/DASH manifest, media segments, captions, or license.

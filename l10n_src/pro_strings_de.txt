@@ -1,0 +1,1168 @@
+en: AZONNE
+de: AZONNE
+en: TOP
+de: TOP
+en: MobileShell tabs
+de: Tabs
+en: MobileTab {0}
+de: MobileTab {0}
+en: KIDS
+de: KIDS
+en: AZonne
+de: AZonne
+en: Add-ons
+de: Add-ons
+en: Sources & torrents
+de: Quellen & Torrents
+en: Search field
+de: Suchfeld
+en: Download a movie or episode from its details page to watch it offline.
+de: Lade auf der Detailseite einen Film oder eine Folge herunter, um offline zu schauen.
+en: Preparing export…
+de: Export wird vorbereitet …
+en: Preparing export {0}%
+de: Export wird vorbereitet {0} %
+en: Starting…
+de: Startet …
+en: {0}%  •  {1} downloaded
+de: {0} %  •  {1} geladen
+en: {0} downloaded
+de: {0} geladen
+en: Downloaded
+de: Heruntergeladen
+en: Downloading
+de: Lädt
+en: Queued
+de: In Warteschlange
+en: Paused
+de: Pausiert
+en: Failed
+de: Fehlgeschlagen
+en: Removing
+de: Wird entfernt
+en: Restarting
+de: Startet neu
+en: Unknown
+de: Unbekannt
+en: Download options
+de: Download-Optionen
+en: Video copy saved
+de: Videokopie gespeichert
+en: Could not prepare this video.
+de: Das Video konnte nicht vorbereitet werden.
+en: Open with another player
+de: Mit anderem Player öffnen
+en: Choose any compatible video player on this device
+de: Wähl einen passenden Videoplayer auf diesem Gerät
+en: Save a copy
+de: Kopie speichern
+en: Choose a folder using your device file explorer
+de: Wähl einen Ordner mit dem Dateimanager deines Geräts
+en: Pause download
+de: Download pausieren
+en: You can continue from the same point later
+de: Du kannst später an derselben Stelle weitermachen
+en: Resume download
+de: Download fortsetzen
+en: Continue saving this video
+de: Dieses Video weiter speichern
+en: Retry download
+de: Download wiederholen
+en: Try downloading this video again
+de: Dieses Video noch mal herunterladen
+en: Delete download
+de: Download löschen
+en: Remove the saved video from this device
+de: Das gespeicherte Video von diesem Gerät entfernen
+en: Cancel and remove downloaded data
+de: Abbrechen und geladene Daten entfernen
+en: Cancel
+de: Abbrechen
+en: Calculating size
+de: Größe wird berechnet
+en: {0} KB
+de: {0} KB
+en: {0} MB
+de: {0} MB
+en: {0} GB
+de: {0} GB
+en: Retry
+de: Erneut versuchen
+en: Downloaded subtitle
+de: Heruntergeladener Untertitel
+en: Already downloaded at {0}.
+de: Bereits in {0} heruntergeladen.
+en: Subtitle search is unavailable for this older download.
+de: Für diesen älteren Download gibt es keine Untertitelsuche.
+en: Unknown player error
+de: Unbekannter Player-Fehler
+en: Playback failed
+de: Wiedergabe fehlgeschlagen
+en: Did not start in {0} s
+de: Nach {0} s nicht gestartet
+en: Stuck buffering for {0} s
+de: Hängt seit {0} s beim Puffern
+en: Buffering repeatedly ({0} times in {1} min)
+de: Puffert ständig ({0}-mal in {1} Min.)
+en: Movie
+de: Film
+en: TV episode
+de: Folge
+en: From {0}
+de: Von {0}
+en: {0} download added from {1}
+de: {0}-Download von {1} hinzugefügt
+en: This movie
+de: Dieser Film
+en: This episode
+de: Diese Folge
+en: Layout & design
+de: Layout & Design
+en: Whole-app presets in the style of the big streaming apps
+de: Vorlagen für die ganze App im Stil der großen Streaming-Apps
+en: Ratings
+de: Bewertungen
+en: IMDb, TMDB, Rotten Tomatoes and Metacritic
+de: IMDb, TMDB, Rotten Tomatoes und Metacritic
+en: AZonne modifications © 2026 Winston.\nAZonne © 2018–2026 Beamlak Aschalew. GNU GPL v3.
+de: AZonne-Pro-Änderungen © 2026 Winston.\nAZonne © 2018–2026 Beamlak Aschalew. GNU GPL v3.
+en: Roboto font
+de: Schrift Roboto
+en: Inter font
+de: Schrift Inter
+en: RPDB posters
+de: RPDB-Poster
+en: Optional Rating Poster DB covers (free tier) for movies and series, falling back to TMDB artwork.
+de: Optionale Cover von Rating Poster DB (Gratis-Stufe) für Filme und Serien, sonst TMDB-Artwork.
+en: Stremio add-ons
+de: Stremio-Add-ons
+en: Install Stremio add-ons by URL: catalog rows, details pages, streams (played in-app or handed to another app), subtitles and search.
+de: Installier Stremio-Add-ons per URL: Katalogreihen, Detailseiten, Streams (in der App oder in einer anderen App), Untertitel und Suche.
+en: AZonne add-ons
+de: AZonne-Add-ons
+en: A JSON add-on format for designs (themes), sound packs and home layouts, plus bundles of Stremio add-ons.
+de: Ein JSON-Add-on-Format für Designs, Soundpakete und Startseiten-Layouts, dazu Pakete aus Stremio-Add-ons.
+en: Discover
+de: Entdecken
+en: Add-ons from several public sources, grouped by what they really do (checked in the background): catalogs, streams, torrents, subtitles, info, search, TV, anime, regional, designs and tools. Filters, sorting and search; add-ons that need a debrid account are hidden unless you ask for them.
+de: Add-ons aus mehreren öffentlichen Quellen, sortiert danach, was sie wirklich tun (im Hintergrund geprüft): Kataloge, Streams, Torrents, Untertitel, Infos, Suche, TV, Anime, Regionales, Designs und Tools. Mit Filtern, Sortierung und Suche; Add-ons, die ein Debrid-Konto brauchen, bleiben ausgeblendet, außer du willst sie sehen.
+en: Add-on Browser
+de: Add-on-Browser
+en: A tab to browse every installed add-on\'s playlists, with see-all pages and search within an add-on.
+de: Ein Tab zum Stöbern in den Playlists aller installierten Add-ons, mit „Alle“-Seiten und Suche im Add-on.
+en: Resume
+de: Fortsetzen
+en: Add-on playback carries on where you stopped.
+de: Add-on-Wiedergabe geht da weiter, wo du aufgehört hast.
+en: Built-in add-ons
+de: Eingebaute Add-ons
+en: 18 free, legal add-ons built into the app: Internet Archive films and torrents, Blender open movies, OpenSubtitles, captions, Wikipedia, TMDB catalogs, Kitsu anime, iptv-org and Free-TV channels.
+de: 18 kostenlose, legale Add-ons in der App: Filme und Torrents aus dem Internet Archive, offene Blender-Filme, OpenSubtitles, Untertitel, Wikipedia, TMDB-Kataloge, Kitsu-Anime sowie Sender von iptv-org und Free-TV.
+en: IMDb, Rotten Tomatoes, Metacritic and TMDB ratings on cards and details in every layout, styled to match it; choose which to show.
+de: Bewertungen von IMDb, Rotten Tomatoes, Metacritic und TMDB auf Karten und Detailseiten in jedem Layout, passend gestaltet; du wählst, welche angezeigt werden.
+en: Source list
+de: Quellenliste
+en: Sort and filter streams by quality, HDR and Dolby Vision, codec, audio, language (flags), add-on and kind (direct, torrent, debrid), with badges in your layout\'s style and a bitrate estimate.
+de: Streams nach Qualität, HDR und Dolby Vision, Codec, Audio, Sprache (Flaggen), Add-on und Art (direkt, Torrent, Debrid) sortieren und filtern, mit Badges im Stil deines Layouts und geschätzter Bitrate.
+en: Smarter auto-play
+de: Schlaueres Auto-Play
+en: Picks the best stream your connection or the torrent swarm can play without buffering, warms it up during the countdown, and moves to a lighter stream at the same spot when playback keeps buffering.
+de: Wählt den besten Stream, den deine Verbindung oder der Torrent-Schwarm ohne Puffern schafft, wärmt ihn während des Countdowns vor und wechselt an derselben Stelle zu einem leichteren Stream, wenn es ständig puffert.
+en: No ads or tracking
+de: Keine Werbung, kein Tracking
+en: No ads, pop-ups, update prompts or analytics; your own TMDB key can be set in Settings.
+de: Keine Werbung, Pop-ups, Update-Hinweise oder Analysen; deinen eigenen TMDB-Schlüssel kannst du in den Einstellungen setzen.
+en: Torrent streaming
+de: Torrent-Streaming
+en: A built-in torrent engine streams torrents from add-ons without a debrid service: buffering with peers, speed and progress, then the app\'s player; data is removed when playback ends. Upload, cache, Wi-Fi only and connection settings.
+de: Eine eingebaute Torrent-Engine streamt Torrents aus Add-ons ohne Debrid-Dienst: Puffern mit Peers, Tempo und Fortschritt, dann der Player der App; die Daten werden nach dem Schauen gelöscht. Mit Einstellungen für Upload, Cache, Nur WLAN und Verbindungen.
+en: Best source on Play
+de: Beste Quelle bei „Abspielen“
+en: Play asks every built-in server and every stream add-on at once, ranks what they find by quality and plays the best after a countdown, with Choose another; when a source fails or stalls the next one starts.
+de: „Abspielen“ fragt alle eingebauten Server und Stream-Add-ons gleichzeitig, sortiert die Funde nach Qualität und spielt nach einem Countdown den besten ab, mit „Andere wählen“; fällt eine Quelle aus oder hängt, startet die nächste.
+en: Layout presets
+de: Layout-Vorlagen
+en: Netflix-style, Prime Video-style, Apple TV-style and Disney+-style layouts besides AZonne classic: tabs, home rows, cards, details page, type, colours and motion. In Settings and as Design add-ons.
+de: Layouts im Stil von Netflix, Prime Video, Apple TV und Disney+ neben AZonne classic: Tabs, Startseitenreihen, Karten, Detailseite, Schrift, Farben und Animationen. In den Einstellungen und als Design-Add-ons.
+en: Add-on setup
+de: Add-on-Einrichtung
+en: Configurable Stremio add-ons are set up in the app, with a form built from the add-on\'s settings or its own setup page; change the settings later. Keys stay in secure storage.
+de: Einstellbare Stremio-Add-ons richtest du in der App ein, über ein Formular aus den Add-on-Einstellungen oder seine eigene Einrichtungsseite; ändern kannst du sie später. Schlüssel bleiben im sicheren Speicher.
+en: Hosted instances
+de: Gehostete Instanzen
+en: Checked free public servers for popular add-ons in Discover, marked when they need setup.
+de: Geprüfte kostenlose öffentliche Server für beliebte Add-ons unter „Entdecken“, markiert, wenn sie eingerichtet werden müssen.
+en: Fonts
+de: Schriften
+en: Roboto (Apache License 2.0) and Inter (SIL Open Font License 1.1) for the presets; licences under Open source licences.
+de: Roboto (Apache License 2.0) und Inter (SIL Open Font License 1.1) für die Vorlagen; Lizenzen unter „Open-Source-Lizenzen“.
+en: Branding
+de: Marke
+en: Separate app id (dev.winston.flixquestpro) so it installs next to AZonne, new name and icon.
+de: Eigene App-ID (dev.winston.flixquestpro), damit sie neben AZonne installiert werden kann, neuer Name und neues Icon.
+en: AZonne is a modified version of AZonne by Beamlak Aschalew. It is not made or endorsed by the AZonne developers; please report problems with the Pro features to the Pro maintainer, not upstream.
+de: AZonne ist eine veränderte Version von AZonne von Beamlak Aschalew. Sie stammt nicht von den AZonne-Entwicklern und wird von ihnen nicht unterstützt; melde Probleme mit Pro-Funktionen bitte an den Pro-Betreuer, nicht an das Original-Projekt.
+en: Licence
+de: Lizenz
+en: AZonne is free software, licensed under the GNU General Public License version 3. AZonne is distributed under the same licence. This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law. You may redistribute and modify it under the terms of the GPL v3.\n\nSource: the original source is at the upstream repository below; the complete corresponding source of AZonne (upstream plus the Pro changes as a patch) is available from whoever gave you this app, on request, under the GPL v3.
+de: AZonne ist freie Software unter der GNU General Public License Version 3. AZonne wird unter derselben Lizenz verbreitet. Dieses Programm kommt OHNE JEDE GEWÄHRLEISTUNG, soweit gesetzlich zulässig. Du darfst es unter den Bedingungen der GPL v3 weitergeben und verändern.\n\nQuellcode: Der Original-Quellcode liegt im unten verlinkten Repository; den vollständigen Quellcode von AZonne (Original plus die Pro-Änderungen als Patch) bekommst du auf Anfrage unter der GPL v3 von der Person, die dir diese App gegeben hat.
+en: Original AZonne source
+de: Original-Quellcode von AZonne
+en: GNU GPL v3 full text
+de: GNU GPL v3 im Wortlaut
+en: Licences of included software
+de: Lizenzen der enthaltenen Software
+en: Loading
+de: Lädt
+en: All
+de: Alle
+en: Nothing here.
+de: Hier ist nichts.
+en: {0} · add-on
+de: {0} · Add-on
+en: Not found on TMDB.
+de: Nicht bei TMDB gefunden.
+en: Could not reach TMDB.
+de: TMDB nicht erreichbar.
+en: Play
+de: Abspielen
+en: Streams
+de: Streams
+en: Open in AZonne details
+de: In AZonne-Details öffnen
+en: Starring: {0}
+de: Mit: {0}
+en: Specials
+de: Specials
+en: Season {0}
+de: Staffel {0}
+en: No add-ons installed. Add some in My AZonne › Add-ons.
+de: Keine Add-ons installiert. Füg welche hinzu unter Mein AZonne › Add-ons.
+en: Torrent · streams in the app
+de: Torrent · streamt in der App
+en: Opens externally
+de: Öffnet extern
+en: Nothing to open.
+de: Nichts zum Öffnen.
+en: No torrent app found. Magnet link copied.
+de: Keine Torrent-App gefunden. Magnet-Link kopiert.
+en: No app could open it. Link copied.
+de: Keine App konnte es öffnen. Link kopiert.
+en: None of your add-ons serves streams for this title. Find stream add-ons under My AZonne › Add-ons › Discover.
+de: Keins deiner Add-ons liefert Streams für diesen Titel. Stream-Add-ons findest du unter Mein AZonne › Add-ons › Entdecken.
+en: This add-on did not answer.
+de: Dieses Add-on hat nicht geantwortet.
+en: No streams from this add-on.
+de: Keine Streams von diesem Add-on.
+en: Link copied.
+de: Link kopiert.
+en: Which episode?
+de: Welche Folge?
+en: Season
+de: Staffel
+en: Episode
+de: Folge
+en: Find streams
+de: Streams suchen
+en: Resumed at {0}
+de: Fortgesetzt bei {0}
+en: Start over
+de: Von vorn
+en: This stream could not be played here.\n{0}
+de: Dieser Stream lässt sich hier nicht abspielen.\n{0}
+en: Open in another app
+de: In anderer App öffnen
+en: Add by URL or JSON
+de: Per URL oder JSON hinzufügen
+en: Refresh manifests
+de: Manifeste aktualisieren
+en: Refreshed {0} add-on(s).
+de: {0} Add-on(s) aktualisiert.
+en: Installed
+de: Installiert
+en: Installed {0}.
+de: {0} installiert.
+en: Install failed: {0}
+de: Installation fehlgeschlagen: {0}
+en: Add an add-on
+de: Add-on hinzufügen
+en: By URL
+de: Per URL
+en: A Stremio manifest.json, stremio:// link or setup (/configure) page, or a AZonne add-on JSON URL.
+de: Ein Stremio-manifest.json, ein stremio://-Link oder eine Einrichtungsseite (/configure) oder die JSON-URL eines AZonne-Add-ons.
+en: Paste
+de: Einfügen
+en: Install from URL
+de: Von URL installieren
+en: Paste JSON
+de: JSON einfügen
+en: A AZonne add-on (design, sounds, layout). Stremio manifests need their URL.
+de: Ein AZonne-Add-on (Design, Sounds, Layout). Stremio-Manifeste brauchen ihre URL.
+en: Install JSON
+de: JSON installieren
+en: No add-ons yet
+de: Noch keine Add-ons
+en: Add playlists, stream plugins, designs, sounds and layouts from Discover, or add one by URL.
+de: Füg Playlists, Stream-Plugins, Designs, Sounds und Layouts über „Entdecken“ hinzu oder per URL.
+en: Add by URL
+de: Per URL hinzufügen
+en: Load order: the top add-on wins for rows and streams. Drag the handle to reorder.
+de: Reihenfolge: Das oberste Add-on gewinnt bei Reihen und Streams. Zum Sortieren am Griff ziehen.
+en: Reorder
+de: Sortieren
+en: Set up again: its keys were not found
+de: Neu einrichten: Die Schlüssel wurden nicht gefunden
+en: Playlists
+de: Playlists
+en: Source
+de: Quelle
+en: Its link holds your keys, so it is kept in secure storage.
+de: Sein Link enthält deine Schlüssel, deshalb liegt er im sicheren Speicher.
+en: Set up again
+de: Neu einrichten
+en: Set up
+de: Einrichten
+en: Change settings
+de: Einstellungen ändern
+en: Copy URL
+de: URL kopieren
+en: Delete
+de: Löschen
+en: Delete {0}?
+de: {0} löschen?
+en: You can install it again from Discover.
+de: Du kannst es über „Entdecken“ wieder installieren.
+en: Movies
+de: Filme
+en: Series
+de: Serien
+en: Anime
+de: Anime
+en: TV
+de: TV
+en: Search add-ons
+de: Add-ons suchen
+en: Filters
+de: Filter
+en: Filters ({0})
+de: Filter ({0})
+en: Sort
+de: Sortieren
+en: Loading add-ons
+de: Add-ons werden geladen
+en: Could not reach the add-on catalogs.
+de: Die Add-on-Kataloge sind nicht erreichbar.
+en: {0} add-ons · {1} of {2} sources{3}{4}
+de: {0} Add-ons · {1} von {2} Quellen{3}{4}
+en:  · {0} unavailable
+de:  · {0} nicht erreichbar
+en:  · refreshing…
+de:  · wird aktualisiert …
+en:  · saved list
+de:  · gespeicherte Liste
+en: Sources
+de: Quellen
+en: No matches
+de: Keine Treffer
+en: Try another word, category or filter.
+de: Probier ein anderes Wort, eine andere Kategorie oder einen anderen Filter.
+en: Free public servers for popular add-ons, checked on 17 Oct 2026. Some need your own key or account; set them up right here.
+de: Kostenlose öffentliche Server für beliebte Add-ons, geprüft am 17. Okt. 2026. Manche brauchen einen eigenen Schlüssel oder ein Konto; richte sie gleich hier ein.
+en: See all {0} hosted instances
+de: Alle {0} gehosteten Instanzen
+en: Results
+de: Ergebnisse
+en: See all {0} {1}
+de: Alle {0} {1}
+en: Filter add-ons
+de: Add-ons filtern
+en: TYPE
+de: ART
+en: Any
+de: Alle
+en: LANGUAGE
+de: SPRACHE
+en: SETUP
+de: EINRICHTUNG
+en: Ready to use
+de: Sofort nutzbar
+en: Needs setup
+de: Einrichtung nötig
+en: Works without debrid
+de: Geht ohne Debrid
+en: Show add-ons that require debrid
+de: Add-ons mit Debrid-Pflicht anzeigen
+en: Comet (ElfHosted), Jackettio, StremThru Store and others only work with a paid debrid account
+de: Comet (ElfHosted), Jackettio, StremThru Store und andere laufen nur mit einem bezahlten Debrid-Konto
+en: Verified working only
+de: Nur geprüft funktionierende
+en: Answered with real content when last checked
+de: Hat bei der letzten Prüfung echte Inhalte geliefert
+en: Reset filters
+de: Filter zurücksetzen
+en: Hosted by {0}{1}
+de: Gehostet von {0}{1}
+en: Needs debrid
+de: Braucht Debrid
+en: Verified
+de: Geprüft
+en: Set up {0}
+de: {0} einrichten
+en: Install {0}
+de: {0} installieren
+en: {0}\nFrom: {1}{2}
+de: {0}\nVon: {1}{2}
+en: Needs setup: fill in its settings here (keys are kept in secure storage).
+de: Einrichtung nötig: Füll die Einstellungen hier aus (Schlüssel bleiben im sicheren Speicher).
+en: Needs setup: its setup page opens here and installs when you press Install.
+de: Einrichtung nötig: Die Einrichtungsseite öffnet sich hier und installiert, wenn du auf Installieren tippst.
+en: Install
+de: Installieren
+en: Add-on sources
+de: Add-on-Quellen
+en: Checking…
+de: Wird geprüft …
+en: Unavailable: {0}
+de: Nicht erreichbar: {0}
+en: {0} add-ons
+de: {0} Add-ons
+en: Remove source
+de: Quelle entfernen
+en: Add a source: a JSON add-on list (Stremio collection or AZonne catalog), or a Stremio add-on that lists add-ons.
+de: Quelle hinzufügen: eine JSON-Add-on-Liste (Stremio-Sammlung oder AZonne-Katalog) oder ein Stremio-Add-on, das Add-ons auflistet.
+en: Add source
+de: Quelle hinzufügen
+en: Discover add-ons
+de: Add-ons entdecken
+en: Manage add-ons
+de: Add-ons verwalten
+en: Nothing installed yet
+de: Noch nichts installiert
+en: Install playlist add-ons to browse their catalogs here.
+de: Installier Playlist-Add-ons, um hier in ihren Katalogen zu stöbern.
+en: Search your add-ons
+de: Deine Add-ons durchsuchen
+en: Search {0}
+de: {0} durchsuchen
+en: No playlists
+de: Keine Playlists
+en: None of your enabled add-ons has a catalog to browse. Find one under Discover → Playlists.
+de: Keins deiner aktiven Add-ons hat einen Katalog zum Stöbern. Such eins unter Entdecken → Playlists.
+en: Find playlists
+de: Playlists finden
+en: Plugins
+de: Plugins
+en: Designs, sounds & layouts · whole app
+de: Designs, Sounds & Layouts · ganze App
+en: Subtitles
+de: Untertitel
+en: Details
+de: Details
+en: Add-on lists
+de: Add-on-Listen
+en: Add-on
+de: Add-on
+en: Saved {0}.
+de: {0} gespeichert.
+en: {0} Its own setup page may work instead.
+de: {0} Die eigene Einrichtungsseite klappt vielleicht.
+en: Open page
+de: Seite öffnen
+en: Setup failed: {0}
+de: Einrichtung fehlgeschlagen: {0}
+en: Show
+de: Zeigen
+en: Hide
+de: Verbergen
+en: Settings
+de: Einstellungen
+en: Fill in what this add-on asks for. Keys and passwords are kept in this device\'s secure storage.
+de: Füll aus, was dieses Add-on wissen will. Schlüssel und Passwörter bleiben im sicheren Speicher dieses Geräts.
+en: Change your answers and save. Keys and passwords stay in this device\'s secure storage.
+de: Ändere deine Angaben und speichere. Schlüssel und Passwörter bleiben im sicheren Speicher dieses Geräts.
+en: Save
+de: Speichern
+en: Use its setup page instead
+de: Lieber die Einrichtungsseite nutzen
+en: Install without setup
+de: Ohne Einrichtung installieren
+en: Reload
+de: Neu laden
+en: Press Install on the page and it installs here. If the page only shows a link, copy it, or paste it below.
+de: Tipp auf der Seite auf Installieren, dann wird es hier installiert. Zeigt die Seite nur einen Link, kopier ihn oder füg ihn unten ein.
+en: Configured manifest link
+de: Eingerichteter Manifest-Link
+en: Install link
+de: Link installieren
+en: Appearance
+de: Darstellung
+en: Each preset changes the whole app: tabs, the home page, cards, the details page, type, colours and motion. Presets are add-ons too: find them under Designs in Discover, and reorder or turn them off in Add-ons.
+de: Jede Vorlage ändert die ganze App: Tabs, Startseite, Karten, Detailseite, Schrift, Farben und Animationen. Vorlagen sind auch Add-ons: Du findest sie unter „Designs“ in „Entdecken“ und kannst sie unter „Add-ons“ sortieren oder ausschalten.
+en: Now set by the add-on "{0}". Choosing a preset turns it off; it stays installed for Revert.
+de: Gerade vom Add-on „{0}“ festgelegt. Wählst du eine Vorlage, wird es ausgeschaltet; es bleibt für „Zurück“ installiert.
+en: Revert to {0}
+de: Zurück zu {0}
+en: {0} is now your {1}.
+de: {0} ist jetzt dein {1}.
+en: {0} replaces {1}.
+de: {0} ersetzt {1}.
+en: Undo
+de: Rückgängig
+en: Your look: one design, one layout and one sound pack are on at a time. Others stay installed for a quick switch.
+de: Dein Look: Es sind immer ein Design, ein Layout und ein Soundpaket aktiv. Die anderen bleiben für einen schnellen Wechsel installiert.
+en: Built-in
+de: Eingebaut
+en: Switch {0}
+de: {0} wechseln
+en: Choose {0}
+de: {0} wählen
+en: Torrent declined
+de: Torrent abgelehnt
+en: No other source worked. Last error: {0}
+de: Keine andere Quelle hat funktioniert. Letzter Fehler: {0}
+en: {0} kept buffering. Switching to a lighter {1} stream from {2} at the same spot…
+de: {0} puffert ständig. Wechsle an derselben Stelle zu einem leichteren {1}-Stream von {2} …
+en: {0} did not play ({1}). Trying {2}…
+de: {0} lief nicht ({1}). Probiere {2} …
+en: Close
+de: Schließen
+en: Choose another
+de: Andere wählen
+en: no built-in providers
+de: keine eingebauten Anbieter
+en: None of your add-ons has a playable stream for this.
+de: Keins deiner Add-ons hat dafür einen abspielbaren Stream.
+en: Torrent streams are downloaded from other people\'s devices, and while one plays, the parts already downloaded are shared (uploaded) with other viewers. Your IP address is visible to the peers you connect to.\n\nYou are responsible for what you stream: only play content you have the right to watch where you live.\n\nUpload limits, Wi-Fi only and the cache are under Settings › Sources & torrents.
+de: Torrent-Streams werden von den Geräten anderer Leute geladen, und während einer läuft, werden die schon geladenen Teile mit anderen geteilt (hochgeladen). Deine IP-Adresse ist für die Peers sichtbar, mit denen du verbunden bist.\n\nDu bist selbst verantwortlich für das, was du streamst: Spiel nur Inhalte ab, die du dort, wo du lebst, schauen darfst.\n\nUpload-Limits, Nur WLAN und den Cache findest du unter Einstellungen › Quellen & Torrents.
+en: Before your first torrent
+de: Vor deinem ersten Torrent
+en: Not now
+de: Nicht jetzt
+en: I understand
+de: Verstanden
+en: {0} KB/s
+de: {0} KB/s
+en: {0} MB/s
+de: {0} MB/s
+en: Starting the torrent engine…
+de: Torrent-Engine startet …
+en: Finding peers and the torrent\'s details…
+de: Suche Peers und Torrent-Infos …
+en: Buffering {0}%
+de: Puffert {0} %
+en: Starting playback…
+de: Wiedergabe startet …
+en: Stalled.
+de: Hängt.
+en: Failed.
+de: Fehlgeschlagen.
+en: Stopped.
+de: Gestoppt.
+en: {0} peers{1}
+de: {0} Peers{1}
+en:  · {0} seeds
+de:  · {0} Seeds
+en: Try another source
+de: Andere Quelle probieren
+en: ⇣ {0} · {1} peers · {2}%
+de: ⇣ {0} · {1} Peers · {2} %
+en: Searching {0} of {1} sources · {2} streams found
+de: Durchsuche {0} von {1} Quellen · {2} Streams gefunden
+en: {0} streams from {1} of {2} sources
+de: {0} Streams aus {1} von {2} Quellen
+en: Play now
+de: Jetzt abspielen
+en: Playing in {0}
+de: Startet in {0}
+en: Nothing fits your source settings for auto-play. Pick one:
+de: Nichts passt zu deinen Quelleneinstellungen für Auto-Play. Wähl selbst:
+en: No source matches these filters.
+de: Keine Quelle passt zu diesen Filtern.
+en: Clear filters
+de: Filter löschen
+en: No playable streams were found.
+de: Keine abspielbaren Streams gefunden.
+en: {0} more can\'t play in the app (YouTube, external links or add-on notices).
+de: {0} weitere lassen sich nicht in der App abspielen (YouTube, externe Links oder Add-on-Hinweise).
+en: Clear
+de: Löschen
+en: No limit
+de: Kein Limit
+en: English
+de: Englisch
+en: Spanish
+de: Spanisch
+en: French
+de: Französisch
+en: German
+de: Deutsch
+en: Italian
+de: Italienisch
+en: Portuguese
+de: Portugiesisch
+en: Russian
+de: Russisch
+en: Japanese
+de: Japanisch
+en: Korean
+de: Koreanisch
+en: Chinese
+de: Chinesisch
+en: Hindi
+de: Hindi
+en: Arabic
+de: Arabisch
+en: Turkish
+de: Türkisch
+en: Polish
+de: Polnisch
+en: Dutch
+de: Niederländisch
+en: Ukrainian
+de: Ukrainisch
+en: Tamil
+de: Tamil
+en: Telugu
+de: Telugu
+en: Amharic
+de: Amharisch
+en: All sources, all used for auto-play
+de: Alle Quellen, alle für Auto-Play
+en: {0} not searched
+de: {0} nicht durchsucht
+en: {0} not auto-played
+de: {0} ohne Auto-Play
+en: When you press Play
+de: Wenn du auf Abspielen tippst
+en: Auto-play the best source
+de: Beste Quelle automatisch abspielen
+en: Built-in servers and all stream add-ons are searched; the best plays after {0} s
+de: Eingebaute Server und alle Stream-Add-ons werden durchsucht; die beste startet nach {0} s
+en: Show the full sorted list
+de: Ganze sortierte Liste zeigen
+en: Countdown
+de: Countdown
+en: Play at once
+de: Sofort abspielen
+en: {0} seconds
+de: {0} Sekunden
+en: Highest quality
+de: Höchste Qualität
+en: Highest quality on mobile data
+de: Höchste Qualität mit mobilen Daten
+en: On mobile data
+de: Mit mobilen Daten
+en: Preferred audio languages
+de: Bevorzugte Audiosprachen
+en: Any (original audio first)
+de: Alle (Originalton zuerst)
+en: Leave out CAM / TS releases
+de: CAM-/TS-Releases weglassen
+en: Cinema recordings are never auto-played
+de: Kinoaufnahmen werden nie automatisch abgespielt
+en: Wait for each source
+de: Auf jede Quelle warten
+en: {0} seconds, then it is skipped
+de: {0} Sekunden, dann wird sie übersprungen
+en: Source timeout
+de: Zeitlimit pro Quelle
+en: Next source when stuck
+de: Nächste Quelle, wenn es hängt
+en: After {0} s without starting (or twice that buffering)
+de: Nach {0} s ohne Start (oder doppelt so lange Puffern)
+en: Fallback after
+de: Wechsel nach
+en: Minimum seeders for torrents
+de: Mindestanzahl Seeder für Torrents
+en: Minimum seeders
+de: Mindestens Seeder
+en: Which sources
+de: Welche Quellen
+en: Sources to search & auto-play
+de: Quellen für Suche & Auto-Play
+en: Direct links
+de: Direkte Links
+en: Built-in servers and http add-on streams
+de: Eingebaute Server und HTTP-Streams von Add-ons
+en: Debrid links
+de: Debrid-Links
+en: Streams resolved by a debrid service
+de: Streams über einen Debrid-Dienst
+en: Stream torrents in the app
+de: Torrents in der App streamen
+en: Built-in engine, no debrid service needed
+de: Eingebaute Engine, kein Debrid-Dienst nötig
+en: Wi-Fi only
+de: Nur WLAN
+en: No torrents on mobile data
+de: Keine Torrents mit mobilen Daten
+en: Upload limit
+de: Upload-Limit
+en: No upload
+de: Kein Upload
+en: Unlimited
+de: Unbegrenzt
+en: 50 KB/s
+de: 50 KB/s
+en: 100 KB/s
+de: 100 KB/s
+en: 250 KB/s
+de: 250 KB/s
+en: 500 KB/s
+de: 500 KB/s
+en: 1 MB/s
+de: 1 MB/s
+en: Keep sharing after a download completes
+de: Nach dem Download weiter teilen
+en: Off: upload stops at 100% (0 upload after finish)
+de: Aus: Upload stoppt bei 100 % (danach 0 Upload)
+en: Connections per torrent
+de: Verbindungen pro Torrent
+en: Connections
+de: Verbindungen
+en: Torrent cache
+de: Torrent-Cache
+en: Cache location
+de: Speicherort des Caches
+en: Internal storage (app cache)
+de: Interner Speicher (App-Cache)
+en: External / SD storage (app folder)
+de: Externer/SD-Speicher (App-Ordner)
+en: Cache size
+de: Cache-Größe
+en: Up to {0}; oldest torrents are removed first
+de: Bis {0}; die ältesten Torrents werden zuerst gelöscht
+en: Clear after watching
+de: Nach dem Schauen leeren
+en: Delete a torrent\'s data when playback ends
+de: Torrent-Daten löschen, wenn die Wiedergabe endet
+en: Clear torrent cache
+de: Torrent-Cache leeren
+en: Measuring…
+de: Wird gemessen …
+en: In use: {0}
+de: Belegt: {0}
+en: Freed {0}.
+de: {0} freigegeben.
+en: About torrent streaming
+de: Über Torrent-Streaming
+en: OK
+de: OK
+en: Metadata
+de: Metadaten
+en: Preferred audio
+de: Bevorzugter Ton
+en: Using the built-in key
+de: Eingebauter Schlüssel aktiv
+en: Using your key (…{0})
+de: Dein Schlüssel aktiv (…{0})
+en: TMDB API key
+de: TMDB-API-Schlüssel
+en: TMDB did not accept this key
+de: TMDB hat diesen Schlüssel nicht akzeptiert
+en: Use your own free key from themoviedb.org (Settings › API, “API Key”). Leave empty to use the built-in key.
+de: Nutz deinen eigenen kostenlosen Schlüssel von themoviedb.org (Settings › API, „API Key“). Leer lassen für den eingebauten Schlüssel.
+en: API key (v3)
+de: API-Schlüssel (v3)
+en: Sources to search
+de: Zu durchsuchende Quellen
+en: Sources appear here after the first search, and when you install stream add-ons.
+de: Quellen erscheinen hier nach der ersten Suche und wenn du Stream-Add-ons installierst.
+en: Search: asked when you press Play. Auto-play: may be picked without asking; off keeps it in the list for you to choose. {0} of {1} searched, {2} used for auto-play.
+de: Suche: wird beim Abspielen gefragt. Auto-Play: darf ohne Nachfrage gewählt werden; aus heißt, sie bleibt zur Auswahl in der Liste. {0} von {1} durchsucht, {2} für Auto-Play.
+en: Stream add-on
+de: Stream-Add-on
+en: Built-in server
+de: Eingebauter Server
+en: Search
+de: Suche
+en: Auto-play
+de: Auto-Play
+en: DV
+de: DV
+en: HDR10+
+de: HDR10+
+en: HDR
+de: HDR
+en: Multi
+de: Multi
+en: Torrent
+de: Torrent
+en: Debrid
+de: Debrid
+en: Server
+de: Server
+en: Direct
+de: Direkt
+en: Auto
+de: Auto
+en: SD
+de: SD
+en: {0} seed{1}
+de: {0} Seed{1}
+en: May buffer on this connection
+de: Kann bei dieser Verbindung puffern
+en: HDR shown as SDR on this screen
+de: HDR wird auf diesem Bildschirm als SDR gezeigt
+en: Above your quality limit
+de: Über deinem Qualitätslimit
+en: Too few seeders
+de: Zu wenige Seeder
+en: Not cached by the debrid service
+de: Nicht im Cache des Debrid-Dienstes
+en: Cinema recording (CAM/TS)
+de: Kinoaufnahme (CAM/TS)
+en: This device cannot decode it
+de: Dieses Gerät kann das nicht dekodieren
+en: Torrents are off on this network
+de: Torrents sind in diesem Netz aus
+en: This kind of link is off in Settings
+de: Diese Link-Art ist in den Einstellungen aus
+en: Not used for auto-play (your choice)
+de: Nicht für Auto-Play (deine Wahl)
+en: Cannot play in the app
+de: Nicht in der App abspielbar
+en: Posters only
+de: Nur Poster
+en: RT
+de: RT
+en: MC
+de: MC
+en: Rating posters (RPDB)
+de: Bewertungs-Poster (RPDB)
+en: Portrait posters with the ratings printed on them
+de: Hochformat-Poster mit aufgedruckten Bewertungen
+en: Ratings on wide cards and heroes
+de: Bewertungen auf breiten Karten und Bannern
+en: Backdrops, billboards and Top 10 rows, styled to the design
+de: Hintergründe, Banner und Top-10-Reihen, passend zum Design
+en: Show (up to {0}, in the order picked)
+de: Anzeigen (bis zu {0}, in gewählter Reihenfolge)
+en: Scores come from free, keyless sources: IMDb ratings via Cinemeta, Rotten Tomatoes and Metacritic via Wikidata, and TMDB\'s own vote. They are cached for five days. Titles without a score simply show fewer.
+de: Die Werte kommen aus freien Quellen ohne Schlüssel: IMDb über Cinemeta, Rotten Tomatoes und Metacritic über Wikidata sowie TMDBs eigene Bewertung. Sie werden fünf Tage zwischengespeichert. Titel ohne Wert zeigen einfach weniger an.
+en: IMDb user rating, out of 10
+de: IMDb-Nutzerwertung, von 10
+en: TMDB user score
+de: TMDB-Nutzerwertung
+en: Tomatometer (critics)
+de: Tomatometer (Kritiker)
+en: Metascore (critics)
+de: Metascore (Kritiker)
+en: AZonne classic
+de: AZonne classic
+en: The app as it ships: poster hero card, portrait rows, bottom tabs.
+de: Die App im Originalzustand: Poster-Banner, Reihen im Hochformat, Tabs unten.
+en: Netflix-style
+de: Netflix-Stil
+en: Big billboard, bold rows of sharp portrait posters, tall top-10 numerals, red on black, square Play.
+de: Großes Banner, kräftige Reihen mit scharfen Hochformat-Postern, hohe Top-10-Ziffern, Rot auf Schwarz, eckiger Abspielen-Knopf.
+en: Prime Video-style
+de: Prime-Video-Stil
+en: Tabs across the top, a wide carousel, landscape cards, blue accents and a top-10 ribbon.
+de: Tabs oben, ein breites Karussell, Karten im Querformat, blaue Akzente und ein Top-10-Band.
+en: Apple TV-style
+de: Apple-TV-Stil
+en: Edge-to-edge moving hero, Up Next first, tall theatrical posters, large titles and a floating glass tab bar.
+de: Bewegtes Banner über die ganze Breite, „Als Nächstes“ zuerst, hohe Kinoposter, große Titel und eine schwebende Glas-Tableiste.
+en: Disney+-style
+de: Disney+-Stil
+en: Navy wash, brand tiles under a wide carousel, small row titles, glowing poster cards and icon-only tabs.
+de: Marineblauer Verlauf, Marken-Kacheln unter einem breiten Karussell, kleine Reihentitel, leuchtende Posterkarten und Tabs nur mit Icons.
+en: Today
+de: Heute
+en: Today’s recap
+de: Dein Rückblick für heute
+en: This week
+de: Diese Woche
+en: This week’s recap
+de: Dein Wochenrückblick
+en: Related
+de: Ähnliche Titel
+en: Suggested
+de: Vorschläge
+en: Extras
+de: Extras
+en: Trailers
+de: Trailer
+en: More details
+de: Weitere Details
+en: About
+de: Info
+en: Cast & crew
+de: Besetzung & Crew
+en: Watchlist
+de: Merkliste
+en: Up Next
+de: Als Nächstes
+en: Watch together
+de: Gemeinsam schauen
+en: Find
+de: Suchen
+en: My Stuff
+de: Meine Inhalte
+en: Browse
+de: Entdecken
+en: Library
+de: Mediathek
+en: Profile
+de: Profil
+en: All categories
+de: Alle Kategorien
+en: Shows
+de: Serien
+en: TV shows
+de: Serien
+en: More
+de: Mehr
+en: Add-ons & sources
+de: Add-ons & Quellen
+en: Search shows, movies, add-ons…
+de: Serien, Filme, Add-ons suchen…
+en: Actors, titles, genres…
+de: Schauspieler, Titel, Genres…
+en: Shows, Movies, People and More
+de: Serien, Filme, Personen und mehr
+en: Search by title, character, or genre
+de: Nach Titel, Figur oder Genre suchen
+en: Recommended TV shows & movies
+de: Empfohlene Serien & Filme
+en: Top searches
+de: Top-Suchen
+en: Browse movies
+de: Filme entdecken
+en: Browse TV shows
+de: Serien entdecken
+en: Playback
+de: Wiedergabe
+en: When subtitles turn on
+de: Wann Untertitel erscheinen
+en: Off, unless the audio isn't in the app language; then in the app language, or English
+de: Aus, außer der Ton ist nicht in der App-Sprache; dann in der App-Sprache oder Englisch
+en: Player
+de: Player
+en: Account
+de: Konto
+en: Start page
+de: Startseite
+en: Accent color
+de: Akzentfarbe
+en: Poster quality
+de: Posterqualität
+en: Auto-play, quality, audio and subtitles
+de: Autoplay, Qualität, Ton und Untertitel
+en: Sources & add-ons
+de: Quellen & Add-ons
+en: Which sources Play may use and how long it waits
+de: Welche Quellen „Abspielen“ nutzt und wie lange es wartet
+en: Wi-Fi only, upload, seeding and cache
+de: Nur WLAN, Upload, Seeding und Cache
+en: Downloads
+de: Downloads
+en: Image cache
+de: Bildercache
+en: App language, then English
+de: App-Sprache, dann Englisch
+en: Waiting
+de: Warten
+en: Text filters across the top of Home, a wide carousel, landscape cards, blue accents and a top-10 ribbon.
+de: Textfilter oben auf der Startseite, ein breites Karussell, Querformat-Karten, blaue Akzente und ein Top-10-Band.
+en: Streaming-app designs
+de: Designs im Stil der Streaming-Apps
+en: Each preset redone in depth: its own tab bar, home header and scrolling, cards (add-on titles too), details, search, library, add-ons screens, source chooser, player accents, settings, dialogs, sheets and snackbars.
+de: Jedes Design von Grund auf neu: eigene Tab-Leiste, eigener Startseiten-Kopf und eigenes Scrollen, Karten (auch für Add-on-Titel), Details, Suche, Mediathek, Add-on-Seiten, Quellenauswahl, Player-Akzente, Einstellungen, Dialoge, Sheets und Hinweise.
+en: Language-aware playback
+de: Wiedergabe nach Sprache
+en: Play prefers streams in the app language, then English; subtitles stay off unless the audio isn\'t in the app language. Every player opens full screen.
+de: „Abspielen“ bevorzugt Streams in der App-Sprache, dann Englisch; Untertitel bleiben aus, außer der Ton ist nicht in der App-Sprache. Jeder Player startet im Vollbild.
+en: The whole app in German, switchable without a restart.
+de: Die ganze App auf Deutsch, ohne Neustart umschaltbar.
+en: Simpler settings
+de: Einfachere Einstellungen
+en: Grouped into Account, Appearance, Playback, Sources & add-ons, Torrent, Downloads, Storage and About; duplicate settings removed, your choices carried over.
+de: Gruppiert in Konto, Darstellung, Wiedergabe, Quellen & Add-ons, Torrent, Downloads, Speicher und Info; doppelte Einstellungen entfernt, deine Auswahl übernommen.
+en: Streaming
+de: Streaming
+en: Year
+de: Jahr
+en: Genres
+de: Genres
+en: Languages
+de: Sprachen
+en: Countries
+de: Länder
+en: Your look
+de: Dein Look
+en: Required
+de: Erforderlich
+en: Optional
+de: Optional
+en: Version
+de: Version
+en: Language and app mode
+de: Sprache und App-Modus
+en: Source order, waiting time and TMDB proxy
+de: Reihenfolge, Wartezeit und TMDB-Proxy
+en: Torrents, Wi-Fi only and cache
+de: Torrents, nur WLAN und Cache
+en: Player per design
+de: Player je Design
+en: The player controls are laid out like each app: Netflix\'s labelled action row, Prime Video\'s X-Ray facts on pause, Apple TV\'s glass panel and Disney+\'s ringed play button, with the time left.
+de: Die Player-Steuerung ist wie in der jeweiligen App aufgebaut: die beschriftete Leiste von Netflix, X-Ray-Infos beim Pausieren wie bei Prime Video, das Glas-Panel von Apple TV und der umrandete Play-Button von Disney+, mit Restzeit.
+en: Screens per design
+de: Seiten je Design
+en: The source chooser, Discover and the add-on manager and setup are drawn as each app\'s own sheets, browse and settings pages.
+de: Quellenauswahl, „Entdecken“ sowie Add-on-Verwaltung und -Einrichtung sehen aus wie die Sheets, Stöbern- und Einstellungsseiten der jeweiligen App.
+en: Streaming services row
+de: Reihe der Streamingdienste
+en: Services shown as monogram tiles instead of brand logos.
+de: Dienste als Monogramm-Kacheln statt Markenlogos.
+en: TV settings and fixes
+de: TV-Einstellungen und Korrekturen
+en: TV settings grouped as on phones, the doubled Torrent streaming heading removed, German labels fitted on narrow phones.
+de: TV-Einstellungen wie auf dem Handy gruppiert, doppelte Überschrift „Torrent-Streaming“ entfernt, deutsche Beschriftungen passen auf schmale Handys.
+en: Off for English or German audio. Other languages (e.g. Japanese anime): German, else English
+de: Aus bei englischem oder deutschem Ton. Andere Sprachen (z. B. japanische Anime): Deutsch, sonst Englisch
+en: Track {0}
+de: Spur {0}
+en: Audio
+de: Audio
+en: Selected
+de: Ausgewählt
+en: Upgrade to better source automatically
+de: Automatisch auf bessere Quelle wechseln
+en: Starts the built-in stream at once, then switches to a better torrent in the same language when it is ready
+de: Startet sofort den eingebauten Stream und wechselt zu einem besseren Torrent in derselben Sprache, sobald er bereit ist
+en: At most {0} s; plays sooner once a good match in your language is in
+de: Höchstens {0} s; startet früher, sobald ein guter Treffer in deiner Sprache da ist
+en: Resume cache
+de: Fortsetzen-Cache
+en: Continue Watching from the last source
+de: „Weiterschauen“ mit der letzten Quelle
+en: Torrent too slow, back to {0}
+de: Torrent zu langsam, zurück zu {0}
+en: Upgraded to {0}
+de: Auf {0} verbessert
+en: {0} d ago
+de: vor {0} T.
+en: {0} h ago
+de: vor {0} Std.
+en: Just now
+de: Gerade eben
+en: {0} of {1} used · {2} free on this phone
+de: {0} von {1} belegt · {2} frei auf diesem Handy
+en: {0} of {1} used
+de: {0} von {1} belegt
+en: Continue Watching
+de: Weiterschauen
+en: Resume from the last source
+de: Mit der letzten Quelle fortsetzen
+en: Titles watched in the last 8 days play the same stream again, torrents straight from storage
+de: Titel, die du in den letzten 8 Tagen geschaut hast, spielen denselben Stream wieder ab, Torrents direkt aus dem Speicher
+en: Up to {0} now: 2 GB always stay free
+de: Derzeit bis zu {0}: 2 GB bleiben immer frei
+en: Nothing is reserved; it fills as you watch
+de: Nichts wird vorab reserviert; er füllt sich, während du schaust
+en: In use
+de: Belegt
+en: Kept titles
+de: Behaltene Titel
+en: Nothing kept yet
+de: Noch nichts behalten
+en: A title is kept after more than 60 s of watching and leaves when it is over 90 % watched or 8 days old
+de: Ein Titel wird behalten, wenn du ihn länger als 60 s schaust, und entfernt, sobald er zu über 90 % geschaut oder 8 Tage alt ist
+en: {0} % watched
+de: {0} % geschaut
+en: Remove
+de: Entfernen
+en: Clear resume cache
+de: Fortsetzen-Cache leeren
+en: Off for English or German audio. Other languages (e.g. Japanese anime): the app language, else English or German
+de: Aus bei englischem oder deutschem Ton. Andere Sprachen (z. B. japanische Anime): in der App-Sprache, sonst Englisch oder Deutsch
+en: Mini player
+de: Mini-Player
+en: Swipe down on the full-screen video to keep watching in a small window while you browse
+de: Wisch auf dem Vollbild-Video nach unten, um in einem kleinen Fenster weiterzuschauen, während du stöberst
+en: Play prefers streams in the app language, then English, also when it moves to a better source. Every player opens full screen.
+de: „Abspielen“ bevorzugt Streams in der App-Sprache, dann Englisch, auch beim Wechsel auf eine bessere Quelle. Jeder Player startet im Vollbild.
+en: Audio language
+de: Tonsprache
+en: Pick the audio track in the player. It starts in the app language, else English, for torrents (MKV, MP4) and HLS streams alike.
+de: Wähle die Tonspur im Player. Sie startet in der App-Sprache, sonst Englisch, bei Torrents (MKV, MP4) wie bei HLS-Streams.
+en: Built-in first, then better
+de: Erst eingebaut, dann besser
+en: Play starts the built-in AZonne stream at once, then moves at the same spot to a better torrent in the same language once enough of it is downloaded, keeping audio and subtitles. If the torrent slows down, the built-in stream takes over again.
+de: „Abspielen“ startet sofort den eingebauten AZonne-Stream und wechselt an derselben Stelle zu einem besseren Torrent in derselben Sprache, sobald genug davon geladen ist; Ton und Untertitel bleiben. Wird der Torrent langsamer, übernimmt wieder der eingebaute Stream.
+en: Subtitles by audio
+de: Untertitel nach Tonsprache
+en: Subtitles stay off for English or German audio. For other languages (e.g. Japanese anime) they turn on in the app language, else English or German.
+de: Bei englischem oder deutschem Ton bleiben Untertitel aus. Bei anderen Sprachen (z. B. japanische Anime) gehen sie in der App-Sprache an, sonst Englisch oder Deutsch.
+en: Swipe down on the full-screen video to keep watching in a small window while you browse. Drag it to a corner, tap it to go back, swipe it away or tap X to close.
+de: Wisch auf dem Vollbild-Video nach unten, um in einem kleinen Fenster weiterzuschauen, während du stöberst. Zieh es in eine Ecke, tippe es an, um zurückzukehren, wisch es weg oder tippe auf X zum Schließen.
+en: Continue Watching under 8 days old plays the same source again, torrents straight from storage. Up to 50 GB (adjustable in Storage), nothing reserved, 2 GB always stay free.
+de: „Weiterschauen“ unter 8 Tagen spielt dieselbe Quelle erneut ab, Torrents direkt aus dem Speicher. Bis zu 50 GB (einstellbar unter Speicher), nichts wird vorab reserviert, 2 GB bleiben immer frei.
+en: Faster search
+de: Schnellere Suche
+en: All sources are asked at once with shorter deadlines, and Play decides as soon as a good stream in your language is in.
+de: Alle Quellen werden gleichzeitig mit kürzeren Fristen gefragt, und „Abspielen“ entscheidet, sobald ein guter Stream in deiner Sprache da ist.
+en: Language switch
+de: Sprachwechsel
+en: Changing the app language updates every screen at once.
+de: Ein Wechsel der App-Sprache aktualisiert sofort jede Seite.
+en: Play all
+de: Alle abspielen
+en: Play {0}
+de: {0} abspielen
+en: Up next
+de: Als Nächstes
+en: Now: {0}
+de: Jetzt: {0}
+en: Nothing else is queued.
+de: Sonst ist nichts in der Warteschlange.
+en: Plays next
+de: Läuft als Nächstes
+en: Remove from queue
+de: Aus der Warteschlange entfernen
+en: Up next in {0}
+de: Als Nächstes in {0}
+en: Skipped "{0}": no playable source.
+de: „{0}“ übersprungen: keine abspielbare Quelle.
+en: Audio tracks in this stream
+de: Tonspuren dieses Streams
+en: Reading the audio tracks…
+de: Tonspuren werden gelesen…
+en: This stream does not list its audio tracks; it plays its own default.
+de: Dieser Stream nennt seine Tonspuren nicht; er spielt seine Standardspur.
+en: This stream has only one audio track.
+de: Dieser Stream hat nur eine Tonspur.
+en: Other languages
+de: Andere Sprachen
+en: Audio language for this title, remembered
+de: Audiosprache für diesen Titel, wird gemerkt
+en: All sources
+de: Alle Quellen
+en: Language
+de: Sprache
+en: Audio tracks in this file
+de: Tonspuren in dieser Datei
+en: Can\'t be played on this device
+de: Auf diesem Gerät nicht abspielbar
+en: Greyed-out tracks use a format this device cannot decode.
+de: Ausgegraute Tonspuren haben ein Format, das dieses Gerät nicht decodieren kann.
+en: Other language sources
+de: Quellen in anderen Sprachen
+en: Language button
+de: Sprach-Taste
+en: The player has its own Language sheet in every design: the audio tracks, plus the best source in each other language, which plays from the same spot. Auto-play keeps to the app language, then English, also with few seeders.
+de: Der Player hat in jedem Design ein eigenes Sprach-Menü: die Tonspuren und die beste Quelle in jeder anderen Sprache, die an derselben Stelle weiterläuft. Die automatische Wiedergabe bleibt bei der App-Sprache, dann Englisch, auch bei wenigen Seedern.
+en: Play all
+de: Alle abspielen
+en: Playlists and add-on catalogs can be played one title after another; titles without a playable stream are skipped.
+de: Playlists und Add-on-Kataloge lassen sich Titel für Titel abspielen; Titel ohne abspielbaren Stream werden übersprungen.
+en: Decimal comma
+de: Dezimalkomma
+en: Numbers such as ratings and sizes use a decimal comma in German.
+de: Zahlen wie Bewertungen und Größen haben auf Deutsch ein Dezimalkomma.
+en: Audio tracks in the file
+de: Tonspuren in der Datei
+en: Torrents with several languages in one file list every audio track by language, format and channels (e.g. German, Dolby Digital 5.1) and switch at once at the same spot. Dolby Digital, Dolby Digital Plus, DTS and TrueHD play through a built-in FFmpeg decoder; a track the device still cannot play is greyed out. Your pick is kept for the whole series.
+de: Torrents mit mehreren Sprachen in einer Datei zeigen jede Tonspur mit Sprache, Format und Kanälen (z. B. Deutsch, Dolby Digital 5.1) und wechseln sofort an derselben Stelle. Dolby Digital, Dolby Digital Plus, DTS und TrueHD laufen über einen eingebauten FFmpeg-Decoder; eine Spur, die das Gerät trotzdem nicht abspielen kann, ist ausgegraut. Deine Wahl gilt für die ganze Serie.

@@ -32,7 +32,7 @@ a confirmed reproduction on this Philips model or firmware. If audio and
 playback position also fail, investigate the source, network, DRM and decoder
 errors separately.
 
-`FlixQuestApplication.attachBaseContext` installs a custom shared Flutter loader
+`AZonneApplication.attachBaseContext` installs a custom shared Flutter loader
 on every Android TV: Android reports television mode or the Leanback feature.
 There are no manufacturer, model or Android version filters. This avoids a
 growing device allowlist for GPU/firmware-specific failures. Phones and tablets
@@ -67,7 +67,7 @@ frame sampling; it is not the primary fix for the Impeller rendering issue.
 ## Validation with an affected TV owner
 
 1. Install a newly built APK and force-stop/relaunch the app. Verify the startup
-   log from `FlixQuestRenderer` says `policy=skia`, then check Flutter's own
+   log from `AZonneRenderer` says `policy=skia`, then check Flutter's own
    startup backend log (it should no longer select Impeller). The policy log
    records intended selection; the engine log and device test establish the
    actual result. Collect manufacturer, brand and model from this log when
@@ -88,7 +88,7 @@ Capture renderer selection on a cold launch:
 
 ```sh
 adb shell am force-stop dev.beamlak.flixquest_v2
-adb logcat -v time -s FlixQuestRenderer:I flutter:I '*:S'
+adb logcat -v time -s AZonneRenderer:I flutter:I '*:S'
 ```
 
 Open the app manually after starting the capture. If video is still missing,

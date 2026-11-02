@@ -9,31 +9,6 @@ refreshing them over the network. A slow refresh therefore keeps the cached ad
 selection usable for the first playback attempt. A fresh install still uses
 the disabled ad defaults until its first successful fetch.
 
-## Users, billing and wallet backend
-
-| Parameter | Firebase type | Default | Purpose |
-| --- | --- | --- | --- |
-| `laravel_api_url` | String | Empty (use bundled `LARAVEL_API_URL`) | Base URL for users, auth, billing, wallet, sync, devices and other Laravel APIs. For example, `https://backend.example.com` or `https://backend.example.com/api/v1/`. |
-
-Every launch initially uses `LARAVEL_API_URL` from `.env` (or its existing
-`--dart-define` override). A separate Firebase controller starts in the
-background, applies an activated cached URL if available, then fetches fresh
-values and listens for real-time updates. Backend discovery runs in all build
-modes, independently of migration flags and Laravel's `config_source`, so an
-unreachable bundled backend does not prevent discovery of its replacement.
-Failed fetches retry and recover on connectivity changes or app resume.
-
-The URL automatically ends in `/api/v1/`. A valid update changes subsequent
-requests on the shared client without restarting the app or signing out.
-Existing requests continue with the URL they started with. Authentication is
-scoped to the current backend, and both bundled and newly selected backend
-hosts retain TLS certificate verification. Invalid URLs (including credentials,
-query strings or fragments) retain the current working URL. Publishing an empty
-value or removing the parameter restores the bundled URL after activation.
-
-This parameter is separate from `flixquest_api_url_v2` and
-`flixquest_api_instances`, which configure the scraper/streaming service.
-
 ## Feature toggles
 
 | Parameter | Firebase type | Default | Purpose |
@@ -83,28 +58,20 @@ splash remains bundled because it appears before Firebase initializes.
 | --- | --- | --- | --- |
 | `tmdb_api_key` | String | Empty | TMDB API key override. When non-empty, overrides the local `.env` key at runtime. Falls back to `.env` when empty, unpublished, or offline. |
 | `tmdb_proxy` | String | Empty | Optional reverse proxy URL prefix for TMDB image and metadata requests. |
-| `flixquest_api_instances` | String | Empty | JSON array or `{"instances": [...]}` defining load-balanced FlixQuest scraper endpoints. |
+| `flixquest_api_instances` | String | Empty | JSON array or `{"instances": [...]}` defining load-balanced AZonne scraper endpoints. |
 | `flixquest_api_url_v2` | String | Empty | Legacy single fallback URL for the scraper API. |
 
 ## Telegram channel prompt
 
 | Parameter | Firebase type | Default | Purpose |
 | --- | --- | --- | --- |
-| `telegram_channel_url` | String | Empty | The channel users are invited to join from Home, e.g. `https://t.me/flixquestapp`. Empty, unpublished or not an `http(s)`/`tg:` link turns the invite off. |
+| `telegram_channel_url` | String | Empty | The channel phone users are invited to join from Home, e.g. `https://t.me/flixquestapp`. Empty, unpublished or not an `http(s)`/`tg:` link turns the invite off. |
 
-On phones, tablets and Android TV, Home shows the invite two seconds
-after it is on screen, at most once a launch. It waits while another page is
-covering Home. **Don't show again** hides it for 14 days; closing it only
-skips this launch. Publish an empty value to stop the invite everywhere.
-
-On phones and tablets, **Join channel** opens the link outside the app. A
-successful launch stops the invite for good, until a different link is
-published.
-
-On Android TV, the invite renders the configured link as a QR code for viewers
-to scan with their phone, with remote-operable **Close** and **Don't show again**
-buttons. Scanning cannot confirm membership, so it does not mark the channel as
-joined. Closing or pressing Back restores focus to Home.
+On phones and tablets (never Android TV), Home shows the invite two seconds
+after it is on screen, at most once a launch. **Join channel** opens the link
+outside the app and stops the invite for good, until a different link is
+published. **Don't show again** hides it for 14 days. Closing it only skips
+this launch. Publish an empty value to stop the invite everywhere.
 
 ## App updates
 
@@ -119,18 +86,13 @@ joined. Closing or pressing Back restores focus to Home.
 
 A device that fetched a mandatory update stays blocked offline, since the last
 activated values are kept. A device that launches offline before learning of
-it retries the fetch at most three times (after 15 s, 30 s and 60 s). A known
-disconnection pauses retries until connectivity returns. Reconnection or app
-resume can start a new retry burst after a failure, with a one-minute cooldown
-between recovery attempts. Retries stop while the app is in the background.
-Normal production fetches use a 30-minute minimum interval; debug builds use zero.
-The real-time listener still receives published updates independently of that
-interval. Once the required update configuration arrives, the update page appears
-over whatever page is open.
+it retries the fetch (after 15 s, doubling up to every 5 minutes, and at once
+when the app returns to the foreground), so the update page appears as soon as
+it is back online, over whatever page is open.
 
 ## Ad networks at a glance
 
-FlixQuest serves three ad formats, and each one picks its network with its own
+AZonne serves three ad formats, and each one picks its network with its own
 selector. Every network keeps its codes in its own catalog and has its own
 switch, so both catalogs can stay published and swapping providers is a change
 of the selector alone. A selector value of `none`, or any unknown value, turns
@@ -144,10 +106,7 @@ the format off. Selectors are case-insensitive and apply while the app runs.
 
 Monetag serves only the stream-found popup: `playback_popunder_network=monetag` with `monetag_playback_enabled` and `monetag_playback_ads`. See [Monetag popup](#monetag-popup).
 
-ExoClick banners use `banner_ad_network=exoclick`, `exoclick_banner_enabled`,
-`exoclick_tv_enabled` and `exoclick_banners`. See [ExoClick banners](#exoclick-banners).
-`banner_ad_network_overrides` can migrate individual slots between networks.
-ExoClick also serves the stream-found popup through `exoclick_playback_enabled` and
+ExoClick serves the stream-found popup through `exoclick_playback_enabled` and
 `exoclick_playback_ads`, selected by `playback_popunder_network=exoclick`. See
 [ExoClick popup](#exoclick-popup). Its video pre-roll uses
 `vast_preroll.exoclick`. The pre-roll selector also takes a priority list such
@@ -171,67 +130,19 @@ named after the enum value.
 
 | Parameter | Firebase type | Default | Purpose |
 | --- | --- | --- | --- |
-| `banner_ad_network` | String | `adsterra` | Which network's WebView banners fill the slots: `adsterra`, `clickadu` or `exoclick`. `none` hides all banners including hosted announcements and overrides. Published legacy values `native`, `unity`, and `startio` select Adsterra, but cannot enable requests without its switch and valid codes. Unknown values show no network banner but keep hosted announcements. |
-| `banner_ad_network_test` | String | empty | Dev-flavor-only selector for real banner testing: `adsterra`, `clickadu`, `exoclick`, or `none`. Applies to dev debug/profile/release builds. Prod and unflavored builds ignore it. A valid value locally replaces the normal selector and slot overrides, locally enables the selected network (including TV), and hides hosted announcements. Empty/unknown values restore normal behavior. Uses the existing real network catalog. |
-| `banner_ad_network_overrides` | String (JSON) | `{}` | Optional slot-to-network mapping, e.g. `{"downloads":"exoclick","movie_detail":"adsterra","bookmarks":"none"}`. Unlisted slots use the global selector. An override of `none` or an unknown value hides only that slot's network ad. TV uses explicit `_tv` slot names. Each selected network still requires its own enabled switch. |
+| `banner_ad_network` | String | `adsterra` | Which network's WebView banners fill the slots: `adsterra` or `clickadu`. `none` hides all banners including hosted announcements. Published legacy values `native`, `unity`, and `startio` select Adsterra, but cannot enable requests without its switch and valid codes. Unknown values show no network banner but keep hosted announcements. |
 | `adsterra_banner_enabled` | Boolean | `false` | Adsterra banner switch. Must be explicitly enabled remotely; no demo ads or hardcoded publisher codes ship in the app. |
 | `adsterra_tv_enabled` | Boolean | `false` | Additional gate for Android TV; the global switch must also be on. TV placements use `_tv` names and TV-specific defaults. |
 | `adsterra_banners` | String (JSON) | `{"units":{},"defaults":{},"placements":{}}` | Central catalog of banner codes, sizes, default variants and placement overrides. See below. |
 | `clickadu_banner_enabled` | Boolean | `false` | Clickadu banner switch. Must be published remotely. |
 | `clickadu_tv_enabled` | Boolean | `false` | Android TV gate for Clickadu banners, like `adsterra_tv_enabled`. |
 | `clickadu_banners` | String (JSON) | `{"units":{},"defaults":{},"placements":{}}` | Clickadu's catalog: the same `units` / `defaults` / `placements` schema as Adsterra's, with Clickadu unit fields. See [Clickadu banners](#clickadu-banners). |
-| `exoclick_banner_enabled` | Boolean | `false` | ExoClick banner switch; must be explicitly published remotely. |
-| `exoclick_tv_enabled` | Boolean | `false` | Additional Android TV gate for ExoClick banners. |
-| `exoclick_banners` | String (JSON) | `{"units":{},"defaults":{},"placements":{}}` | ExoClick Mobile Banner and web Banner zones in the shared catalog schema. See [ExoClick banners](#exoclick-banners). |
 | `hosted_banner_mode` | String | `stack` | How `/ads` announcements share a slot with the network banner. `stack`: hosted above the network banner. `priority`: an eligible hosted banner takes the slot and the network banner loads only where no hosted ad exists. `off`: show only the network banner. Unknown values use `stack`. |
 | `banners` | String (JSON) | `{"banners":[]}` | Existing per-announcement overrides for `/ads`, keyed by `key` (`enabled`, `placements`, `shape`, `width`, `height`, `aspectRatio`). Separate from the network catalogs. |
 
-### Test real banners in development
-
-Publish `banner_ad_network_test=exoclick` and the real
-[exoclick_banners.json](exoclick_banners.json) catalog as `exoclick_banners`.
-Run the **dev flavor** (`flutter run --flavor dev`); the next Remote Config
-activation selects ExoClick locally, including TV placements. The same behavior
-applies to `flutter run --flavor dev --profile` and
-`flutter run --flavor dev --release`. The selected network's
-banner and TV switches do not need to be enabled in Firebase. The app still
-honors valid codes, available slot dimensions, and unit/placement enable flags.
-
-While the test selector is active, dev builds ignore production slot network
-overrides and hide hosted announcements so they cannot mask the test banners.
-`banner_ad_network_test=none` hides all banners in the dev flavor. Set the value to
-empty to restore the production selector, slot overrides, hosted mode and
-network switches on the next activation. Unknown values also use normal
-behavior. You can switch between `adsterra`, `clickadu` and `exoclick`.
-
-**The prod flavor always uses production banner settings**, including prod
-debug builds, even when the test value is published. Unflavored and unknown
-flavors also use production settings. `prod` is the default in `pubspec.yaml`,
-so plain `flutter run` and `flutter build apk --release` use production settings.
-Leave `banner_ad_network`,
-`banner_ad_network_overrides` and production enable switches unchanged when
-testing. The test selector uses the same real catalogs: edits to a catalog
-still apply wherever that catalog is selected. This is a development network
-override, not a source of sandbox creatives. Playback popups and VAST selectors
-remain independent.
-
-Android's `dev` and `prod` flavors reuse the existing package ID
-`dev.beamlak.flixquest_v2` and its Firebase registration. The launcher label is
-`FlixQuest Dev` for dev and `FlixQuest` for prod. They share an install slot and
-cannot be installed side by side; replacing an installed APK also requires a
-compatible signing certificate. A separate dev package would require its own
-Firebase Android registration and Google services configuration.
-
-To verify both paths locally:
-
-```bash
-flutter test --flavor prod test/banner_ads_config_test.dart
-flutter test --flavor dev test/banner_ads_config_test.dart
-```
-
 ### Activate Adsterra banners
 
-**Ready-to-publish catalog:** [adsterra_banners.json](adsterra_banners.json) contains the six active banner codes read from the FlixQuest publisher dashboard. Publish its contents as `adsterra_banners`; TV reuses the corresponding size codes until separate TV units are generated. The blank example remains available for other publisher accounts.
+**Ready-to-publish catalog:** [adsterra_banners.json](adsterra_banners.json) contains the six active banner codes read from the AZonne publisher dashboard. Publish its contents as `adsterra_banners`; TV reuses the corresponding size codes until separate TV units are generated. The blank example remains available for other publisher accounts.
 
 1. Generate banner codes in the Adsterra publisher dashboard, using the sizes you want. Each size needs its matching code; changing dimensions does not turn one ad unit into a different size.
 2. Copy [adsterra_banners.example.json](adsterra_banners.example.json). For each unit you intend to use, fill `key` from the generated `atOptions.key`, and `script_url` with the exact HTTPS script URL from the generated code (the URL does not have to end in `invoke.js`). Empty units remain inactive. Protocol-relative URLs (`//...`) must be written as `https://...`.
@@ -331,80 +242,9 @@ approved for. A desktop test page on `localhost` loaded `bn.js` but got no
 creative, so confirm with Clickadu that the spot accepts in-app WebView
 traffic.
 
-### ExoClick banners
-
-**Ready-to-publish catalog:** [exoclick_banners.json](exoclick_banners.json)
-contains three Mobile Banner zones and five web Banner zones created for
-FlixQuest. It maps every current Adsterra slot to ExoClick, with 300x100
-standard banners (300x50 when height is constrained), 300x250 rectangles,
-728x90 leaderboards on wide surfaces, and 900x250 on wide Home hero slots.
-The 300x500 and 160x600 units are available for explicit placement experiments.
-[banner_ad_network_overrides.example.json](banner_ad_network_overrides.example.json)
-is a small rollout mapping for Home All hero, Downloads and Movie Detail.
-
-Mobile Banner and web Banner zones share the same `ExoclickBannerUnit` and
-`NetworkBannerWidget` used by the common banner slot. Web Banner here means
-ExoClick's zone type: these creatives render inside the Android/iOS app's
-WebViews, including Android TV when enabled. It does not enable Flutter Web,
-which the existing banner renderer does not support.
-
-The [ExoClick asynchronous tag](https://www.exoclick.com/get-faster-banner-ad-load-times-with-asynchronous-tags/?id=83006&snippet=a58d732f8e)
-contains an `ad-provider.js` script, an `<ins>` with a CSS class and
-`data-zoneid`, and an `AdProvider` serve call. Copy the exact generated
-`script_url`, `class_name` and `zone_id`; each size needs its own dashboard
-zone. Never reuse a zone ID with different dimensions. The catalog accepts
-the mobile sizes `300x50`, `300x100`, `300x250` and web sizes `160x600`,
-`300x250`, `300x500`, `728x90`, `900x250` shown in the dashboard.
-
-| Field | Where | Rules |
-| --- | --- | --- |
-| `script_url` | Catalog or unit | Exact HTTPS `src` from the asynchronous tag. Unit value overrides the catalog. |
-| `class_name` | Catalog or unit | Exact class on the generated `<ins>`, e.g. `eas6a97888e10`; one CSS class token. Unit value overrides the catalog. |
-| `zone_id` | Unit | Positive digits, string or integer, from `data-zoneid`. |
-| `size` | Unit | Exact `WxH` used when creating that zone. |
-| `enabled` | Unit, optional | `false` removes that unit from selection. |
-| `min_width` | Unit, optional | Minimum available slot width in logical pixels (integer 0–10000; default 0). The supplied web 300x250 unit uses 600, allowing the mobile 300x250 unit to serve narrower slots. This changes eligibility, not the creative dimensions. |
-
-`defaults` and `placements` use the same ordered size selection as the other
-networks. The first valid size that fits the available width **and** height
-wins; this is a size preference, not an ad auction or a no-fill waterfall.
-An empty zone collapses after 20 seconds without requesting another network.
-The provider script loading alone does not mark a zone filled.
-
-Publish the completed catalog as `exoclick_banners`, then publish
-`exoclick_banner_enabled=true`. For a full replacement use
-`banner_ad_network=exoclick`. To migrate one slot at a time, keep
-`banner_ad_network=adsterra` and publish, for example:
-
-```json
-{
-  "home_all_hero": "exoclick",
-  "downloads": "exoclick",
-  "movie_detail": "exoclick"
-}
-```
-
-Use that JSON as `banner_ad_network_overrides`. Removing an entry restores
-the global network for that slot. Switching to `banner_ad_network=none`
-removes all banners even when overrides exist. Keep the Adsterra and Clickadu
-catalogs published to make switching back immediate. To use TV slots, also
-publish `exoclick_tv_enabled=true`; a phone override never applies to TV.
-
-For revenue experiments, compare 300x50 versus 300x100 in standard slots,
-300x250 versus 300x500 in suitable scrolling slots, and 728x90 or 900x250 on
-wide surfaces. Keep tall/large formats in explicit placements so a global
-default does not enlarge every slot. A 160x600 zone can be selected explicitly
-where vertical space permits; the app does not add a new sidebar slot.
-Responsive Display Ads remain enabled in the generated dashboard zones to
-allow additional eligible creatives. Larger formats do not guarantee higher
-earnings; compare revenue per session and retention alongside fill and eCPM.
-Dashboard auto-refresh, if enabled, is controlled by ExoClick; the app does
-not add its own refresh timer. Verify actual WebView fill and reporting on a
-device before rolling out the new selector.
-
 ### Loading and clicks
 
-The banner WebView loads a minimal local HTML document with the network's generated code, JavaScript enabled, an `AD` label, and the exact unit dimensions. Adsterra, Clickadu and ExoClick banners share this view. The local document uses `https://appassets.androidplatform.net/adsterra/` as its HTTPS base URL, giving it an isolated app-content origin where `document.cookie` and storage work. Loading without a base URL creates an opaque origin and makes cookie-dependent scripts fail. This URL is not fetched and does not adopt the ad server or publisher website's origin. Ads use the system WebView user agent with the `; wv` marker removed on Android before the banner document loads. Script load/runtime errors, main-document failures, or a script that fails to load within 20 seconds collapse the slot without blocking browsing or playback.
+The banner WebView loads a minimal local HTML document with the network's generated code, JavaScript enabled, an `AD` label, and the exact unit dimensions. Adsterra and Clickadu banners share this view. The local document uses `https://appassets.androidplatform.net/adsterra/` as its HTTPS base URL, giving it an isolated app-content origin where `document.cookie` and storage work. Loading without a base URL creates an opaque origin and makes cookie-dependent scripts fail. This URL is not fetched and does not adopt the ad server or publisher website's origin. Ads use the actual system WebView user agent. Script load/runtime errors, main-document failures, or a script that fails to load within 20 seconds collapse the slot without blocking browsing or playback.
 
 HTTP(S) offer navigation opens the external browser only following a recent pointer interaction on a phone/tablet. Programmatic main-frame redirects and non-web schemes are blocked; iframe resource navigation stays in the WebView. There are no forced clicks or Smartlink countdowns. Confirm the WebView inventory with Adsterra before publishing real codes, and use Adsterra's reporting to verify monetization; a script-load signal is not a billable-impression callback.
 
@@ -658,45 +498,15 @@ effect type is `confetti`.
 Effects are vector shapes drawn by Flutter; no image assets or downloads are
 required. They ignore pointer input, stop while the app is backgrounded, and
 are automatically hidden when the operating system requests reduced motion.
-They run on Android TV as well as phones and tablets, using the same per-theme
-configuration in the `occasional_theme` Remote Config String. Android TV's
-Settings → Appearance → Seasonal effects switch is available when
-`allow_user_effects_toggle` is true and effects are enabled in the catalog.
 
 | Field | Type | Default | Valid values / limits |
 | --- | --- | --- | --- |
 | `enabled` | Boolean | `false` | Per-theme effect switch. |
 | `type` | String | Theme preset | `none`, `snow`, `confetti`, `fireworks`, `petals`, `candy_eggs`, `adey_flowers`, `hearts`, `stars`, `bats`, `sparkles` |
-| `density` | Integer | `28` | Number of particles; clamped to `4`–`80`; use `8`–`36` for TVs and phones. |
-| `speed` | Number | `1.0` | Animation speed multiplier; clamped to `0.2`–`3.0`. |
+| `density` | Integer | `28` | Clamped to `4`–`80`; use `8`–`36` for TVs and phones. |
+| `speed` | Number | `1.0` | Clamped to `0.2`–`3.0`. |
 | `opacity` | Number | `0.65` | Clamped to `0.1`–`1.0`. |
 | `colors` | Array of hex colors | Theme-aware colors | Optional, first eight valid colors are used. |
-| `tv_density` | Integer | Inherits `density` | Optional Android TV particle count, clamped to `4`–`80`. |
-| `tv_speed` | Number | Inherits `speed` | Optional Android TV animation speed, clamped to `0.2`–`3.0`. |
-| `tv_opacity` | Number | Inherits `opacity` | Optional Android TV opacity, clamped to `0.1`–`1.0`. |
-
-For lighter, slower confetti on Android TV, set the active theme's `effect`
-object to:
-
-```json
-"effect": {
-  "enabled": true,
-  "type": "confetti",
-  "density": 28,
-  "speed": 1.0,
-  "opacity": 0.65,
-  "tv_density": 12,
-  "tv_speed": 0.6,
-  "tv_opacity": 0.5
-}
-```
-
-`density` controls the particle count rather than a separate emission interval;
-`speed` changes how quickly they move and cycle. Phones and tablets use the
-shared fields; Android TV uses each `tv_` override when supplied. Missing,
-null, or invalid TV overrides inherit the corresponding shared value, so
-existing catalogs keep their behavior. Overrides are saved in the cached catalog
-and survive restarts. They apply to all effect types, including confetti and snow.
 
 To keep a seasonal palette/logo without animation:
 
@@ -715,7 +525,7 @@ To disable every effect immediately while preserving all seasonal themes:
 ```json
 {
   "id": "flixquest_anniversary",
-  "display_name": "FlixQuest Anniversary",
+  "display_name": "AZonne Anniversary",
   "enabled": true,
   "user_selectable": true,
   "priority": 500,
@@ -773,92 +583,6 @@ Legacy format does not expose user selection. Move to schema version 2 for
 overlaps, selection, priorities, and global effect controls.
 
 
-## Ad blocker check
-
-| Parameter | Firebase type | Default | Purpose |
-| --- | --- | --- | --- |
-| `ad_block_gate_enabled` | Boolean | `false` | Asks viewers to turn off their ad blocker when they press **Play** or **Download**. Browsing is never blocked. |
-
-Android apps have no browser extensions: ads are blocked through DNS, by
-Private DNS (AdGuard DNS, NextDNS), local VPN blockers (AdGuard, Blokada,
-RethinkDNS), hosts files (AdAway) or a network filter such as Pi-hole. When
-The app warms the checks while viewers browse, then Play or Download uses
-that result. Three layers run in parallel under a six-second background
-deadline:
-
-- **DNS:** `doubleclick.net`, `pagead2.googlesyndication.com`,
-  `ads.pubmatic.com`, plus the live banner catalogs (including slot overrides),
-  Adsterra placements, selected mobile/TV popup networks and enabled VAST tags.
-  Sinkholes (including IPv4-mapped IPv6) count only when a neutral DNS control
-  resolves normally. Failed ad lookups must fail again while an independent
-  public DNS resolver confirms an A or AAAA record. Cloudflare and Google are
-  queried in parallel; unreadable or negative replies do not override a
-  positive answer from another resolver.
-- **HTTPS:** HEAD requests to static `robots.txt` files on two independent
-  ad hosts. Both must repeatedly refuse, reset or close connections while two
-  independent non-ad controls respond normally. HTTP responses, including
-  404/405/5xx, prove connectivity; TLS errors, redirects and timeouts are
-  inconclusive. No publisher tag or smartlink is fetched.
-- **WebView:** an invisible, non-interactive system WebView loads local bait
-  elements and the same static HEAD probes. Healthy controls plus explicit
-  `ERR_BLOCKED_BY_CLIENT` errors, two selectively hidden bait elements, or
-  repeated failures on two ad hosts that native HTTPS can reach count as
-  filtering. Missing WebView support, malformed reports and a 4.5-second
-  timeout allow playback; the temporary view is removed after the check.
-
-Warmup never displays a prompt while browsing. On Play or Download, an already
-confirmed positive triggers the prompt without waiting for stalled checks.
-Inconclusive results let playback continue. Viewers with a blocker see **Turn off your
-ad blocker** with **I turned it off**, which checks again, and **Cancel**,
-which closes the loader. Finished results are reused for up to 30 seconds.
-Background/foreground lifecycle changes, connectivity changes, changed ad
-hosts or gate settings, and the retry button invalidate the result. This
-includes returning from system Private DNS settings. Concurrent callers and
-the loader share one pending scan rather than doing the full check twice.
-
-Play/Download has **zero foreground waiting** for an unfinished scan. Playback
-starts while the scan continues in the background. A pending result is never
-cached as a completed pass.
-
-Both `player.dart` and `live_player.dart` subscribe to accepted results. A late
-positive immediately forces native controller teardown, cancels next-episode
-or live-recovery work, removes fullscreen/menu routes and exits the player,
-then displays a localized playback-stopped message. This exit skips normal
-player-exit ads and feedback prompts. Results from an invalidated scan, a
-disabled gate, or a player that already left cannot interrupt other screens.
-Active players refresh the checks every 30 seconds after a completed scan,
-and on resume. Timeouts and inconclusive results do not stop playback. No
-real-device average or native teardown latency has been measured yet.
-
-When troubleshooting, publish `ad_block_gate_enabled = true` and confirm the
-phone has fetched and activated that value. `[AdBlockGate]` logs show whether
-the gate is disabled and the foreground wait in milliseconds; `[AdBlockDetector]`
-logs identify the blocked host or a timeout. Changing a Firebase value without
-the device receiving it does not enable the gate on that device.
-
-Detection is behavioral and best effort. It does not enumerate installed
-apps, label every VPN/Private DNS service a blocker, or guarantee detection
-of allowlisted probes, arbitrary custom block pages, modified clients, or
-filters that act only on a particular creative. Browser extensions that do
-not affect the app's WebView cannot affect or be identified by this check.
-
-Tests include the actual embedded JavaScript, Flutter WebView lifecycle
-tests, and real HTTP against `postman/simulations/ad-block-probes.sim.yaml`.
-Start it with `postman simulation run postman/simulations/ad-block-probes.sim.yaml
---port 4936 --output ndjson`, then run
-`FQ_AD_BLOCK_SIMULATION_URL=http://127.0.0.1:4936/probes .fvm/flutter_sdk/bin/flutter
-test test/ad_block_network_simulation_test.dart`. The mock models HEAD status,
-redirect and timeout behavior and Google's DNS JSON response schema. No
-published owner mock was used because the Postman CLI was signed out. Actual
-AdGuard/NextDNS/local-VPN testing on a device is still required for release.
-
-Each prompt sends the Mixpanel event `Ad Blocker Gate` with `Outcome`
-(`detected`, `cleared` or `cancelled`), `Action` (`play` or `download`) and
-`Television`. Events from viewers who keep their blocker on may never arrive,
-since many blockers also block Mixpanel.
-
-Publish `false` to withdraw the check immediately.
-
 ## Playback ads
 
 Playback ads are controlled separately from banners. Android/iOS phones and
@@ -878,14 +602,11 @@ the player).
 
 Copy [adsterra_playback_ads.json](adsterra_playback_ads.json) into the String
 parameter `adsterra_playback_ads`. It contains the Social Bar script and the
-Smartlink supplied for FlixQuest. Publish `adsterra_playback_enabled=true` to
+Smartlink supplied for AZonne. Publish `adsterra_playback_enabled=true` to
 enable configured stages. Each stage also requires its own `enabled=true`. The
-supplied catalog enables both stages. It opens the Smartlink in FlixQuest's
+supplied catalog enables both stages. It opens the Smartlink in AZonne's
 ad page on every stream-found attempt by default, with `psid=fqsmartpagev1`. It
-has no experiment. It also gives each popup trigger the same Smartlink under its
-own sub-ID (`fqsmartexitv1`, `fqsmartdlv1`, `fqsmartepv1`, `fqsmartmoviev1`),
-so the Adsterra stats report each trigger apart; these apply only once the
-trigger is published (see [Popup triggers](#popup-triggers)). Set `playback_popup_frequency_minutes` to space out these
+has no experiment. Set `playback_popup_frequency_minutes` to space out these
 popups as described below. Old per-placement `cooldown_seconds` fields remain
 ignored. Overlapping active ads are always blocked.
 
@@ -914,15 +635,14 @@ its ad screen opens. Movie and episode scraping does not create an ad WebView
 or start advertiser requests. Experiment variants are also selected at
 stream-found, so an abandoned scrape consumes no variant.
 
-Ads open in-app; body taps hand off to the external browser by default.
-Script tags (Social Bar, or a Popunder
+Ads never open an external browser. Script tags (Social Bar, or a Popunder
 tag) run in one WebView whose main frame never navigates. Script-initiated
 navigations to `about:blank` or the app's base URL are dropped, and any other
 web URL is treated as the popup. Advertiser pages (Smartlinks, and the popup
-URLs that scripts emit) open in FlixQuest's **ad page**, a second full-screen
+URLs that scripts emit) open in AZonne's **ad page**, a second full-screen
 WebView that follows the network's redirect chain:
 
-- A top bar shows an amber **Ad** badge and "Sponsored · keeps FlixQuest
+- A top bar shows an amber **Ad** badge and "Sponsored · keeps AZonne
   free". Once the page shows content, it names the advertiser's site instead
   ("Sponsored · example.com").
 - Until the page has visible content, a placeholder covers the blank redirect
@@ -943,9 +663,8 @@ WebView that follows the network's redirect chain:
   placeholder gives way to whatever the page shows. Google Play's
   [Better Ads Experiences policy](https://support.google.com/googleplay/android-developer/answer/12271244)
   allows a full-screen ad to stay unclosable for at most 15 seconds, so that is
-  also the upper limit. A page that shows no content at all exposes its close
-  control sooner, at `load_timeout_ms`. With automatic close enabled (below),
-  that timeout closes the popup instead.
+  also the upper limit. A page that shows no content at all ends sooner, at
+  `load_timeout_ms`.
 - A redirect chain that lands on a search engine's home page (`google.<tld>`,
   `bing.com`) is a tracker rejecting the visit: there is no ad, so playback
   continues at once (`closing reason=no_ad_fallback`). App store listings and
@@ -958,40 +677,18 @@ WebView that follows the network's redirect chain:
   Only a tap inside the ad in the previous two seconds, such as Install, hands
   the link to the Play Store app, using a launch mode that never opens a
   browser.
-- A main-frame load error or an HTTP error on the main page continues playback.
-  Missing ads, failed tag setup and tag-loading timeouts also continue playback.
+- A main-frame load error, an HTTP error on the main page, or a page that shows
+  no content within `load_timeout_ms` continues playback.
 
 The Social Bar page keeps its **Continue** control from the start. On a
 stream-found tag page, its own **Play now** button leads on; **Skip** in the
-top bar and system Back appear at the same `close_fallback_seconds`. By default,
-the advertiser popup stays open until the viewer closes it, including when
-FlixQuest goes into the background or hands off to Chrome or the Play Store.
-Automatic close restores closing on backgrounding and on timeouts. The Social
-Bar and tag pages without an advertiser keep their existing cleanup. Playback is
-never handed to the player while FlixQuest is in the background; it continues
+top bar and system Back appear at the same `close_fallback_seconds`. Backgrounding
+AZonne closes any ad, including the hand-off to the Play Store. Playback is
+never handed to the player while AZonne is in the background; it continues
 when the app resumes. An Android/iOS app cannot place a page behind its own
 activity, so a Popunder's page opens in front, not as a literal pop-under.
 Scripts open only the popup URL they emit, never their JavaScript source URL.
 The tag's `window.open` is not replaced.
-
-### Popup browser controls
-
-These independent Firebase **Boolean** parameters apply to all popup networks
-and triggers, including Smartlinks, script-generated advertiser pages and
-video-ad click-through pages. Cached values apply offline. Automatic close
-defaults to `false` and external-browser body taps default to `true` when
-unpublished. Both update an open popup when remote config changes.
-
-| Parameter | Default | Purpose |
-| --- | --- | --- |
-| `playback_popup_auto_close_enabled` | `false` | When false, an advertiser popup stays open past `max_duration_seconds`, `load_timeout_ms` and app backgrounding; timeouts make the close control available. When true, those timeouts and backgrounding close it automatically. Manual close, failed requests, no-ad fallbacks and disabling/changing the selected ad configuration still work. Also applies on Android TV. |
-| `playback_popup_external_browser_on_tap` | `true` | On phones/tablets, tapping the revealed advertiser body opens its current HTTP(S) URL in external Chrome on Android, with the external default browser as fallback if Chrome is unavailable. Other platforms use their external browser (preferring Chrome on iOS when available). Redirects, query strings and fragments are preserved. The tap replaces in-page interaction while enabled; publish `false` to keep taps inside the page. The close bar and loading placeholder never launch a browser. TV remote controls stay in-app. |
-
-For example, publish `playback_popup_auto_close_enabled=false` and
-`playback_popup_external_browser_on_tap=true` to keep the popup open and let
-body taps carry its current page into Chrome. Returning to FlixQuest shows
-the same popup. With automatic close enabled, the Chrome handoff backgrounds
-FlixQuest and closes the popup.
 
 Per-stage fields:
 
@@ -1002,8 +699,8 @@ Per-stage fields:
 | `script_url` | Empty | In script mode, exact generated HTTPS `src`; numeric dashboard IDs are not script URLs. |
 | `url` | Empty | In Smartlink mode, exact HTTPS direct link. |
 | `sub_id` | Empty | Smartlink tracking label: 1–64 letters, digits, underscores or hyphens. Appends `psid` to the URL while preserving other query parameters. Prefer alphanumeric labels per Adsterra's guide. |
-| `load_timeout_ms` | `5000` | 500–10,000 milliseconds (up to 30,000 for Monetag). Bounds script loading and each ad-page document until it shows content. Tag timeouts continue playback; advertiser-page timeouts expose close unless automatic close is enabled. |
-| `max_duration_seconds` | `30` | 5–120 seconds; upper bound for setup and tag pages. On an advertiser page, exposes close by default, or closes it if `playback_popup_auto_close_enabled=true`. The viewer can leave sooner once **Play now** appears. |
+| `load_timeout_ms` | `5000` | 500–10,000 milliseconds (up to 30,000 for Monetag). Bounds script loading and each ad-page document until it shows content. Failure continues playback. |
+| `max_duration_seconds` | `30` | 5–120 seconds; upper bound for the whole ad, including the ad page. The viewer can leave sooner once **Play now** appears. |
 | `close_fallback_seconds` | `15` | 5–15 seconds. When **Play now** appears if the final ad never finishes loading. |
 
 ### Playback ads on Android TV
@@ -1013,7 +710,7 @@ TV therefore uses its own placement in each popup
 catalog, `tv_popunder`, with the same fields as `popunder`. Only formats that
 open without a touch are accepted: `mode: "smartlink"` (Adsterra Smartlink, a
 Clickadu or Monetag Direct Link), or Clickadu's and Monetag's tags (`page` or
-`script`), which FlixQuest starts itself on Android. Any other `tv_popunder` is ignored. Without one, TV
+`script`), which AZonne starts itself on Android. Any other `tv_popunder` is ignored. Without one, TV
 shows no popup. The Social Bar and the experiment never run on TV.
 
 TV picks its catalog with `tv_playback_popunder_network` and spaces its popups
@@ -1037,7 +734,7 @@ reuses its hosted page. The Clickadu catalog has none: add a `tv_popunder` with
 its zoned tag or a Direct Link from your Clickadu manager to enable it on TV.
 
 On TV the ad page uses larger type and overscan margins. The remote stays on
-FlixQuest's controls: the arrows never move into the page, OK before the way
+AZonne's controls: the arrows never move into the page, OK before the way
 on appears highlights the wait, and **Play now** takes focus the moment it
 appears, so one press of OK continues. Back behaves as on phones. Store
 hand-offs never happen on TV, since they need a tap inside the ad.
@@ -1045,7 +742,7 @@ hand-offs never happen on TV, since they need a tap inside the ad.
 For the original Popunder placement, use `mode: "script"` and its generated
 `script_url` instead of the Smartlink. The page shows "Your video is ready", a
 **Play now** button (labelled "One moment…" while disabled) and a note:
-"Sponsored: an ad may open first. Ads like this keep FlixQuest free." The
+"Sponsored: an ad may open first. Ads like this keep AZonne free." The
 button stays disabled until the tag has
 loaded, then waits for the viewer's tap. The `max_duration_seconds` limit still
 applies. The tag opens its popup from that tap, and the app sends the popup URL
@@ -1138,8 +835,7 @@ opens in its own ad WebView; preparation never replaces the tag document.
 This avoids consuming offers or frequency caps during a cancelled source
 lookup. The full `load_timeout_ms` begins with the foreground document request,
 and the existing redirect completion checks and minimum visible view still
-apply. `max_duration_seconds` bounds setup and tag pages; advertiser pages stay
-open past it unless `playback_popup_auto_close_enabled=true`.
+apply. `max_duration_seconds` bounds the whole ad screen, including setup.
 Expired, failed or mismatched preparation falls back to a fresh foreground
 WebView rather than skipping an eligible ad. Downloads, disabled placements,
 configuration changes and backgrounding cancel unused preparation. Adsterra
@@ -1195,7 +891,7 @@ apply.
 
 The first eligible popup can show immediately. Its interval starts when the
 advertiser page first shows visible content and is saved on the device, so
-restarting FlixQuest or switching ad networks does not reset it. This local
+restarting AZonne or switching ad networks does not reset it. This local
 visibility check is not a network-confirmed paid impression. Ads that fail,
 stay empty or are cancelled before showing advertiser content do not start an
 interval. While the interval is active, playback
@@ -1213,95 +909,6 @@ media loader, banners and VAST pre-roll keep their existing behavior.
 Activated Remote Config updates apply immediately, using the saved timestamp
 with the new interval. Publishing `0` restores every-playback eligibility.
 A future timestamp after a device clock correction does not block popup ads.
-
-### Popup triggers
-
-Besides the stream-found popup, phones can show a popup at four more moments,
-each with its own switch, its own interval and its own saved timestamp, so no
-popup uses up another's interval:
-
-| Trigger | When it opens |
-| --- | --- |
-| `player_exit` | After the viewer leaves the movie, episode or Live TV player, over the screen they return to. |
-| `download` | After a movie or episode download is queued from its loader, over the screen the viewer returns to. A download started from inside the player shows none, so playback is not interrupted. |
-| `episode_switch` | In place of the stream-found popup when the player itself moves to another episode: next-episode card or autoplay, or the in-player episode picker. |
-| `movie_switch` | In place of the stream-found popup when the player itself moves to another movie from its recommendations. |
-
-For `player_exit` and `download`, Back is never held: the player or loader
-closes first, and the popup opens once its exit transition has finished.
-
-| Parameter | Type | Default | Purpose |
-| --- | --- | --- | --- |
-| `player_exit_popup_enabled` | Boolean | Unpublished (off) | Switch for the player-exit popup. Must be published remotely. |
-| `player_exit_popup_frequency_minutes` | Number | `0` | Minimum whole minutes between visible player-exit popups. `0` allows every eligible exit. |
-| `player_exit_popup_min_watch_seconds` | Number | `60` | Seconds the viewer must have watched (buffering excluded) before an exit shows a popup, so a failed or bounced stream shows none. Movies and episodes count content only; Live TV also counts its pre-roll. Negative values fall back to `0`. |
-| `download_popup_enabled` | Boolean | Unpublished (off) | Switch for the download popup. Must be published remotely. |
-| `download_popup_frequency_minutes` | Number | `0` | Minimum whole minutes between visible download popups. |
-| `episode_switch_popup_enabled` | Boolean | Unpublished (follows stream found) | Unpublished, in-player episode switches show the ordinary stream-found popup under `playback_popup_frequency_minutes`, as before. `true` gives them their own interval; `false` turns their popup off. |
-| `episode_switch_popup_frequency_minutes` | Number | `0` | Minimum whole minutes between visible episode-switch popups, once `episode_switch_popup_enabled` is published. |
-| `movie_switch_popup_enabled` | Boolean | Unpublished (follows stream found) | As `episode_switch_popup_enabled`, for in-player movie switches. |
-| `movie_switch_popup_frequency_minutes` | Number | `0` | As `episode_switch_popup_frequency_minutes`, for movie switches. |
-
-Missing, invalid or negative intervals fall back to `0`. Turning a switch off
-closes an open popup of that trigger.
-
-#### Player-exit popup owed after closing the app
-
-Closing the app from the player, instead of leaving it, would skip the
-player-exit popup. With these keys published, the popup stays owed and opens on
-the next launch:
-
-| Parameter | Type | Default | Purpose |
-| --- | --- | --- | --- |
-| `player_exit_popup_relaunch_enabled` | Boolean | Unpublished (off) | Saves an owed player-exit popup and shows it on the next launch. Must be published remotely; needs `player_exit_popup_enabled`. |
-| `player_exit_popup_relaunch_max_hours` | Number | `24` | An owed popup older than this is dropped instead of shown. `0` drops every owed popup. |
-
-- The popup is owed the moment the viewer's watch time reaches
-  `player_exit_popup_min_watch_seconds`, and saved on the device then, so it
-  survives the app being closed or killed. It covers the movie, episode and
-  Live TV players. An in-player episode or movie switch carries it to the next
-  player.
-- It is settled once the player-exit popup finishes in the running app: shown
-  (as soon as its ad becomes visible), skipped by its switch or interval, or
-  unfilled. An attempt cut short by closing the app, another ad or navigation
-  leaves it owed.
-- On the next launch it opens over the first phone screen as soon as the stored
-  Remote Config is applied, within 5 seconds of the screen appearing; otherwise
-  it waits for a later launch rather than interrupt later. It does not open
-  over a page the viewer has already opened, behind a mandatory update, or in
-  TV mode, where it is dropped.
-- The launch popup is the ordinary player-exit popup: its switch, interval,
-  network, placement and its close fallback (at most 15 seconds) all apply.
-  Back is held until the ad is served, as on every popup; an ad that cannot
-  load or fill lets the viewer in and settles it.
-
-Every trigger uses the network `playback_popunder_network` selects, and that
-network's own `<network>_playback_enabled` switch still applies. Each popup
-catalog may name a placement per trigger, keyed `player_exit`, `download`,
-`episode_switch` or `movie_switch`, with the same fields as `popunder`, to
-report it under its own zone or Smartlink. Without one, the catalog's
-`popunder` is used (for Adsterra, the experiment's first arm when an
-experiment replaces it). Only an unpublished switch trigger, which is the
-ordinary stream-found popup, takes part in the experiment.
-
-```json
-{
-  "popunder": {"enabled": true, "mode": "smartlink", "url": "https://…stream-found Smartlink…"},
-  "player_exit": {"enabled": true, "mode": "smartlink", "url": "https://…exit Smartlink…"},
-  "download": {"enabled": true, "mode": "smartlink", "url": "https://…download Smartlink…"},
-  "episode_switch": {"enabled": true, "mode": "smartlink", "url": "https://…episode switch Smartlink…"},
-  "movie_switch": {"enabled": true, "mode": "smartlink", "url": "https://…movie switch Smartlink…"}
-}
-```
-
-The Social Bar before the loader (`interstitial`) still runs on in-player
-switches when enabled, as before. Switching channels inside the Live TV player
-is not an exit.
-
-On Android TV, the player-exit and download popups never show, and episode and
-movie switches keep TV's stream-found popup: the selected catalog's
-`tv_popunder`, with `tv_playback_popunder_network` and
-`tv_playback_popup_frequency_minutes`. The trigger keys apply to phones only.
 
 ### Clickadu popup delivery
 
@@ -1333,10 +940,8 @@ both Android and iOS.
 
 The tag's loading window starts when the document is requested, after native
 WebView setup. Cold WebView initialization no longer consumes
-`load_timeout_ms`; `max_duration_seconds` still bounds setup and the tag page.
-Direct-link and advertiser pages close on timeout only when
-`playback_popup_auto_close_enabled=true`; otherwise their close control becomes
-available. Timeout logs
+`load_timeout_ms`; `max_duration_seconds` still bounds the entire screen,
+including setup. Direct-link pages use the same timing rule. Timeout logs
 include `scriptLoaded` and `waitingForAdRequest`, distinguishing an unloaded
 `on.js` from a loaded tag whose ad request has not completed.
 
@@ -1358,7 +963,7 @@ show the network, for example `[AdsterraPage] clickadu/streamFound: popup URL re
 ### ExoClick popup
 
 [exoclick_playback_ads.json](exoclick_playback_ads.json) contains the **Popunder
-Redirect URL** generated by ExoClick for FlixQuest's Mobile Popunder zone
+Redirect URL** generated by ExoClick for AZonne's Mobile Popunder zone
 6050984: `https://s.pemsrv.com/v1/link.php?cat=&idzone=6050984&type=8`.
 
 Production was switched on 2026-10-10 to
@@ -1427,7 +1032,7 @@ popup runs before the video pre-roll.
 
 ### Monetag popup
 
-Monetag's stream-found popup starts automatically inside FlixQuest, without a
+Monetag's stream-found popup starts automatically inside AZonne, without a
 **Play now** tap. Every Monetag mode, including Direct Links, can reuse an
 empty WebView prepared while the stream is resolved. Its first request starts
 after the WebView is attached to the visible ad screen. `preloaded=true`
@@ -1534,7 +1139,7 @@ from the same `/5/11983408/` endpoint. A real Continue click opened an
 advertiser page. The Monetag dashboard also confirmed that flix.quest is
 verified and issued the same `data-zone=11983408` and
 `https://al5sm.com/tag.min.js` used by the live hosted page. The emulator's
-FlixQuest WebView session instead returned HTTP 204 before activation.
+AZonne WebView session instead returned HTTP 204 before activation.
 This rules out a completely unavailable zone or an incorrect hosted tag;
 it does not establish whether the differing response is due to the
 WebView, emulator, browser session, frequency limits or another delivery
@@ -1543,7 +1148,7 @@ the integration based on a presumed cause.
 
 The user also tested the hosted page with a real Continue tap in Chrome
 134 on the same Android emulator and reported that no advertiser opened.
-That failure occurs outside FlixQuest as well. The Android Chrome debug
+That failure occurs outside AZonne as well. The Android Chrome debug
 target disconnected before its request response could be inspected, so
 its HTTP status is unverified. The comparison points toward Android/emulator
 delivery or client compatibility; it does not prove emulator filtering or
@@ -1631,7 +1236,7 @@ How it plays:
   during the ad runs once the content starts, so leaving mid-ad keeps the old
   resume point.
 - **Visit advertiser** pauses the ad and opens the click-through URL in
-  FlixQuest's ad page with its close control visible. The ad resumes on return.
+  AZonne's ad page with its close control visible. The ad resumes on return.
 - Only linear MP4/WebM/HLS media is played. VPAID and other interactive
   creatives are skipped. On phones the largest rendition up to 720p and
   2.5 Mbps is used; on TV up to 1080p and 8 Mbps.
@@ -1645,7 +1250,7 @@ no playable media, 405 playback error. Tag requests and tracking use the
 system WebView's user agent. The click-through opens in that WebView; on Android
 its ad page removes the WebView-specific markers as described above. Without a WebView,
 tag requests and tracking
-fall back to `Mozilla/5.0 (Linux; Android <version>; <model>) FlixQuest/<version>`.
+fall back to `Mozilla/5.0 (Linux; Android <version>; <model>) AZonne/<version>`.
 Logs use the `[VAST]` prefix. An advertiser link that answers with XML, JSON or
 text instead of a page closes the ad page immediately and the video ad resumes.
 

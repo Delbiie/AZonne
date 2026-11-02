@@ -1,5 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
-import '../../presentation/session/auth_runtime.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +18,6 @@ import '../../provider/bookmark_provider.dart';
 import '../../services/bookmark_sync_service.dart';
 import '../../services/globle_method.dart';
 import '/screens/common/sync_screen.dart';
-import '../../widgets/hosted_ads_banner.dart';
 
 class BookmarkScreen extends StatefulWidget {
   const BookmarkScreen({this.embedded = false, super.key});
@@ -30,11 +29,14 @@ class BookmarkScreen extends StatefulWidget {
 }
 
 class _BookmarkScreenState extends State<BookmarkScreen> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  User? user;
   int _selectedKind = 0;
 
   @override
   void initState() {
     super.initState();
+    getData();
     _triggerAutoSync();
   }
 
@@ -45,6 +47,10 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
         context.read<BookmarkProvider>().fetchBookmarks();
       }
     }
+  }
+
+  void getData() async {
+    user = _auth.currentUser;
   }
 
   @override
@@ -111,9 +117,6 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
               ),
             ),
             const SizedBox(height: AppSpace.xs),
-            RemoteHostedAdsBanner(
-              placement: 'bookmarks',
-            ),
             Expanded(
               child: IndexedStack(
                 index: _selectedKind,
@@ -138,7 +141,7 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
   }
 
   void _syncBookmarks() {
-    if (AuthRuntime.maybeSession?.user == null) {
+    if (user == null || user!.isAnonymous) {
       GlobalMethods.showCustomScaffoldMessage(
         SnackBar(
           content: Text(

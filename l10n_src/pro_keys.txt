@@ -1,0 +1,1098 @@
+ · refreshing…
+ · saved list
+ · {0} seeds
+ · {0} unavailable
+.nfo file
+1 MB/s
+1 playlist
+1 show
+1 stream
+1 stream from {0} of {1} sources
+100 KB/s
+18 free, legal add-ons built into the app: Internet Archive films and torrents, Blender open movies, OpenSubtitles, captions, Wikipedia, TMDB catalogs, Kitsu anime, iptv-org and Free-TV channels.
+250 KB/s
+50 KB/s
+500 KB/s
+A AZonne add-on (design, sounds, layout). Stremio manifests need their URL.
+A JSON add-on format for designs (themes), sound packs and home layouts, plus bundles of Stremio add-ons.
+A Play button on every movie and series page, also for titles without a date or seasons.
+A Stremio manifest.json, stremio:// link or setup (/configure) page, or a AZonne add-on JSON URL.
+A borderless window with its own title bar that starts in full screen (F11, Esc), and a mini player outside the app (Ctrl+P): always on top, resizable, back where you left it.
+A built-in torrent engine streams torrents from add-ons without a debrid service: buffering with peers, speed and progress, then the app\'s player; data is removed when playback ends. Upload, cache, Wi-Fi only and connection settings.
+A few things AZonne does for you:
+A short speed test in the background picks streams your connection plays without buffering (“Limit quality to my connection”); on mobile data it uses at most 25 MB.
+A short welcome on first start to pick the language and the look; skip it any time.
+A tab to browse every installed add-on\'s playlists, with see-all pages and search within an add-on.
+A title is kept after more than 60 s of watching and leaves when it is over 90 % watched or 8 days old
+AI frames
+AI requests per unclear file
+AI settings
+API key
+API key (optional)
+API key (v3)
+API key for {0}
+AZONNE
+AZonne
+AZonne accounts keep viewer profiles, devices, viewing history, add-ons and personal preferences together. Guest use remains local. Email and Google sign-in depend on the configured authentication providers.
+AZonne add-ons
+AZonne classic
+AZonne classic: compact desktop grids, large TV rows, portrait artwork and a clear sidebar.
+AZonne for Windows
+AZonne has its own Windows name, icons and portable launcher. Existing local data can be imported without replacing the original installation.
+AZonne is an independent Windows adaptation of the open-source project by Beamlak Aschalew. It is maintained by Winston and is not endorsed by the original developers. Please report AZonne-specific issues to its maintainer.
+AZonne is free software, licensed under the GNU General Public License version 3. AZonne is distributed under the same licence. This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law. You may redistribute and modify it under the terms of the GPL v3.\n\nSource: the original source is at the upstream repository below; the complete corresponding source of AZonne (upstream plus the Pro changes as a patch) is available from whoever gave you this app, on request, under the GPL v3.
+AZonne modifications © 2026 Winston.\nUpstream software © 2018–2026 Beamlak Aschalew. GNU GPL v3.
+AZonne {0} is up to date.
+About
+About torrent streaming
+Above your quality limit
+Accent color
+Account
+Active design
+Actors, titles, genres…
+Add a folder
+Add a source: a JSON add-on list (Stremio collection or AZonne catalog), or a Stremio add-on that lists add-ons.
+Add an add-on
+Add by URL
+Add by URL or JSON
+Add files
+Add playlists, stream plugins, designs, sounds and layouts from Discover, or add one by URL.
+Add source
+Add-on
+Add-on Browser
+Add-on lists
+Add-on playback carries on where you stopped.
+Add-on setup
+Add-on sources
+Add-on sync
+Add-ons
+Add-ons & sources
+Add-ons bring the catalogue
+Add-ons from several public sources, grouped by what they really do (checked in the background): catalogs, streams, torrents, subtitles, info, search, TV, anime, regional, designs and tools. Filters, sorting and search; add-ons that need a debrid account are hidden unless you ask for them.
+After a file is identified (automatically or by you). Never overwrites; undo is possible.
+After {0} s without starting (or twice that buffering)
+All
+All categories
+All channels
+All sources
+All sources are asked at once with shorter deadlines, and Play decides as soon as a good stream in your language is in.
+All sources, all used for auto-play
+Already downloaded at {0}.
+Amharic
+Anime
+Anime films
+Answered with real content when last checked
+Any
+App language, then English
+Appearance
+Apple TV-style
+Applies after a restart
+Apply to all identified files now
+Arabic
+Assign automatically from
+At most {0} s; plays sooner once a good match in your language is in
+At the credits the next episode starts after a countdown
+Audio
+Audio language
+Audio language for this title, remembered
+Audio language unknown
+Audio tracks in the file
+Audio tracks in this file
+Audio tracks in this stream
+Audio: {0}
+Auto
+Auto grows text and cards on big screens. Ctrl + / Ctrl − / Ctrl 0
+Auto-play
+Auto-play the best source
+Auto-play, quality, audio and subtitles
+Auto-skip credits
+Auto-skip intro
+Automatic
+Automatic (when Windows HDR is on)
+Back
+Back (Esc)
+Back / forward (seek step)
+Back to the app player
+Back to the full window (P)
+Back {0} s
+Back {0} s (J)
+Backdrops, billboards and Top 10 rows, styled to the design
+Base URL
+Base URL and model needed
+Before a torrent plays, its live peers and speed are checked. It gets a generous warm-up (about 35 s, longer while speed or peers are still rising) and only counts as without peers after 60 s.
+Before your first torrent
+Best guess: {0} ({1} %)
+Best match
+Best source on Play
+Big billboard, bold rows of sharp portrait posters, tall top-10 numerals, red on black, square Play.
+Big screens
+Bitrate
+Bollywood
+Branding
+Brazilian films
+Browse
+Browse TV shows
+Browse movies
+Buffer
+Buffering repeatedly ({0} times in {1} min)
+Buffering {0}%
+Buffering {0}% of {1} needed
+Built-in
+Built-in add-ons
+Built-in engine, no debrid service needed
+Built-in first, then better
+Built-in server
+Built-in servers and all stream add-ons are searched; the best plays after {0} s
+Built-in servers and http add-on streams
+By URL
+C-dramas
+Cache location
+Cache size
+Calculating size
+Can\'t be played on this device
+Cancel
+Cancel and remove downloaded data
+Canceled
+Cannot play in the app
+Card buttons
+Cast
+Cast & crew
+Change settings
+Change your answers and save. Keys and passwords stay in this device\'s secure storage.
+Changing the app language updates every screen at once.
+Check for updates at start
+Check now
+Checked free public servers for popular add-ons in Discover, marked when they need setup.
+Checking source… {0} peers, {1}
+Checking…
+Chinese
+Choose a folder using your device file explorer
+Choose a model
+Choose another
+Choose any compatible video player on this device
+Choose your look
+Choose {0}
+Cinema recording (CAM/TS)
+Cinema recordings are never auto-played
+Cinematic artwork, Up Next first, theatrical posters and quiet glass surfaces, adapted for desktop and TV.
+Classic
+Clear
+Clear after watching
+Clear filters
+Clear resume cache
+Clear torrent cache
+Clearer add-on setup
+Close
+Close menu / leave player
+Close player
+Closing the window keeps the app in the tray
+Comet (ElfHosted), Jackettio, StremThru Store and others only work with a paid debrid account
+Compact desktop browsing and a full-screen TV experience, with local mode and theme preferences, controller navigation and an on-screen keyboard.
+Compact title details
+Configurable Stremio add-ons are set up in the app, with a form built from the add-on\'s settings or its own setup page; change the settings later. Keys stay in secure storage.
+Configured manifest link
+Confirm this match
+Connection failed
+Connection works
+Connections per torrent
+Content in your language
+Continue
+Continue Watching
+Continue Watching from the last source
+Continue Watching under 8 days old plays the same source again, torrents straight from storage. Up to 50 GB (adjustable in Storage), nothing reserved, 2 GB always stay free.
+Continue saving this video
+Controllers
+Controllers: a PS5 DualSense or PS4 controller over Bluetooth or USB is now read directly on the PC, so buttons, triggers and sticks respond reliably and keep working after sleep, reconnecting or switching windows; held directions speed up, the D-pad no longer gets stuck where a page has nothing to select, and on Android the D-pad and L2 / R2 also work when the phone reports them as axes.
+Copy URL
+Copy report
+Copy stream link
+Could not delete the file
+Could not load add-on details.
+Could not load add-on streams. Please try again.
+Could not load the models
+Could not prepare this video.
+Could not reach TMDB.
+Could not reach the add-on catalogs.
+Could not restore the old name (file in use, moved, or the old name is taken)
+Could not save the image: {0}
+Could not sync; will try again.
+Couldn’t connect to Live TV. Check your internet connection and try again.
+Countdown
+Countries
+Country
+Ctrl
+DV
+Debrid
+Debrid links
+Decimal comma
+Deep navy surfaces, collection hubs, glowing poster cards and a sidebar that expands on TV focus.
+Delete
+Delete a torrent\'s data when playback ends
+Delete download
+Delete file
+Delete from disk…
+Delete the file from the disk?
+Delete {0}?
+Designs, sounds & layouts · whole app
+Details
+Details, IMDb ids, episodes and trailers for any title, from TMDB.
+Did not start in {0} s
+Direct
+Direct links
+Director
+Discover
+Discover add-ons
+Dismiss
+Disney+-style
+Documentary
+Done
+Download a movie or episode from its details page to watch it offline.
+Download folder
+Download it again from the title page.
+Download options
+Downloaded
+Downloaded subtitle
+Downloading
+Downloads
+Drop a video file, a .torrent file or a magnet link.
+Drop to play: video file, .torrent or magnet link
+Dutch
+E in the player opens the stream there
+Each preset changes the whole app: tabs, the home page, cards, the details page, type, colours and motion. Presets are add-ons too: find them under Designs in Discover, and reorder or turn them off in Add-ons.
+Each preset redone in depth: its own tab bar, home header and scrolling, cards (add-on titles too), details, search, library, add-ons screens, source chooser, player accents, settings, dialogs, sheets and snackbars.
+Each style changes the whole app. You can switch any time in Settings › Layout & design.
+Earlier
+Edit match…
+Ended
+English
+Episode
+Episodes
+Episodes on this PC
+Esc in the HDR window comes back here. The same keys work there.
+Every screen reworked in each design: Continue Watching right under the top title, tab markers next to their label, a wide details page on PC, loading shimmers instead of spinners, and readable titles on cards without artwork.
+Example
+External / SD storage (app folder)
+External player
+Extras
+Failed
+Failed.
+Fast start
+Faster and more exact frames. Without it the built-in player is used.
+Faster search
+File deleted
+Files without a match wait; recognition goes on without AI.
+Fill in what this add-on asks for. Keys and passwords are kept in this device\'s secure storage.
+Fill in {0} to continue.
+Filter add-ons
+Filters
+Filters ({0})
+Find
+Find any setting by typing. Poster quality now reads Original, High or Standard, and the accent colours are fewer and clearly different.
+Find ffmpeg automatically
+Find playlists
+Find streams
+Find them in Discover › Add-ons. Your list, history and settings stay on this device.
+Finding peers and the torrent\'s details…
+Finding peers… {0} peers, {1} s
+Fixes
+Fixes in 4.7.1
+Fixes in 4.7.5
+Fixes in 4.7.6
+Fixes in 4.7.7
+Fixes in 4.7.8
+Fixes in 4.7.9
+Fixes in 4.8.1
+Flags show the audio languages of every source. Torrentio is asked for your language, names like [ger eng], German.DL or Multi-Sub are read correctly, and once a file has played its real audio tracks count.
+Fonts
+Forward {0} s
+Forward {0} s (L)
+Found automatically
+Frame {0}/{1} – AI is checking…
+Frame {0}/{1} – AI is finding the episode…
+Frames per file at most
+Free public servers for popular add-ons, checked on 17 Oct 2026. Some need your own key or account; set them up right here.
+Free, public live channels: news, documentaries, movies, kids and music, from the iptv-org lists. Geo-blocked and part-time channels are left out.
+Free-to-air TV
+Free-to-air broadcasters from around the world (the Free-TV/IPTV list), by country.
+Freed {0}.
+French
+French films
+Fresh look
+From the measured speed and the video bitrate the app works out how much to load first so the video plays to the end without stopping, also from a Continue Watching spot; progress, time left, peers and speed are shown.
+From the second episode of a season you watch; the first one plays it with a Skip button
+From {0}
+Full screen
+Full screen (F)
+Full screen on / off
+GNU GPL v3 full text
+Gaining speed… {0} peers, {1}, {2} s
+Genres
+German
+German and international free-to-air channels straight from the broadcasters (Das Erste, ZDF, arte, DW, France 24 and more), your language first, with now and next and a TV guide. Some German channels only play in Germany.
+German keyboard
+German labels for source sorting and types, title status, spoken languages, design names and playlist counts; the top carousel no longer moves on while a controller is on it.
+German series
+Google sign-in is not available on the PC. Signed up with Google? Use "Forgot password" with your Google e-mail to set a password, then sign in here with it; your lists sync as usual.
+Greyed-out tracks use a format this device cannot decode.
+Grid
+Grouped into Account, Appearance, Playback, Sources & add-ons, Torrent, Downloads, Storage and About; duplicate settings removed, your choices carried over.
+HDR
+HDR output
+HDR shown as SDR on this screen
+HDR video: press H for the HDR window
+HDR window
+HDR10+
+Hardware decoding
+Hide
+Highest quality
+Highest quality on mobile data
+Hindi
+Hosted by {0}{1}
+Hosted instances
+I understand
+IMDb user rating, out of 10
+IMDb, Rotten Tomatoes, Metacritic and TMDB ratings on cards and details in every layout, styled to match it; choose which to show.
+IMDb, TMDB, Rotten Tomatoes and Metacritic
+If the best torrent needs long, a lighter source in the same language starts at once while the best one keeps loading, then playback moves over at the same spot and in the same audio language (English only to your language).
+Ignore this file
+Ignored
+Image cache
+In Production
+In the player
+In use
+In use: {0}
+Independent accounts
+Info
+Install
+Install JSON
+Install Stremio add-ons by URL: catalog rows, details pages, streams (played in-app or handed to another app), subtitles and search.
+Install failed: {0}
+Install from URL
+Install link
+Install playlist add-ons to browse their catalogs here.
+Install waits until every required field is filled in and says which one is missing.
+Install without setup
+Install {0}
+Installed
+Installed add-ons follow you to your other devices with your account.
+Installed {0}.
+Inter font
+Interface size
+Internal storage (app cache)
+Intro & credits
+Intro skipped
+Intros and credits come from TheIntroDB, AniSkip, chapters and your own skips. The first episode of a season you watch shows the intro with a Skip button, the following ones skip it; the credits count down to the next episode. Both can be turned off.
+Italian
+Italian films
+Its files leave the library. Nothing is deleted from the disk.
+Its link holds your keys, so it is kept in secure storage.
+Japanese
+Japanese animation, series and films, from TMDB.
+Japanese films
+Just now
+K-dramas
+K-dramas, Bollywood, Japanese, Chinese and Thai titles, from TMDB.
+Keep sharing after a download completes
+Kept titles
+Keyboard shortcuts
+Kids
+Korean
+Korean films
+LANGUAGE
+LIVE
+Language
+Language (A)
+Language (audio and subtitles)
+Language and app mode
+Language button
+Language names instead of flag symbols in the source list, the rating star everywhere, one message at a time instead of a queue, and the profile picture placeholder.
+Language switch
+Language-aware playback
+Languages
+Languages at a glance
+Later
+Layout & design
+Layout presets
+Leave full screen
+Leave out CAM / TS releases
+Leave the small window
+Legal, well-seeded torrents of the Blender open movies.
+Library
+Licence
+Licences of included software
+Limit quality to my connection
+Link copied.
+Link to TMDB
+Link to TMDB…
+List
+Live
+Live TV
+Live TV is taking too long to respond. Please try again.
+Live TV is temporarily unavailable. Please try again.
+Live TV returned an invalid response. Please try again later.
+Load order: the top add-on wins for rows and streams. Drag the handle to reorder.
+Loading
+Loading add-ons
+Loading models…
+Local
+Local files
+MC
+Manage add-ons
+Manual
+Matched
+Maximise
+May buffer on this connection
+Measured at start and when the network changes
+Measured speed: {0} Mbit/s ({1})
+Measuring speed…
+Measuring…
+Media keys
+Menu
+Metadata
+Metascore (critics)
+Mini player
+Mini player stays on top
+Mini player, keep browsing
+Mini player, keep browsing (I)
+Minimise
+Minimum seeders for torrents
+Missing
+MobileTab {0}
+Model
+More
+More details
+More languages are in Settings.
+Most popular anime
+Move HDR video to the HDR window
+Move down
+Move up
+Movie
+Movie, series, season and episode pages keep navigation, playback and information close together. Statistics use clean posters and episode images without rating overlays.
+Movies
+Movies and shows from your add-ons, in one place. Pick your language to start.
+Movies by genre
+Multi
+Music
+Must be a number
+Must be ticked
+Mute
+Mute (M)
+Muted
+My Stuff
+Names and metadata
+Needs debrid
+Needs review
+Needs setup
+Needs setup: fill in its settings here (keys are kept in secure storage).
+Needs setup: its setup page opens here and installs when you press Install.
+Netflix-style
+Netflix-style, Prime Video-style, Apple TV-style and Disney+-style layouts besides AZonne classic: tabs, home rows, cards, details page, type, colours and motion. In Settings and as Design add-ons.
+New files are picked up without a rescan
+New in 4.8.0: local files
+New in 4.8.1: names and metadata
+Newly added to the Archive
+News
+Next
+Next audio track
+Next episode
+Next episode in {0} s
+Next source when stuck
+Next: {0} (N)
+No API key
+No add-ons installed. Add some in Add-ons.
+No add-ons yet
+No ads or tracking
+No ads, pop-ups, update prompts or analytics; your own TMDB key can be set in Settings.
+No app could open it. Link copied.
+No episodes available.
+No external player found. Set mpv or VLC in Settings › PC.
+No faster source found – playing the best one
+No limit
+No local files yet. Add a folder with your movies and series.
+No matches
+No more giving up after 30 seconds: each torrent is checked for a few seconds first (peers and speed against what the video needs), slow ones make way for the next in your language, and “Checking source…” shows peers and speed. The source list shows a health badge.
+No other source worked. Last error: {0}
+No peers found in {0} s.
+No peers to download from.
+No playable streams were found.
+No playable video file in this torrent – trying the next one
+No playlists
+No setting matches “{0}”.
+No shows found
+No source matches these filters.
+No streams from this add-on.
+No subtitles for this video
+No torrent app found. Magnet link copied.
+No torrents on mobile data
+No upload
+None
+None of your add-ons has a playable stream for this.
+None of your add-ons serves streams for this title. Find stream add-ons under Add-ons › Discover.
+None of your enabled add-ons has a catalog to browse. Find one under Discover → Playlists.
+Not available: Anthropic does not allow other apps to offer a Claude login. Use an API key from console.anthropic.com.
+Not cached by the debrid service
+Not found on TMDB.
+Not measured yet
+Not now
+Not set
+Not signed in
+Not used for auto-play (your choice)
+Nothing else in the queue.
+Nothing else is queued.
+Nothing fits your source settings for auto-play. Pick one:
+Nothing found
+Nothing here.
+Nothing installed yet
+Nothing is reserved; it fills as you watch
+Nothing kept yet
+Nothing matches this filter.
+Nothing to open.
+Now set by the add-on "{0}". Choosing a preset turns it off; it stays installed for Revert.
+Now: {0}
+Numbers such as ratings and sizes use a decimal comma in German.
+OK
+Off
+Off (tone-map to SDR)
+Off for English or German audio. Other languages (e.g. Japanese anime): the app language, else English or German
+Off for German and English audio; on by themselves for anything else.
+Off until a provider below is set up
+Off: add-ons stay on this device.
+Off: decode on the processor (slower)
+Off: upload stops at 100% (0 upload after finish)
+Old name restored
+On
+On monitors 1920 to 3440 pixels wide, details, settings, About, add-ons, downloads, search and New & Hot use the whole width with columns and a side menu; arrows on rows on hover, right-click for the title menu.
+On the PC a failed switch to the better source keeps the current one playing, and the HDR window, external player and copied link use the source that is playing; prepared next torrents are removed when you leave.
+On the PC every common video type plays and is recognised (MKV, MP4, AVI, WebM, TS/M2TS, MPG/VOB, WMV, FLV, OGV, 3GP, RMVB and more); ffmpeg is found also when installed with WinGet; "Test file" shows what works. The AI frame recognition now really starts, also for files with meaningless names, shows its progress and the best guess, and explains provider errors. Minimising, restoring and resizing the window work again, also from full screen.
+On the PC the controller and the arrow keys now move row by row through every page and design, the hero and the end of a page are always reachable, the focus ring sits on what is selected, and the right stick scrolls smoothly.
+On the PC the window now reflows instead of zooming when you resize it, keeps its page and layout in every state (maximised, full screen, snapped, small player window), remembers being maximised, fits 800 × 500 up to 4K screens, and "/" opens the search on German keyboards.
+On the PC, AZonne finds the films and episodes in folders you choose (or files you add), recognises them from the file name, TMDB and the running time, and if you like with AI frame recognition (OpenAI, xAI Grok, Anthropic Claude or a local OpenAI-compatible server such as OmniRoute), with a confidence for every file. Matches of 90 % and more are added on their own; the rest wait for your review. Wherever you press Play, a title or episode you have on this PC plays from the file at once; everything else uses the normal sources.
+On the PC, AltGr+Q types @ and never closes the app, so e-mail addresses can be typed at sign-in.
+On this PC
+Once a file is identified (from 90 % on, or by you), AZonne renames it to "Title (Year)" or "Show (Year) - S02E03 - Episode title", with subtitles and other files of the same name, optionally sorted into Movies and Series folders, and writes a .nfo for Kodi and Jellyfin. Nothing is overwritten, playing files wait, and every rename can be undone, one file or the whole last run. Files with a .nfo are recognised at once.
+Only one audio track
+Only real video files
+Only when the file name and running time are not enough
+Only with an address you enter
+Open
+Open Movies
+Open download folder
+Open help
+Open in AZonne details
+Open in another app
+Open in external player
+Open page
+Open the page again
+Open with another player
+Opened in the external player
+Opens externally
+Optional
+Optional Rating Poster DB covers (free tier) for movies and series, falling back to TMDB artwork.
+Original
+Other language sources
+Other languages
+Other program
+PC
+PC window
+PS5 DualSense, PS4 and Xbox controllers on Windows and Android: the D-pad moves through every screen, an on-screen keyboard for text, and the player on the buttons.
+Paste
+Paste JSON
+Patience with torrents
+Pause
+Pause (Space)
+Pause download
+Pause when minimised
+Paused
+Peer-to-peer copies of public-domain films from archive.org, with the Archive as a web seed.
+Peers sent no data for {0} s.
+Pick the audio track in the player. It starts in the app language, else English, for torrents (MKV, MP4) and HLS streams alike.
+Picks the best stream your connection or the torrent swarm can play without buffering, warms it up during the countdown, and moves to a lighter stream at the same spot when playback keeps buffering.
+Picks the best stream your measured speed plays without buffering
+Pilot
+Planned
+Play
+Play (Space)
+Play / pause
+Play / pause, next, stop
+Play a copied magnet link
+Play all
+Play asks every built-in server and every stream add-on at once, ranks what they find by quality and plays the best after a countdown, with Choose another; when a source fails or stalls the next one starts.
+Play at once
+Play next
+Play next now
+Play now
+Play on every page
+Play prefers streams in the app language, then English, also when it moves to a better source. Every player opens full screen.
+Play starts the built-in AZonne stream at once, then moves at the same spot to a better torrent in the same language once enough of it is downloaded, keeping audio and subtitles. If the torrent slows down, the built-in stream takes over again.
+Play {0}
+Playback
+Playback failed
+Playback without buffering
+Player
+Player per design
+Player, HDR, tray, external player, downloads
+Playing in the HDR window
+Playing in {0}
+Playlists
+Playlists and add-on catalogs can be played one title after another; titles without a playable stream are skipped.
+Plays next
+Plugins
+Polish
+Popular anime series
+Popular movies and series by genre, from TMDB.
+Portrait posters with the ratings printed on them
+Portuguese
+Post Production
+Poster quality
+Posters only
+Preferred audio
+Preferred audio languages
+Preparing export {0}%
+Preparing export…
+Press Install on the page and it installs here. If the page only shows a link, copy it, or paste it below.
+Prime Video-style
+Profile
+Program
+Providers are tried in this order; if one fails the next is used. Keys and tokens stay encrypted on this PC and are never synced.
+Providers, keys, sign-in, frames
+Public-domain classics
+Public-domain feature films from archive.org, streamed directly.
+Quality
+Quality: {0}
+Queue
+Queued
+Quit
+RPDB posters
+RT
+Rating posters (RPDB)
+Ratings
+Ratings on wide cards and heroes
+Reading the audio tracks…
+Reading the file…
+Ready
+Ready to use
+Recognise again
+Recognise with AI
+Recognise {0} unmatched or unsure files with AI
+Recognised by
+Recognising {0} of {1}
+Recognition
+Recognition is not running
+Recognition with AI
+Recommended TV shows & movies
+Refresh manifests
+Refreshed {0} add-on(s).
+Related
+Released
+Reliable torrents
+Reload
+Remove
+Remove API key
+Remove folder
+Remove folder?
+Remove from queue
+Remove from the library
+Remove source
+Remove the saved video from this device
+Removed from the library. The file is still on the disk.
+Removing
+Rename files automatically
+Reorder
+Report copied
+Required
+Reset filters
+Restarting
+Restore
+Results
+Resume
+Resume cache
+Resume download
+Resume from the last source
+Resumed at {0}
+Retry
+Retry download
+Returning Series
+Revert to {0}
+Review
+Roboto (Apache License 2.0) and Inter (SIL Open Font License 1.1) for the presets; licences under Open source licences.
+Roboto font
+Rumored
+Runtime
+Russian
+SD
+SETUP
+Same add-ons, order and settings on all your devices.
+Save
+Save a copy
+Saved to {0}
+Saved {0}.
+Saved. Enter a new key to replace it.
+Scan finished: {0} new, {1} changed, {2} missing
+Scan now
+Scanning…
+Scene brightness detection
+Scores come from free, keyless sources: IMDb ratings via Cinemeta, Rotten Tomatoes and Metacritic via Wikidata, and TMDB\'s own vote. They are cached for five days. Titles without a score simply show fewer.
+Screens per design
+Screenshot
+Screenshot failed: {0}
+Screenshot saved: {0}
+Search
+Search add-ons
+Search by title, character, or genre
+Search every movie and series on TMDB.
+Search failed
+Search local files
+Search settings
+Search shows and channels
+Search shows, movies, add-ons…
+Search your add-ons
+Search {0}
+Search: asked when you press Play. Auto-play: may be picked without asking; off keeps it in the list for you to choose. {0} of {1} searched, {2} used for auto-play.
+Searching TMDB…
+Searching {0} of {1} sources · {2} streams found
+Season
+Season {0}
+See all
+See all {0} hosted instances
+See all {0} {1}
+Seeders
+Seek 5 s (Ctrl: 60 s)
+Seek step (J / L)
+Select
+Selected
+Series
+Series by genre
+Server
+Services shown as monogram tiles instead of brand logos.
+Set up
+Set up again
+Set up again: its keys were not found
+Set up {0}
+Settings
+Settings search
+Setup failed: {0}
+Several audio languages, not named
+Show
+Show "On this PC" on Home
+Show (up to {0}, in the order picked)
+Show AZonne
+Show add-ons that require debrid
+Show the full sorted list
+Show usage
+Shows
+Shows and channels
+Shows, Movies, People and More
+Sign in to your AZonne account to sync add-ons.
+Sign in with browser
+Sign out
+Sign-in failed
+Sign-in method
+Sign-in timed out
+Signed in
+Signed in as {0}
+Signed out
+Signed out on this PC. The server did not confirm the revocation.
+Simpler settings
+Sintel, Big Buck Bunny, Tears of Steel and more: free, CC-licensed films, streamed directly.
+Size
+Skip
+Skip credits
+Skip intro
+Skip intro and credits
+Skip preview
+Skip recap
+Skipped "{0}": no playable source.
+Slow source: playback may pause to buffer
+Small window, always on top
+Small window, always on top (P)
+Smarter auto-play
+Sort
+Sort and filter streams by quality, HDR and Dolby Vision, codec, audio, language (flags), add-on and kind (direct, torrent, debrid), with badges in your layout\'s style and a bitrate estimate.
+Sort into "Movies" and "Series" folders
+Source
+Source list
+Source order, waiting time and TMDB proxy
+Source too slow ({0}) – checking the next one
+Sources
+Sources & add-ons
+Sources & torrents
+Sources appear here after the first search, and when you install stream add-ons.
+Sources to search
+Sources to search & auto-play
+Space
+Spanish
+Spanish, French, German, Italian, Turkish and Brazilian titles, from TMDB.
+Spanish-language films
+Specials
+Speed
+Speed test
+Speed test on mobile data
+Speed {0}×
+Stalled.
+Standard
+Standard is sharp on phones and uses less data.
+Starring: {0}
+Start over
+Start page
+Start playback in full screen
+Start watching
+Starting playback…
+Starting the torrent engine…
+Starting…
+Starts the built-in stream at once, then switches to a better torrent in the same language when it is ready
+Stop
+Stop ignoring
+Stopped.
+Stream add-on
+Stream link copied
+Stream torrents in the app
+Streaming
+Streaming services row
+Streaming-app designs
+Streams
+Streams and audio in your language, then English, in the best quality there is.
+Streams resolved by a debrid service
+Stremio add-ons
+Stuck buffering for {0} s
+Subtitle search is unavailable for this older download.
+Subtitles
+Subtitles (C)
+Subtitles by audio
+Subtitles in every language from OpenSubtitles.org, no account needed.
+Subtitles off
+Subtitles on / off
+Subtitles only when needed
+Subtitles shipped with public-domain films on archive.org and with the Blender open movies.
+Subtitles stay off for English or German audio. For other languages (e.g. Japanese anime) they turn on in the app language, else English or German.
+Subtitles: {0}
+Suggested
+Swipe down on the full-screen video to keep watching in a small window while you browse
+Swipe down on the full-screen video to keep watching in a small window while you browse. Drag it to a corner, tap it to go back, swipe it away or tap X to close.
+Switch {0}
+Switching to {0}…
+Sync add-ons
+Synced at {0}
+Syncing…
+TMDB API key
+TMDB and IMDb ids, title, year, plot; an existing .nfo of another program stays untouched.
+TMDB did not accept this key
+TMDB movies
+TMDB series
+TMDB user score
+TOP
+TV
+TV episode
+TV settings and fixes
+TV settings grouped as on phones, the doubled Torrent streaming heading removed, German labels fitted on narrow phones.
+TV shows
+TYPE
+Tamil
+Telugu
+Test again
+Test connection
+Test file
+Test now
+Testing the file…
+Testing…
+Text filters across the top of Home, a wide carousel, landscape cards, blue accents and a top-10 ribbon.
+Thai films
+The AI is rate limited. Try again in a few minutes.
+The AI model does not accept images or this request.
+The AI model was not found. Pick a model from the list in the AI settings.
+The AI request failed.
+The AI service is unavailable right now.
+The AI sign-in or key was refused. Sign in again or check the key.
+The AI usage limit is reached.
+The HDR window could not start; HDR is tone-mapped in the app.
+The Play button on cards no longer covers ratings or titles.
+The Wikipedia summary and article link for movies and series.
+The browser could not be opened
+The downloaded file is missing.
+The file plays and frames can be read.
+The file plays, but no frame could be read for recognition.
+The player controls are laid out like each app: Netflix\'s labelled action row, Prime Video\'s X-Ray facts on pause, Apple TV\'s glass panel and Disney+\'s ringed play button, with the time left.
+The player could not open this file.
+The player has its own Language sheet in every design: the audio tracks, plus the best source in each other language, which plays from the same spot. Auto-play keeps to the app language, then English, also with few seeders.
+The programme guide couldn’t be loaded. Tap refresh to try again.
+The provider listed no models
+The setup page is open in your browser. Configure the add-on there, then copy its install link: AZonne picks it up from the clipboard and installs it.
+The source chooser, Discover and the add-on manager and setup are drawn as each app\'s own sheets, browse and settings pages.
+The whole app in German, switchable without a restart.
+This account cannot use the AI (no eligible subscription).
+This add-on did not answer.
+This channel is only available in Germany (the broadcaster blocks other countries).
+This deletes the file itself. It cannot be undone.
+This device cannot decode it
+This episode
+This kind of link is off in Settings
+This movie
+This stream could not be played here.\n{0}
+This stream does not list its audio tracks; it plays its own default.
+This stream has only one audio track.
+This week
+This week’s recap
+Title
+Title and ids inside .mkv files, without remuxing. Needs MKVToolNix.
+Titles watched in the last 8 days play the same stream again, torrents straight from storage
+Titles, overviews, seasons and episodes always follow the app language and change with it at once; English fills in where a text is missing.
+Today
+Today’s recap
+Tomatometer (critics)
+Tone mapping
+Too few seeders
+Too slow.
+Top rated anime
+Top rated movies
+Top rated series
+Top searches
+Torrent
+Torrent cache
+Torrent declined
+Torrent streaming
+Torrent streams are downloaded from other people\'s devices, and while one plays, the parts already downloaded are shared (uploaded) with other viewers. Your IP address is visible to the peers you connect to.\n\nYou are responsible for what you stream: only play content you have the right to watch where you live.\n\nUpload limits, Wi-Fi only and the cache are under Settings › Sources & torrents.
+Torrent too slow, back to {0}
+Torrent · streams in the app
+Torrents are off on this network
+Torrents now load the start of the video first, so a fast swarm starts playing within seconds instead of sitting at 0 %; the buffering progress counts every byte that arrives, and less is buffered first when the download is much faster than the video.
+Torrents with only samples, archives or programs are skipped before anything is downloaded, and in season packs the right episode is picked.
+Torrents with several languages in one file list every audio track by language, format and channels (e.g. German, Dolby Digital 5.1) and switch at once at the same spot. Dolby Digital, Dolby Digital Plus, DTS and TrueHD play through a built-in FFmpeg decoder; a track the device still cannot play is greyed out. Your pick is kept for the whole series.
+Torrents, Wi-Fi only and cache
+Track {0}
+Trailer
+Trailers
+Tray icon
+Trending anime
+Trending movies
+Trending series
+Try another channel or day.
+Try another source
+Try another word, category or filter.
+Try downloading this video again
+Turkish
+Turkish series
+Type
+Ukrainian
+Unavailable: {0}
+Under Local files you manage the watch folders, see every file with poster and confidence, filter what needs review, link a file to a film or episode by hand, re-run the recognition, remove a file from the library or (after a separate confirmation) delete it from the disk. API keys and sign-ins are stored encrypted with Windows (DPAPI) and never synced.
+Undo
+Undo rename (back to "{0}")
+Undo the {0} renames of the last run
+Unknown
+Unknown player error
+Unlimited
+Unmatched
+Up Next
+Up next
+Up next in the queue
+Up next in {0}
+Up next in {0} s
+Up next queue
+Up next queue (Q)
+Up to {0} now: 2 GB always stay free
+Up to {0}; oldest torrents are removed first
+Update address
+Updates
+Upgrade to better source automatically
+Upgraded to {0}
+Upload limit
+Upstream source code
+Use AI for unclear files
+Use API key
+Use its setup page instead
+Use the standard folder
+Use this design
+Use this provider
+Uses up to 25 MB
+Uses your ChatGPT plan. Tokens are encrypted on this PC.
+Using your key (…{0})
+Verified
+Verified working only
+Version
+Version {0} is available.
+Video copy saved
+Volume
+Volume {0} %
+Wait for each source
+Waiting
+Waiting for the browser…
+Watch folders
+Watch the folders for changes
+Watchlist
+Welcome
+Welcome to AZonne
+What the world is watching this week, from TMDB.
+When subtitles turn on
+When you press Play
+Which episode?
+Which sources
+Which sources Play may use and how long it waits
+Whole-app presets in the style of the big streaming apps
+Wi-Fi only
+Wi-Fi only, upload, seeding and cache
+Window and tray
+Works without debrid
+Write .nfo for Kodi / Jellyfin
+Write MKV tags (mkvpropedit)
+Writer
+Year
+You are all set
+You can continue from the same point later
+You can install it again from Discover.
+Your ChatGPT plan did not grant API use. Requests may fail.
+Your devices
+Your language first
+Your look
+Your look: one design, one layout and one sound pack are on at a time. Others stay installed for a quick switch.
+Your own movies and series on this PC
+about {0} min
+about {0} s
+about {0}, at most {1}
+cached
+ffmpeg folder
+ffmpeg folder (optional)
+file name
+file name and running time
+mouse back button
+no built-in providers
+waiting for data
+you
+{0}  •  Pick a show to watch
+{0} % watched
+{0} AI requests
+{0} GB
+{0} Its own setup page may work instead.
+{0} KB
+{0} KB/s
+{0} MB
+{0} MB/s
+{0} add-ons
+{0} add-ons · {1} of {2} sources{3}{4}
+{0} connected
+{0} d ago
+{0} did not play ({1}). Trying {2}…
+{0} disconnected
+{0} download added from {1}
+{0} downloaded
+{0} files added
+{0} files queued
+{0} h ago
+{0} is now your {1}.
+{0} kept buffering. Switching to a lighter {1} stream from {2} at the same spot…
+{0} more can\'t play in the app (YouTube, external links or add-on notices).
+{0} needs about {1} s to buffer – starting {2} now
+{0} not auto-played
+{0} not searched
+{0} of {1} used
+{0} old names restored
+{0} peers{1}
+{0} playlists
+{0} replaces {1}.
+{0} seconds
+{0} seed{1}
+{0} shows
+{0} streams
+{0} streams from {1} of {2} sources
+{0} · add-on
+{0}%  •  {1} downloaded
+{0}\nFrom: {1}{2}
+⇣ {0} · {1} peers · {2}%

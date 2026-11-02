@@ -6,21 +6,14 @@ import 'package:provider/provider.dart';
 import '../../../catalog/up_next.dart';
 import '../../../constants/app_constants.dart';
 import '../../../controllers/recently_watched_database_controller.dart';
-import '../../../functions/function.dart';
 import '../../../models/recently_watched.dart';
 import '../../../provider/recently_watched_provider.dart';
 
 class PlayerDataManagement {
-  PlayerDataManagement({
-    RecentlyWatchedMoviesController? recentlyWatchedMoviesController,
-    RecentlyWatchedEpisodeController? recentlyWatchedEpisodeController,
-  })  : recentlyWatchedMoviesController = recentlyWatchedMoviesController ??
-            RecentlyWatchedMoviesController(),
-        recentlyWatchedEpisodeController = recentlyWatchedEpisodeController ??
-            RecentlyWatchedEpisodeController();
-
-  final RecentlyWatchedMoviesController recentlyWatchedMoviesController;
-  final RecentlyWatchedEpisodeController recentlyWatchedEpisodeController;
+  final RecentlyWatchedMoviesController recentlyWatchedMoviesController =
+      RecentlyWatchedMoviesController();
+  final RecentlyWatchedEpisodeController recentlyWatchedEpisodeController =
+      RecentlyWatchedEpisodeController();
 
   Future<void> insertRecentMovieData({
     required BuildContext context,
@@ -28,17 +21,35 @@ class PlayerDataManagement {
     required int duration,
     required MovieStreamMetadata movieMetadata,
   }) async {
-    if (!context.mounted || duration <= 0) return;
-    final video = betterPlayerController.videoPlayerController?.value;
-    if (video == null || !video.initialized) return;
+    final elapsed = await betterPlayerController.videoPlayerController!.position
+        .then((value) => value!.inSeconds);
+    if (!context.mounted) return;
+    await insertRecentMovieAt(
+        context: context,
+        elapsed: elapsed,
+        duration: duration,
+        movieMetadata: movieMetadata);
+  }
 
-    // Capture everything before yielding: exiting can unmount the route and
-    // dispose the player while the database is still working.
-    final prv = context.read<RecentProvider>();
-    final elapsed = video.position.inSeconds;
+  /// The same from a position in seconds (the PC player has no Better
+  /// Player controller).
+  Future<void> insertRecentMovieAt({
+    required BuildContext context,
+    required int elapsed,
+    required int duration,
+    required MovieStreamMetadata movieMetadata,
+  }) async {
+    if (duration <= 0) return;
 
     int remaining = duration - elapsed;
     String dt = DateTime.now().toString();
+
+    var isBookmarked =
+        await recentlyWatchedMoviesController.contain(movieMetadata.movieId!);
+    dynamic prv;
+    if (context.mounted) {
+      prv = Provider.of<RecentProvider>(context, listen: false);
+    }
 
     RecentMovie rMov = RecentMovie(
         dateTime: dt,
@@ -51,21 +62,19 @@ class PlayerDataManagement {
         backdropPath: movieMetadata.backdropPath!);
 
     double percentage = (elapsed / duration) * 100;
-    final isBookmarked =
-        await recentlyWatchedMoviesController.contain(rMov.id!);
 
     // If completion is > 85%, remove from recents (if exists) and don't add
     if (percentage > 85) {
       if (isBookmarked) {
-        await prv.deleteMovie(rMov.id!);
+        prv.deleteMovie(movieMetadata.movieId!);
       }
       // Don't add to recents if already completed
     } else {
       // If completion <= 85%, add or update
       if (!isBookmarked) {
-        await prv.addMovie(rMov);
+        prv.addMovie(rMov);
       } else {
-        await prv.updateMovie(rMov, rMov.id!);
+        prv.updateMovie(rMov, movieMetadata.movieId!);
       }
     }
   }
@@ -76,15 +85,36 @@ class PlayerDataManagement {
     required int duration,
     required TVStreamMetadata tvMetadata,
   }) async {
-    if (!context.mounted || duration <= 0) return;
-    final video = betterPlayerController.videoPlayerController?.value;
-    if (video == null || !video.initialized) return;
+    final elapsed = await betterPlayerController.videoPlayerController!.position
+        .then((value) => value!.inSeconds);
+    if (!context.mounted) return;
+    await insertRecentEpisodeAt(
+        context: context,
+        elapsed: elapsed,
+        duration: duration,
+        tvMetadata: tvMetadata);
+  }
 
-    final prv = context.read<RecentProvider>();
-    final elapsed = video.position.inSeconds;
+  /// The same from a position in seconds (the PC player has no Better
+  /// Player controller).
+  Future<void> insertRecentEpisodeAt({
+    required BuildContext context,
+    required int elapsed,
+    required int duration,
+    required TVStreamMetadata tvMetadata,
+  }) async {
+    if (duration <= 0) return;
 
     int remaining = duration - elapsed;
     String dt = DateTime.now().toString();
+
+    var isBookmarked =
+        await recentlyWatchedEpisodeController.contain(tvMetadata.episodeId!);
+
+    dynamic prv;
+    if (context.mounted) {
+      prv = Provider.of<RecentProvider>(context, listen: false);
+    }
 
     String? backdropPath = tvMetadata.backdropPath;
     if (backdropPath == null) {
@@ -111,29 +141,29 @@ class PlayerDataManagement {
         seriesId: tvMetadata.tvId!);
 
     double percentage = (elapsed / duration) * 100;
-    final next = percentage > 85 ? UpNext.after(tvMetadata) : null;
-    final isBookmarked =
-        await recentlyWatchedEpisodeController.contain(rEpisode.id!);
 
     // If completion is > 85%, remove from recents (if exists) and don't add
     if (percentage > 85) {
       if (isBookmarked) {
-        await prv.deleteEpisode(
-            rEpisode.id!, rEpisode.episodeNum!, rEpisode.seasonNum!);
+        prv.deleteEpisode(tvMetadata.episodeId!, tvMetadata.episodeNumber!,
+            tvMetadata.seasonNumber!);
       }
       // Keep the series in Continue Watching, one episode on; a series with
       // nothing more to watch leaves it.
-      next == null
-          ? await prv.clearUpNext(rEpisode.seriesId!)
-          : await prv.recordUpNext(next);
+      if (prv is RecentProvider) {
+        final next = UpNext.after(tvMetadata);
+        next == null
+            ? await prv.clearUpNext(tvMetadata.tvId!)
+            : await prv.recordUpNext(next);
+      }
       // Don't add to recents if already completed
     } else {
       // If completion <= 85%, add or update
       if (!isBookmarked) {
-        await prv.addEpisode(rEpisode);
+        prv.addEpisode(rEpisode);
       } else {
-        await prv.updateEpisode(
-            rEpisode, rEpisode.id!, rEpisode.episodeNum!, rEpisode.seasonNum!);
+        prv.updateEpisode(rEpisode, tvMetadata.episodeId!,
+            tvMetadata.episodeNumber!, tvMetadata.seasonNumber!);
       }
     }
   }
@@ -166,6 +196,5 @@ class PlayerDataManagement {
     }
 
     // Send analytics for current viewing session
-    updateAndLogTotalStreamingDuration(playbackDurationInSeconds);
   }
 }

@@ -1,7 +1,11 @@
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import '../../local/ui/local_badge.dart';
+import '../../design/design_theme.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../catalog/details_controller.dart';
@@ -58,6 +62,8 @@ class EpisodeRow extends StatelessWidget {
 
   Widget _buildRow(BuildContext context, bool busy, VoidCallback start) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final imageWidth = tv ? 200.0 : stillWidth;
     final gutter = AppSpace.gutter(context);
     final locale = Localizations.localeOf(context).toString();
     final airDate = DateTime.tryParse(episode.airDate ?? '');
@@ -96,7 +102,7 @@ class EpisodeRow extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadii.card),
                   child: SizedBox(
-                    width: stillWidth,
+                    width: imageWidth,
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: Stack(
@@ -105,7 +111,7 @@ class EpisodeRow extends StatelessWidget {
                           MediaArt(
                             item: series,
                             path: episode.stillPath ?? series.backdropPath,
-                            width: stillWidth,
+                            width: imageWidth,
                             size: 'w300/',
                             placeholder: MediaArt.darkPlaceholder,
                           ),
@@ -161,8 +167,9 @@ class EpisodeRow extends StatelessWidget {
                             : '$number. $title',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppType.cardTitle
-                            .copyWith(color: palette.foreground),
+                        style: AppType.cardTitle.copyWith(
+                            color: palette.foreground,
+                            fontSize: tv ? 22 : null),
                       ),
                       if (facts.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpace.xs),
@@ -170,15 +177,34 @@ class EpisodeRow extends StatelessWidget {
                           facts,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.metadata
-                              .copyWith(color: palette.mutedText),
+                          style: AppType.metadata.copyWith(
+                              color: palette.mutedText,
+                              fontSize: tv ? 18 : null),
                         ),
                       ],
+                      if (number != null && episode.seasonNumber != null)
+                        LocalAvailabilityBadge(
+                          type: 'tv',
+                          tmdbId: series.id,
+                          season: episode.seasonNumber,
+                          episode: number,
+                          compact: true,
+                        ),
                     ],
                   ),
                 ),
+                if (isDesktop && onOpen != null)
+                  IconButton(
+                      tooltip: tr('details'),
+                      onPressed: onOpen,
+                      constraints: BoxConstraints.tightFor(
+                          width: tv ? 56 : 44, height: tv ? 56 : 44),
+                      icon:
+                          Icon(Icons.info_outline_rounded, size: tv ? 28 : 22)),
                 if (downloadable)
                   IconButton(
+                    constraints: BoxConstraints.tightFor(
+                        width: tv ? 56 : 44, height: tv ? 56 : 44),
                     tooltip: tr('download_episode'),
                     color: palette.foreground,
                     onPressed: busy ? null : onDownload,
@@ -192,7 +218,8 @@ class EpisodeRow extends StatelessWidget {
                 episode.overview!.trim(),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.body.copyWith(color: palette.secondaryText),
+                style: AppType.body.copyWith(
+                    color: palette.secondaryText, fontSize: tv ? 19 : null),
               ),
             ],
           ],
@@ -225,7 +252,7 @@ class EpisodeProgressBar extends StatelessWidget {
             FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: value.clamp(0.0, 1.0),
-              child: ColoredBox(color: Theme.of(context).colorScheme.primary),
+              child: ColoredBox(color: designAccent(context)),
             ),
           ],
         ),

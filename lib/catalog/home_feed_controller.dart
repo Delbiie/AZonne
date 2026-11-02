@@ -105,6 +105,7 @@ class CatalogHomeFeedSource implements HomeFeedSource {
       url: url,
       settings: settings,
       dependencies: dependencies,
+      strict: true,
     );
   }
 
@@ -133,6 +134,7 @@ class CatalogHomeFeedSource implements HomeFeedSource {
             ),
       settings: settings,
       dependencies: dependencies,
+      strict: true,
     );
   }
 
@@ -146,6 +148,7 @@ class CatalogHomeFeedSource implements HomeFeedSource {
           : Endpoints.getTVShowsForGenre(genreId, 1, language),
       settings: settings,
       dependencies: dependencies,
+      strict: true,
     );
   }
 
@@ -219,12 +222,14 @@ class HomeFeed {
     this.rows = const <MediaKind, KindRows>{},
     this.movieGenres = const <Genres>[],
     this.seriesGenres = const <Genres>[],
+    this.failure,
   });
 
   final HomeFilter filter;
+  final Object? failure;
 
   /// The hero's titles, in turn: what's trending this week alternating with
-  /// random picks from a genre and year, as FlixQuest's hero always has.
+  /// random picks from a genre and year, as AZonne's hero always has.
   final List<MediaItem> spotlight;
 
   /// A few genres picked at random for this visit, each with its own layout.
@@ -326,6 +331,7 @@ class HomeFeedController {
 
   Future<HomeFeed> load(HomeFilter filter) async {
     final kinds = filter.kinds;
+    final failures = <Object>[];
     final shelves = <(int, MediaKind)>[
       ...switch (filter) {
         HomeFilter.all => allShelves,
@@ -339,10 +345,10 @@ class HomeFeedController {
     ];
     final genres = Future.wait(<Future<List<Genres>>>[
       filter.shows(MediaKind.movie)
-          ? _orEmpty(source.genres(MediaKind.movie))
+          ? _orEmpty(source.genres(MediaKind.movie), onError: failures.add)
           : Future.value(const <Genres>[]),
       filter.shows(MediaKind.series)
-          ? _orEmpty(source.genres(MediaKind.series))
+          ? _orEmpty(source.genres(MediaKind.series), onError: failures.add)
           : Future.value(const <Genres>[]),
     ]);
     final loaded = await Future.wait(<Future<(KindRows, List<MediaItem>)>>[
@@ -353,11 +359,13 @@ class HomeFeedController {
               .where((shelf) => shelf.$2 == kind)
               .map((shelf) => shelf.$1)
               .toList(growable: false),
+          onError: failures.add,
         ),
     ]);
     final loadedGenres = await genres;
     return HomeFeed(
       filter: filter,
+      failure: failures.firstOrNull,
       spotlight: interleave(<List<MediaItem>>[
         for (final kindRows in loaded) kindRows.$2,
       ]).take(spotlightLength).toList(growable: false),
@@ -373,10 +381,11 @@ class HomeFeedController {
   /// [kind]'s rows, and its share of the hero's spotlight.
   Future<(KindRows, List<MediaItem>)> _rowsFor(
     MediaKind kind,
-    List<int> shelfProviders,
-  ) async {
+    List<int> shelfProviders, {
+    void Function(Object)? onError,
+  }) async {
     Future<List<MediaItem>> list(HomeList list) =>
-        _orEmpty(source.list(kind, list));
+        _orEmpty(source.list(kind, list), onError: onError);
     final shelves = Future.wait(<Future<ServiceShelf?>>[
       for (final providerId in shelfProviders) _shelf(providerId, kind),
     ]);
@@ -414,7 +423,7 @@ class HomeFeedController {
     );
   }
 
-  /// FlixQuest's hero for [kind]: this week's trending in turn with random
+  /// AZonne's hero for [kind]: this week's trending in turn with random
   /// popular titles from a random genre, year (1990 on) and page (1 to 5),
   /// only titles with artwork, ten at most. Trending alone if the random
   /// pick finds nothing.
@@ -481,10 +490,12 @@ class HomeFeedController {
   static List<MediaItem> _row(List<MediaItem> items) =>
       items.take(rowLength).toList(growable: false);
 
-  static Future<List<T>> _orEmpty<T>(Future<List<T>> future) async {
+  static Future<List<T>> _orEmpty<T>(Future<List<T>> future,
+      {void Function(Object)? onError}) async {
     try {
       return await future;
-    } catch (_) {
+    } catch (error) {
+      onError?.call(error);
       return <T>[];
     }
   }

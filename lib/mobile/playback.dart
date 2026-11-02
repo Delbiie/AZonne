@@ -1,12 +1,17 @@
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../local/local_resolver.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../addons/addon_media.dart';
+import '../addons/addon_aggregate.dart';
+import '../addons/addon_runtime.dart';
+import '../addons/ui/addon_streams.dart';
+import '../addons/stremio_models.dart';
+import '../addons/ui/addon_meta_screen.dart' show AddonMetaScreen;
 import '../catalog/details_controller.dart';
 import '../catalog/episode_choice.dart';
 import '../catalog/media_item.dart';
-import '../data/ads/content_ads.dart';
 import '../catalog/up_next.dart';
 import '../functions/function.dart';
 import '../models/movie.dart';
@@ -21,6 +26,8 @@ import '../screens/movie/movie_detail.dart';
 import '../screens/movie/movie_video_loader.dart';
 import '../screens/tv/tv_detail.dart';
 import '../screens/tv/tv_video_loader.dart';
+import '../design/toast.dart';
+import 'screens/title_details_screen.dart';
 
 /// Opening and playing titles from the phone's browse pages.
 abstract final class MobilePlayback {
@@ -39,7 +46,19 @@ abstract final class MobilePlayback {
     );
   }
 
-  static Future<void> openDetails(BuildContext context, MediaItem item) {
+  static Future<void> openDetails(BuildContext context, MediaItem item,
+      {StremioMeta? addon}) {
+    if (item.fromAddon && !item.hasTmdbId) return _openAddonItem(context, item);
+    final origin = addon ??
+        (item.addonMeta is StremioMeta ? item.addonMeta as StremioMeta : null);
+    if (origin != null) {
+      return Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => TitleDetailsScreen(
+            item: item,
+            onAddonStreams: (context) =>
+                _originalAddonStreams(context, item, origin)),
+      ));
+    }
     final heroId = 'mobile-${item.stableId}';
     final Widget page = item.kind == MediaKind.movie
         ? MovieDetailPage(
@@ -74,6 +93,71 @@ abstract final class MobilePlayback {
     );
   }
 
+  /// An add-on title: resolved to TMDB (IMDb/Kitsu/TVDB ids, else title
+  /// and year) and opened in the native details page; the add-on's own
+  /// native-styled page only when TMDB doesn't know it.
+  static Future<void> _openAddonItem(
+      BuildContext context, MediaItem item) async {
+    final meta = item.addonMeta as StremioMeta;
+    final navigator = Navigator.of(context);
+    final resolver = TmdbIdResolver.instance;
+    final cached = resolver.cached(meta.imdbId ?? meta.id, meta.type);
+    MediaItem? native;
+    if (cached != null) {
+      native = await nativeItemFor(item);
+    } else {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      // A beat to resolve before showing anything; most hits take < 300 ms.
+      final slow = Future<void>.delayed(const Duration(milliseconds: 350));
+      final lookup = nativeItemFor(item).catchError((Object _) => null);
+      final first = await Future.any<Object?>(<Future<Object?>>[
+        lookup,
+        slow.then((_) => #slow),
+      ]);
+      if (first == #slow) {
+        messenger?.showSnackBar(SnackBar(
+          content: Text(tr('pro_opening')),
+          duration: const Duration(seconds: 2),
+        ));
+      }
+      native = await lookup;
+      messenger?.hideCurrentSnackBar();
+    }
+    if (!navigator.mounted) return;
+    if (native != null) {
+      return openDetails(navigator.context, native, addon: meta);
+    }
+    await navigator.push<void>(
+      MaterialPageRoute<void>(builder: (_) => AddonMetaScreen(preview: meta)),
+    );
+  }
+
+  static Future<void> _originalAddonStreams(
+      BuildContext context, MediaItem item, StremioMeta preview) async {
+    if (item.kind == MediaKind.series) {
+      // Open immediately. This screen refreshes the metadata itself and shows
+      // progress without making the user wait for two consecutive requests.
+      // Keep the original IDs: anime/custom episode numbering can differ.
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+          builder: (_) => AddonMetaScreen(preview: preview)));
+      return;
+    }
+    StremioMeta meta = preview;
+    try {
+      meta = await fetchMeta(addonStore, preview.type, preview.id) ?? preview;
+    } catch (_) {}
+    if (!context.mounted) return;
+    await showAddonStreams(context,
+        type: meta.type.isEmpty ? 'movie' : meta.type,
+        ids: <String>{
+          meta.playId,
+          meta.id,
+          ...stremioIdsFor(imdbId: meta.imdbId, tmdbId: item.id)
+        }.toList(),
+        title: item.title,
+        subtitle: meta.releaseInfo);
+  }
+
   /// Plays [item] from where the viewer is: a movie part way through, a
   /// series at its episode in progress or the next one, else from the start.
   /// Opens the details page instead when playing is turned off.
@@ -89,7 +173,9 @@ abstract final class MobilePlayback {
       return openDetails(context, item);
     }
     final resume = resumeFor(context, item);
-    if (!await _online(context) || !context.mounted) return;
+    final offlineOk = playableOffline(
+        type: item.kind == MediaKind.movie ? 'movie' : 'tv', tmdbId: item.id);
+    if (!offlineOk && !await _online(context) || !context.mounted) return;
     if (item.kind == MediaKind.movie) {
       return _playMovie(context, item,
           elapsed: resume?.elapsed, onReady: onReady);
@@ -107,9 +193,7 @@ abstract final class MobilePlayback {
   static Future<bool> _online(BuildContext context) async {
     if (await checkConnection()) return true;
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('check_connection'))),
-      );
+      showToast(context, tr('check_connection'));
     }
     return false;
   }
@@ -122,9 +206,7 @@ abstract final class MobilePlayback {
   }) async {
     // The host must be current before presenting a before-loader ad.
     if (onReady?.call() == false) return;
-    if (!await AdsterraPlaybackAdsService.instance
-            .beforeLoader(context, content: AdContent.of(item)) ||
-        !context.mounted) {
+    if (!context.mounted) {
       return;
     }
     final movie = item.movie;
@@ -143,7 +225,7 @@ abstract final class MobilePlayback {
           int.tryParse(item.year ?? '') ?? item.recentMovie?.releaseYear ?? 0,
       isAdult: movie?.adult,
       releaseDate: item.releaseDate ?? movie?.releaseDate,
-      genreIds: item.genreIds,
+      originalLanguage: movie?.originalLanguage,
     );
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -184,9 +266,7 @@ abstract final class MobilePlayback {
       );
       if (choice == null || !context.mounted) return;
       if (onReady?.call() == false) return;
-      if (!await AdsterraPlaybackAdsService.instance
-              .beforeLoader(context, content: AdContent.of(item)) ||
-          !context.mounted) {
+      if (!context.mounted) {
         return;
       }
       final episode = choice.episode;
@@ -205,7 +285,7 @@ abstract final class MobilePlayback {
               seriesName: item.title,
               tvId: item.id,
               airDate: episode.airDate,
-              genreIds: item.genreIds,
+              originalLanguage: item.series?.originalLanguage,
               seasonEpisodes: choice.seasonEpisodes
                   .where((episode) => episode.episodeId != null)
                   .map(EpisodeMetadata.fromEpisodeList)
@@ -220,9 +300,7 @@ abstract final class MobilePlayback {
       );
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('episodes_load_failed'))),
-        );
+        showToast(context, tr('episodes_load_failed'));
       }
     }
   }

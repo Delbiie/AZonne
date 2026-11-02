@@ -221,6 +221,21 @@ void main() {
     expect(movies.serviceShelves, isEmpty);
     expect(feed.of(MediaKind.series).topTen, isEmpty);
     expect(feed.isEmpty, isFalse);
+    expect(feed.failure, isNotNull,
+        reason:
+            'partial failures stay observable without discarding good rows');
+  });
+
+  test(
+      'a completely failed catalogue exposes its cause instead of an empty success',
+      () async {
+    final feed = await HomeFeedController(_FakeSource(failing: {
+      for (final kind in MediaKind.values)
+        for (final list in HomeList.values) (kind, list),
+    }, failServices: true))
+        .load(HomeFilter.all);
+    expect(feed.isEmpty, isTrue);
+    expect(feed.failure, isA<Exception>());
   });
 
   test('the Top 10 holds ten and leads the hero', () async {
@@ -277,7 +292,7 @@ void main() {
     });
 
     test('an episode counts as its series', () {
-      final episode = MediaItem(
+      const episode = MediaItem(
         kind: MediaKind.series,
         id: 7,
         title: 'Series 7',

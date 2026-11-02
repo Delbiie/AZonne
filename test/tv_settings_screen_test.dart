@@ -6,9 +6,8 @@ import 'package:flixquest/functions/player_buffering_configuration.dart';
 import 'package:flixquest/preferences/setting_preferences.dart';
 import 'package:flixquest/provider/app_dependency_provider.dart';
 import 'package:flixquest/provider/settings_provider.dart';
-import 'package:flixquest/services/tmdb_connectivity.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+import 'package:flixquest/screens/common/pro_about.dart' show proVersion;
+import 'package:flixquest/sources/playback_prefs.dart';
 import 'package:flixquest/tv/app/tv_design.dart';
 import 'package:flixquest/tv/focus/tv_screen_focus_controller.dart';
 import 'package:flixquest/tv/screens/tv_settings_screen.dart';
@@ -100,72 +99,43 @@ void main() {
     sharedPrefsSingleton = await SharedPreferences.getInstance();
   });
 
-  testWidgets('TV remote cannot manually enable the TMDB proxy',
-      (tester) async {
-    final original = TmdbConnectivity.instance;
-    final client = MockClient((request) async =>
-        request.url.host == 'proxy.example'
-            ? http.Response('{"images": {}}', 200)
-            : http.Response('<html>Blocked</html>', 451));
-    final connectivity =
-        TmdbConnectivity(client: client, hasNetwork: () async => true);
-    TmdbConnectivity.instance = connectivity;
-    final settings = SettingsProvider();
-    addTearDown(() {
-      settings.dispose();
-      connectivity.dispose();
-      TmdbConnectivity.instance = original;
-      client.close();
-    });
-    await _pumpSettings(tester, settings);
-    await _focusLabel(tester, 'TMDB proxy');
-    await _select(tester);
-    expect(settings.enableProxy, isFalse);
-    expect(find.text('Off · Automatic'), findsOneWidget);
-    await connectivity.check('https://proxy.example');
-    await tester.pumpAndSettle();
-    expect(settings.enableProxy, isTrue);
-    expect(find.text('On · Turn off'), findsOneWidget);
-    await _select(tester);
-    expect(settings.enableProxy, isFalse);
-    await _select(tester);
-    await connectivity.check('https://proxy.example', networkChanged: true);
-    expect(settings.enableProxy, isFalse);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('remote choices persist and TV buffer reflects its effective cap',
       (tester) async {
     final settings = SettingsProvider();
     await _pumpSettings(tester, settings);
 
+    // 4.4.1: grouped as on phones.
     final headings = [
+      'ACCOUNT',
       'APPEARANCE',
-      'CONTENT & SOURCES',
       'PLAYBACK',
-      'SUBTITLES',
+      'SOURCES & ADD-ONS',
+      'TORRENT',
       'STORAGE',
-      'ABOUT FLIXQUEST',
+      'ABOUT',
     ];
+    // The about section only held the upstream update check; it is gone.
+    expect(find.text('ABOUT AZONNE'), findsNothing);
     for (var index = 1; index < headings.length; index++) {
       expect(tester.getTopLeft(find.text(headings[index])).dy,
           greaterThan(tester.getTopLeft(find.text(headings[index - 1])).dy));
     }
 
-    await _focusLabel(tester, 'Default video resolution');
+    // The quality cap replaced "Default video resolution".
+    expect(find.text('Default video resolution'), findsNothing);
+    await _focusLabel(tester, 'Highest quality');
     await _select(tester);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Auto');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'No limit');
     for (var step = 0; step < 3; step++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
     }
     await _select(tester);
-    expect(settings.defaultVideoResolution, 720);
-    expect(
-        sharedPrefsSingleton.getInt(SettingsPreferences.DEFAULT_VIDEO_QUALITY),
-        720);
+    expect(PlaybackPrefs.instance.maxHeight, 720);
     expect(FocusManager.instance.primaryFocus?.debugLabel,
-        startsWith('Default video resolution,'));
+        startsWith('Highest quality,'));
+    await PlaybackPrefs.instance.update((p) => p.maxHeight = null);
+    await tester.pumpAndSettle();
 
     await _focusLabel(tester, 'Seek interval');
     await _select(tester);
@@ -225,35 +195,41 @@ void main() {
   });
 
   testWidgets(
-      'subtitle languages scroll with the remote and reopen on selection',
-      (tester) async {
+      'playback, source and torrent choices write the playback prefs; '
+      'subtitles follow the app language', (tester) async {
     final settings = SettingsProvider();
+    final prefs = PlaybackPrefs.instance;
+    await prefs.ensureLoaded();
+    await prefs.update((p) {
+      p.autoPlay = true;
+      p.wifiOnly = false;
+      p.sourceTimeoutSeconds = 15;
+    });
     await _pumpSettings(tester, settings);
-    await _focusLabel(tester, 'Default subtitle language');
-    await _select(tester);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'English, Selected');
-    await _focusLabel(tester, 'Spanish');
-    final spanish = tester.getRect(find.text('Spanish'));
-    expect(spanish.top, greaterThan(28));
-    expect(spanish.bottom, lessThan(512));
-    await _select(tester);
-    expect(settings.defaultSubtitleLanguage, 'es');
-    expect(sharedPrefsSingleton.getString(SettingsPreferences.DEFAULT_SUBTITLE),
-        'es');
-    expect(FocusManager.instance.primaryFocus?.debugLabel,
-        startsWith('Default subtitle language,'));
+    expect(find.text('Default subtitle language'), findsNothing);
+    expect(find.text('Load sources automatically'), findsNothing);
 
+    await _focusLabel(tester, 'Auto-play the best source');
     await _select(tester);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'Spanish, Selected');
-    await _focusLabel(tester, 'Ukrainian');
+    expect(prefs.autoPlay, isFalse);
     await _select(tester);
-    expect(settings.defaultSubtitleLanguage, 'uk');
+    expect(prefs.autoPlay, isTrue);
+
+    await _focusLabel(tester, 'Wait for each source');
     await _select(tester);
-    await _focusLabel(tester, 'Any', direction: LogicalKeyboardKey.arrowUp);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, '15s');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _select(tester);
-    expect(settings.defaultSubtitleLanguage, '');
-    expect(sharedPrefsSingleton.getString(SettingsPreferences.DEFAULT_SUBTITLE),
-        '');
+    expect(prefs.sourceTimeoutSeconds, 20);
+
+    await _focusLabel(tester, 'Wi-Fi only');
+    await _select(tester);
+    expect(prefs.wifiOnly, isTrue);
+    await _select(tester);
+    expect(prefs.wifiOnly, isFalse);
+
+    await _focusLabel(tester, 'Version');
+    expect(find.text(proVersion), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

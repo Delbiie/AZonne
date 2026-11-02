@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../local/local_resolver.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -32,9 +33,9 @@ import '../screens/tv_search_screen.dart';
 import '../screens/tv_settings_screen.dart';
 import '../screens/tv_wellness_screen.dart';
 import '../widgets/tv_navigation_rail.dart';
-import '../widgets/tv_telegram_channel_prompt.dart';
 import 'tv_design.dart';
 import 'tv_shell_layout.dart';
+import '../../design/toast.dart';
 
 class TvHomeShell extends StatefulWidget {
   const TvHomeShell({super.key});
@@ -151,13 +152,9 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
     );
     LiveChannelFocus.pending.addListener(_showRequestedChannel);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<SettingsProvider>().analytics.trackNavigation(
-            destination: _selectedDestinationId.value,
-            surface: 'tv',
-            source: 'restored',
-          );
-      // A link can be what started the app, before there was a shell to hear it.
+      if (!mounted) {
+        return; // A link can be what started the app, before there was a shell to hear it.
+      }
       _showRequestedChannel();
     });
   }
@@ -194,10 +191,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
   void _selectDestination(String destinationId) {
     if (_selectedDestinationId.value == destinationId) return;
     setState(() => _selectedDestinationId.value = destinationId);
-    context.read<SettingsProvider>().analytics.trackNavigation(
-          destination: destinationId,
-          surface: 'tv',
-        );
     unawaited(_sessionState.rememberTelevisionDestination(destinationId));
   }
 
@@ -209,11 +202,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
     }
     if (_selectedDestinationId.value == 'home') return false;
     setState(() => _selectedDestinationId.value = 'home');
-    context.read<SettingsProvider>().analytics.trackNavigation(
-          destination: 'home',
-          surface: 'tv',
-          source: 'back',
-        );
     unawaited(_sessionState.rememberTelevisionDestination('home'));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _layoutKey.currentState?.focusRail('home');
@@ -331,11 +319,16 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
       await _openMedia(item);
       return;
     }
-    if (!await checkConnection()) {
+    final offlineOk = recentMovie?.id != null
+        ? playableOffline(type: 'movie', tmdbId: recentMovie!.id)
+        : playableOffline(
+            type: 'tv',
+            tmdbId: recentEpisode?.seriesId,
+            season: recentEpisode?.seasonNum,
+            episode: recentEpisode?.episodeNum);
+    if (!offlineOk && !await checkConnection()) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('tv_check_your_internet_connection'))),
-        );
+        showToast(context, tr('tv_check_your_internet_connection'));
       }
       return;
     }
@@ -398,18 +391,15 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
                     final metrics = TvShellMetrics.fromConstraints(constraints);
                     // The layout keeps its controls inside the TV-safe margins
                     // itself, so full-bleed artwork can still reach the edges.
-                    return TvTelegramChannelPrompt(
-                      enabled: selectedId == 'home',
-                      child: TvShellLayout(
-                        key: _layoutKey,
-                        destinations: destinations,
-                        selectedId: selectedId,
-                        metrics: metrics,
-                        fullBleedDestinations: _fullBleedDestinations,
-                        onDestinationSelected: _selectDestination,
-                        screenBuilder: (context, id, focusController) =>
-                            _buildScreen(id, metrics, focusController),
-                      ),
+                    return TvShellLayout(
+                      key: _layoutKey,
+                      destinations: destinations,
+                      selectedId: selectedId,
+                      metrics: metrics,
+                      fullBleedDestinations: _fullBleedDestinations,
+                      onDestinationSelected: _selectDestination,
+                      screenBuilder: (context, id, focusController) =>
+                          _buildScreen(id, metrics, focusController),
                     );
                   },
                 ),
@@ -431,7 +421,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
           metrics: metrics,
           onOpenMedia: _openMedia,
           onContinueWatching: _continueWatching,
-          onOpenCollection: _openCollection,
           focusController: focusController,
         ),
       'search' => TvSearchScreen(

@@ -1,4 +1,5 @@
-import '../data/sync/library_scope.dart';
+import 'dart:async';
+import '../cloud/profile_storage.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/bookmark_database_controller.dart';
@@ -8,8 +9,10 @@ import '../services/bookmark_sync_service.dart';
 
 class BookmarkProvider extends ChangeNotifier {
   BookmarkProvider() {
-    BookmarkSyncService.instance.statusNotifier
-        .addListener(_onSyncStatusChanged);
+    ProfileStorage.changes.addListener(_profileChanged);
+    BookmarkSyncService.instance.statusNotifier.addListener(
+      _onSyncStatusChanged,
+    );
   }
 
   final MovieDatabaseController _movieDb = MovieDatabaseController();
@@ -31,60 +34,68 @@ class BookmarkProvider extends ChangeNotifier {
     }
   }
 
-  void resetForOwner() {
-    _movies = []; _tvShows = []; notifyListeners();
+  void _profileChanged() {
+    _movies = [];
+    _tvShows = [];
+    notifyListeners();
+    unawaited(fetchBookmarks());
   }
 
-  Future<void> fetchBookmarks() async {
-    final owner = LibraryScope.owner;
-    final generation = LibraryScope.generation;
+  Future<void> fetchBookmarks() =>
+      ProfileStorage.run(() => _scopedFetchBookmarks());
+
+  Future<void> _scopedFetchBookmarks() async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      final moviesDb = await _movieDb.databaseForOwner(owner);
-      final tvDb = await _tvDb.databaseForOwner(owner);
-      final movies = (await moviesDb.query(_movieDb.tableName,
-          orderBy: '${_movieDb.colDateAdded} DESC')).map(Movie.fromMapObject).toList();
-      final shows = (await tvDb.query(_tvDb.tableName,
-          orderBy: '${_tvDb.colDateAdded} DESC')).map(TV.fromMapObject).toList();
-      if (generation != LibraryScope.generation) return;
-      _movies = movies; _tvShows = shows;
+      final movies = await _movieDb.getMovieList();
+      final series = await _tvDb.getTVList();
+      if (!ProfileStorage.isCurrent) return;
+      _movies = movies;
+      _tvShows = series;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (ProfileStorage.isCurrent) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> addMovie(Movie movie) async {
+  Future<void> addMovie(Movie movie) =>
+      ProfileStorage.run(() => _scopedAddMovie(movie));
+
+  Future<void> _scopedAddMovie(Movie movie) async {
     await _movieDb.insertMovie(movie);
     await fetchBookmarks();
     BookmarkSyncService.instance.onBookmarkChanged();
   }
 
-  Future<void> removeMovie(int id) async {
-    final owner = LibraryScope.owner;
-    final generation = LibraryScope.generation;
+  Future<void> removeMovie(int id) =>
+      ProfileStorage.run(() => _scopedRemoveMovie(id));
+
+  Future<void> _scopedRemoveMovie(int id) async {
     await _movieDb.deleteMovie(id);
     await fetchBookmarks();
-    await BookmarkSyncService.instance.deleteMovieFromCloud(id, owner: owner);
-    if (LibraryScope.enabled && generation != LibraryScope.generation) return;
+    await BookmarkSyncService.instance.deleteMovieFromCloud(id);
     BookmarkSyncService.instance.onBookmarkChanged();
   }
 
-  Future<void> addTV(TV tv) async {
+  Future<void> addTV(TV tv) => ProfileStorage.run(() => _scopedAddTV(tv));
+
+  Future<void> _scopedAddTV(TV tv) async {
     await _tvDb.insertTV(tv);
     await fetchBookmarks();
     BookmarkSyncService.instance.onBookmarkChanged();
   }
 
-  Future<void> removeTV(int id) async {
-    final owner = LibraryScope.owner;
-    final generation = LibraryScope.generation;
+  Future<void> removeTV(int id) =>
+      ProfileStorage.run(() => _scopedRemoveTV(id));
+
+  Future<void> _scopedRemoveTV(int id) async {
     await _tvDb.deleteTV(id);
     await fetchBookmarks();
-    await BookmarkSyncService.instance.deleteTVFromCloud(id, owner: owner);
-    if (LibraryScope.enabled && generation != LibraryScope.generation) return;
+    await BookmarkSyncService.instance.deleteTVFromCloud(id);
     BookmarkSyncService.instance.onBookmarkChanged();
   }
 
@@ -98,8 +109,10 @@ class BookmarkProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    BookmarkSyncService.instance.statusNotifier
-        .removeListener(_onSyncStatusChanged);
+    ProfileStorage.changes.removeListener(_profileChanged);
+    BookmarkSyncService.instance.statusNotifier.removeListener(
+      _onSyncStatusChanged,
+    );
     super.dispose();
   }
 }

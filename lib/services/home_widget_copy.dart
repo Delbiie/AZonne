@@ -1,3 +1,4 @@
+import '../l10n/number_format.dart';
 /// Every string that reaches an Android home screen widget is composed here.
 ///
 /// A widget has five slots — eyebrow, title, subtitle, progress bar, meta — and the rule that keeps
@@ -15,7 +16,7 @@ class HomeWidgetCopy {
   /// Subtitle of a daily pick: "2024  ·  8.1 rating".
   static String dailyFacts({String? date, num? rating}) => _join([
         _year(date),
-        if (rating != null && rating > 0) '${rating.toStringAsFixed(1)} rating',
+        if (rating != null && rating > 0) '${rating.toLocalFixed(1)} rating',
       ]);
 
   /// Meta of a daily pick. The synopsis is the one thing a poster cannot tell you, cut to what

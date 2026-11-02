@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'player_sheet_ui.dart';
 
+import '../../../l10n/number_format.dart';
 /// A content-sized timing sheet. All controls are visible on opening; only
 /// unusually short screens or large text need to scroll.
 class PlayerSubtitleTimingSheet extends StatelessWidget {
@@ -180,9 +181,9 @@ class _SubtitleTimingControlState extends State<_SubtitleTimingControl> {
           padding: const EdgeInsets.symmetric(horizontal: 60),
           child: DefaultTextStyle(
             style: TextStyle(color: colors.muted, fontSize: 12),
-            child: Row(
+            child: const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [Text('−10s'), Text('0s'), Text('+10s')],
+              children: [Text('−10s'), Text('0s'), Text('+10s')],
             ),
           ),
         ),
@@ -202,12 +203,12 @@ String _subtitleOffsetValue(Duration offset) {
   if (offset == Duration.zero) return '0.0s';
   final seconds = offset.inMilliseconds / 1000;
   final sign = seconds > 0 ? '+' : '−';
-  return '$sign${seconds.abs().toStringAsFixed(1)}s';
+  return '$sign${seconds.abs().toLocalFixed(1)}s';
 }
 
 String _subtitleOffsetLabel(Duration offset) {
   if (offset == Duration.zero) return tr('subtitle_timing_synced');
-  final seconds = (offset.inMilliseconds.abs() / 1000).toStringAsFixed(2);
+  final seconds = (offset.inMilliseconds.abs() / 1000).toLocalFixed(2);
   final compactSeconds = seconds.replaceFirst(RegExp(r'\.?0+$'), '');
   return tr(
     offset.isNegative ? 'subtitle_offset_earlier' : 'subtitle_offset_later',

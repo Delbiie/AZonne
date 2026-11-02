@@ -8,12 +8,14 @@ class MovieStreamMetadata {
   bool? isAdult;
   String? releaseDate;
   List<String> genres;
-
-  /// TMDB genre ids, when the caller has them; they settle whether the
-  /// movie is ad-free without asking TMDB.
-  List<int>? genreIds;
   List<String> languages;
   List<String> countries;
+
+  /// TMDB original_language (ISO 639-1), for the subtitle rule.
+  String? originalLanguage;
+
+  /// 4.7.5: TMDB runtime in minutes (the torrent prebuffer plan).
+  int? runtime;
   List<MovieRecommendation>? recommendations; // Top 10 recommended movies
   Function(int movieId)? onMovieChange; // Callback to load new movie
 
@@ -27,9 +29,10 @@ class MovieStreamMetadata {
     required this.isAdult,
     required this.releaseDate,
     this.genres = const <String>[],
-    this.genreIds,
     this.languages = const <String>[],
     this.countries = const <String>[],
+    this.originalLanguage,
+    this.runtime,
     this.recommendations,
     this.onMovieChange,
   });
@@ -44,7 +47,6 @@ class MovieRecommendation {
   final String? overview;
   final num? voteAverage;
   final String? releaseDate;
-  final List<int>? genreIds;
 
   MovieRecommendation({
     required this.movieId,
@@ -54,7 +56,6 @@ class MovieRecommendation {
     this.overview,
     this.voteAverage,
     this.releaseDate,
-    this.genreIds,
   });
 
   factory MovieRecommendation.fromMovie(dynamic movie) {
@@ -66,7 +67,6 @@ class MovieRecommendation {
       overview: movie.overview,
       voteAverage: movie.voteAverage,
       releaseDate: movie.releaseDate,
-      genreIds: movie.genreIds,
     );
   }
 }

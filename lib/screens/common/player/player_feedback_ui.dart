@@ -61,7 +61,7 @@ class PlayerActionButton extends StatelessWidget {
             padding: const WidgetStatePropertyAll(
               EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
-            textStyle: const WidgetStatePropertyAll(AppType.button),
+            textStyle: WidgetStatePropertyAll(AppType.button),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadii.button),
@@ -134,7 +134,7 @@ class PlayerErrorView extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: AppType.semiBold,
                                   color: Colors.white,
                                   fontSize: 18,
@@ -165,7 +165,7 @@ class PlayerErrorView extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           message,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: AppType.regular,
                             color: Colors.white70,
                             fontSize: 14,

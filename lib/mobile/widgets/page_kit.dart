@@ -1,8 +1,14 @@
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
+import '../../desktop/experience/adaptive_sheet.dart';
+import '../../gamepad/pad_tap.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../design/app_design.dart';
+import '../../design/design_theme.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../design/skeleton.dart';
@@ -20,7 +26,6 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.kicker,
     this.actions,
     this.bottom,
-    this.contentWidth,
     super.key,
   });
 
@@ -29,27 +34,63 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
 
-  /// The width of the page's centred column, when it has one. On a tablet
-  /// the bar keeps to it too, so the back button and title sit over the
-  /// column rather than out at the screen's edge.
-  final double? contentWidth;
-
   @override
   Size get preferredSize => Size.fromHeight(
-        kToolbarHeight + (bottom?.preferredSize.height ?? 0),
+        (isDesktop && DesktopExperience.instance.isTv ? 80 : kToolbarHeight) +
+            (bottom?.preferredSize.height ?? 0),
       );
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final kicker = this.kicker;
-    final bar = AppBar(
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final kind = AppDesign.of(context).kind;
+    // Apple TV and Disney+ styles centre a pushed page's title, iOS-style
+    // with a plain chevron back; the Netflix and Prime Video styles keep it
+    // at the start in heavy type.
+    final centered = kind == DesignKind.apple || kind == DesignKind.disney;
+    final titleStyle = switch (kind) {
+      DesignKind.apple => AppType.body.copyWith(
+          fontFamily: AppType.semiBold,
+          fontSize: 17,
+          color: palette.foreground),
+      DesignKind.disney => AppType.body.copyWith(
+          fontFamily: AppType.bold,
+          fontSize: 16,
+          letterSpacing: .4,
+          color: palette.foreground),
+      DesignKind.netflix => AppType.sectionHeader.copyWith(
+          fontFamily: AppType.bold, fontSize: 19, color: palette.foreground),
+      _ => AppType.sectionHeader
+          .copyWith(fontFamily: AppType.bold, color: palette.foreground),
+    };
+    final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    return AppBar(
+      toolbarHeight:
+          isDesktop && DesktopExperience.of(context).isTv ? 80 : kToolbarHeight,
+      leadingWidth: isDesktop && DesktopExperience.of(context).isTv ? 80 : null,
       backgroundColor: palette.page,
       surfaceTintColor: Colors.transparent,
       foregroundColor: palette.foreground,
-      titleSpacing: 0,
+      centerTitle: centered,
+      // Flush with the back button; a root page keeps the page gutter.
+      titleSpacing: centered
+          ? null
+          : canPop
+              ? 0
+              : AppSpace.gutter(context),
+      leading: canPop && kind == DesignKind.apple
+          ? IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => Navigator.maybePop(context),
+              icon: Icon(PhosphorIcons.caretLeft(PhosphorIconsStyle.bold),
+                  size: 24),
+            )
+          : null,
       title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (kicker != null)
@@ -57,33 +98,19 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
               kicker.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppType.kicker.copyWith(color: palette.mutedText),
+              style: AppType.kicker
+                  .copyWith(color: palette.mutedText, fontSize: tv ? 16 : null),
             ),
           Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppType.sectionHeader.copyWith(
-              fontFamily: AppType.bold,
-              color: palette.foreground,
-            ),
+            style: tv ? titleStyle.copyWith(fontSize: 28) : titleStyle,
           ),
         ],
       ),
       actions: <Widget>[...?actions, const SizedBox(width: 4)],
       bottom: bottom,
-    );
-    final column = contentWidth;
-    if (column == null || !AppBreakpoints.isTablet(context)) return bar;
-    final side = ((MediaQuery.sizeOf(context).width - column) / 2)
-        .clamp(0.0, double.infinity);
-    if (side == 0) return bar;
-    return ColoredBox(
-      color: palette.page,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: side),
-        child: bar,
-      ),
     );
   }
 }
@@ -121,18 +148,21 @@ class SearchPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final classic = AppDesign.of(context).isClassic;
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     return Container(
-      height: height,
+      height: tv ? 60 : height,
       decoration: BoxDecoration(
-        color: palette.idleFill,
-        borderRadius: BorderRadius.circular(AppRadii.hero),
+        color: classic ? palette.idleFill : DesignComponents.at(context).field,
+        borderRadius:
+            BorderRadius.circular(classic ? AppRadii.hero : AppRadii.field),
       ),
       child: Row(
         children: <Widget>[
           const SizedBox(width: 14),
           Icon(
             PhosphorIcons.magnifyingGlass(),
-            size: 20,
+            size: tv ? 26 : 20,
             color: palette.mutedText,
           ),
           const SizedBox(width: 10),
@@ -149,7 +179,7 @@ class SearchPill extends StatelessWidget {
               onSubmitted: onSubmitted,
               textInputAction: TextInputAction.search,
               style: AppType.body.copyWith(
-                fontSize: 16,
+                fontSize: tv ? 22 : 16,
                 color: palette.foreground,
                 // Figtree sits low in its line; even leading centres it.
                 leadingDistribution: TextLeadingDistribution.even,
@@ -165,7 +195,7 @@ class SearchPill extends StatelessWidget {
                 filled: false,
                 hintText: hint,
                 hintStyle: AppType.body.copyWith(
-                  fontSize: 16,
+                  fontSize: tv ? 22 : 16,
                   color: palette.mutedText,
                   leadingDistribution: TextLeadingDistribution.even,
                 ),
@@ -232,11 +262,153 @@ class SegmentSwitch<T> extends StatelessWidget {
 
   static const height = 52.0;
 
+  void _pick(T value) {
+    if (value == selected) return;
+    HapticFeedback.selectionClick();
+    onChanged(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final kind = AppDesign.of(context).kind;
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final controlHeight = tv ? 72.0 : height;
+    switch (kind) {
+      case DesignKind.apple:
+        // An iOS segmented control: a grey track, the chosen part raised.
+        return SizedBox(
+          height: controlHeight,
+          child: Center(
+            child: Container(
+              height: tv ? 60 : 36,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: palette.dark
+                    ? const Color(0x3D767680)
+                    : const Color(0x1F767680),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                children: <Widget>[
+                  for (final segment in segments)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: segment.value == selected,
+                        child: PadGestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _pick(segment.value),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: segment.value == selected
+                                  ? (palette.dark
+                                      ? const Color(0xFF636366)
+                                      : Colors.white)
+                                  : const Color(0x00000000),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: _SegmentLabel(
+                              segment: segment,
+                              color: palette.foreground,
+                              size: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      case DesignKind.prime:
+      case DesignKind.disney:
+      case DesignKind.netflix:
+        // Text tabs: a bar under the chosen one (white; the Netflix style's
+        // red bar sits above it, as on its details page).
+        final netflix = kind == DesignKind.netflix;
+        return SizedBox(
+          height: controlHeight,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border:
+                  Border(bottom: BorderSide(color: palette.hairline, width: 1)),
+            ),
+            child: Row(
+              children: <Widget>[
+                for (final segment in segments)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: segment.value == selected,
+                      child: PadGestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _pick(segment.value),
+                        // Netflix: the red bar rides right on top of its
+                        // label (no floating gap); the others underline
+                        // on the hairline.
+                        child: Column(
+                          mainAxisAlignment: netflix
+                              ? MainAxisAlignment.center
+                              : MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            AnimatedContainer(
+                              key: segment.value == selected
+                                  ? const ValueKey<String>('segment-bar-top')
+                                  : null,
+                              duration: const Duration(milliseconds: 180),
+                              height: netflix ? 4 : 3,
+                              width:
+                                  netflix && segment.value == selected ? 44 : 0,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE50914),
+                                borderRadius: BorderRadius.vertical(
+                                    bottom: Radius.circular(2)),
+                              ),
+                            ),
+                            if (netflix) const SizedBox(height: 4),
+                            _SegmentLabel(
+                              segment: kind == DesignKind.disney
+                                  ? Segment<T>(segment.value,
+                                      segment.label.toUpperCase(),
+                                      icon: segment.icon)
+                                  : segment,
+                              color: segment.value == selected
+                                  ? palette.foreground
+                                  : palette.mutedText,
+                              bold: segment.value == selected,
+                              spacing: kind == DesignKind.disney ? 1.1 : null,
+                            ),
+                            if (!netflix)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                height: 3,
+                                width: !netflix && segment.value == selected
+                                    ? 44
+                                    : 0,
+                                decoration: BoxDecoration(
+                                  color: palette.foreground,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      case DesignKind.classic:
+        break;
+    }
     return Container(
-      height: height,
+      height: controlHeight,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: palette.idleFill,
@@ -249,13 +421,9 @@ class SegmentSwitch<T> extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: segment.value == selected,
-                child: GestureDetector(
+                child: PadGestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (segment.value == selected) return;
-                    HapticFeedback.selectionClick();
-                    onChanged(segment.value);
-                  },
+                  onTap: () => _pick(segment.value),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
@@ -284,14 +452,24 @@ class SegmentSwitch<T> extends StatelessWidget {
 }
 
 class _SegmentLabel extends StatelessWidget {
-  const _SegmentLabel({required this.segment, required this.color});
+  const _SegmentLabel({
+    required this.segment,
+    required this.color,
+    this.size = 15,
+    this.bold = false,
+    this.spacing,
+  });
 
   final Segment<Object?> segment;
   final Color color;
+  final double size;
+  final bool bold;
+  final double? spacing;
 
   @override
   Widget build(BuildContext context) {
     final icon = segment.icon;
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     // Scales down rather than clipping at large text sizes.
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -299,13 +477,18 @@ class _SegmentLabel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: 17, color: color),
+            Icon(icon, size: tv ? 26 : 17, color: color),
             const SizedBox(width: 8),
           ],
           Text(
             segment.label,
             maxLines: 1,
-            style: AppType.cardTitle.copyWith(fontSize: 15, color: color),
+            style: AppType.cardTitle.copyWith(
+              fontSize: tv ? 22 : size,
+              color: color,
+              fontFamily: bold ? AppType.bold : null,
+              letterSpacing: spacing,
+            ),
           ),
         ],
       ),
@@ -346,7 +529,7 @@ class TogglePill extends StatelessWidget {
       label: label,
       onTap: tap,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PadGestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: tap,
         child: ConstrainedBox(
@@ -421,7 +604,12 @@ class KickerHeading extends StatelessWidget {
                 label.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.kicker.copyWith(color: palette.mutedText),
+                style: AppType.kicker.copyWith(
+                  color: palette.mutedText,
+                  fontSize: isDesktop && DesktopExperience.of(context).isTv
+                      ? 18
+                      : null,
+                ),
               ),
             ),
             if (trailing != null) trailing,
@@ -571,11 +759,15 @@ class ListRow extends StatelessWidget {
     this.showsNext,
     this.leadingNumber,
     this.flush = false,
+    this.badge,
     super.key,
   });
 
   final String label;
   final IconData? icon;
+
+  /// A short note in a pill after the label, such as "Needs setup".
+  final String? badge;
 
   /// A picture where the icon would be, such as a flag.
   final Widget? leading;
@@ -604,6 +796,7 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     final gutter = AppSpace.gutter(context);
     final icon = this.icon;
     final leading = this.leading;
@@ -618,18 +811,18 @@ class ListRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(minHeight: tv ? 76 : 56),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: flush ? 0 : gutter,
-              vertical: 10,
+              vertical: tv ? 16 : 10,
             ),
             child: Row(
               children: <Widget>[
                 if (icon != null) ...<Widget>[
                   Icon(
                     icon,
-                    size: 22,
+                    size: tv ? 30 : 22,
                     color: destructive ? labelColor : palette.mutedText,
                   ),
                   const SizedBox(width: AppSpace.lg),
@@ -660,20 +853,55 @@ class ListRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        label,
-                        style: AppType.cardTitle.copyWith(
-                          fontSize: 15,
-                          height: 1.3,
-                          color: labelColor,
+                      if (badge == null)
+                        Text(
+                          label,
+                          style: AppType.cardTitle.copyWith(
+                            fontSize: tv ? 22 : 15,
+                            height: 1.3,
+                            color: labelColor,
+                          ),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: <Widget>[
+                            Text(
+                              label,
+                              style: AppType.cardTitle.copyWith(
+                                fontSize: tv ? 22 : 15,
+                                height: 1.3,
+                                color: labelColor,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: .16),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                badge!,
+                                style: AppType.kicker.copyWith(
+                                  fontSize: tv ? 15 : 10.5,
+                                  color: palette.foreground,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
                       if (subtitle != null) ...<Widget>[
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
                           style: AppType.metadata.copyWith(
-                            fontSize: 13,
+                            fontSize: tv ? 18 : 13,
                             height: 1.35,
                             color: palette.mutedText,
                           ),
@@ -689,16 +917,20 @@ class ListRow extends StatelessWidget {
                   const SizedBox(width: AppSpace.md),
                   // Sized to itself, so it sits against the caret instead of
                   // taking half the row from the label.
+                  // Narrow phones leave the label more, so a long German
+                  // label breaks between words, not inside one.
                   ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width * .4,
+                      maxWidth: MediaQuery.sizeOf(context).width *
+                          (MediaQuery.sizeOf(context).width < 400 ? .3 : .4),
                     ),
                     child: Text(
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: AppType.body.copyWith(color: palette.mutedText),
+                      style: AppType.body.copyWith(
+                          color: palette.mutedText, fontSize: tv ? 20 : null),
                     ),
                   ),
                 ],
@@ -708,7 +940,7 @@ class ListRow extends StatelessWidget {
                     Directionality.of(context) == TextDirection.rtl
                         ? PhosphorIcons.caretLeft()
                         : PhosphorIcons.caretRight(),
-                    size: 16,
+                    size: tv ? 24 : 16,
                     color: palette.mutedText,
                   ),
                 ],
@@ -723,14 +955,6 @@ class ListRow extends StatelessWidget {
 
 /// A bottom sheet in the app's style: the raised page colour, rounded top
 /// corners and a handle.
-/// How wide a bottom sheet grows: on a tablet Material's 640, centred, so a
-/// short list of options doesn't stretch across the screen; on a phone the
-/// whole width, as the theme leaves it.
-BoxConstraints? appSheetConstraints(BuildContext context) =>
-    AppBreakpoints.isTablet(context)
-        ? const BoxConstraints(maxWidth: 640)
-        : null;
-
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -738,15 +962,16 @@ Future<T?> showAppSheet<T>(
   bool useRootNavigator = true,
 }) {
   final palette = AppPalette.of(context);
-  return showModalBottomSheet<T>(
+  final classic = AppDesign.of(context).isClassic;
+  final parts = DesignComponents.at(context);
+  return showAdaptiveSheet<T>(
     context: context,
     useRootNavigator: useRootNavigator,
     isScrollControlled: scrollControlled,
     useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: palette.surface,
-    constraints: appSheetConstraints(context),
-    shape: const RoundedRectangleBorder(
+    showDragHandle: classic || parts.sheetHandle,
+    backgroundColor: classic ? palette.surface : parts.sheet,
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
     ),
     builder: builder,
@@ -773,12 +998,25 @@ Future<bool?> showConfirmDialog(
     builder: (dialogContext) {
       final palette = AppPalette.of(dialogContext);
       final colors = Theme.of(dialogContext).colorScheme;
+      final classic = AppDesign.of(dialogContext).isClassic;
+      if (AppDesign.of(dialogContext).kind == DesignKind.apple) {
+        return AppleAlert(
+          title: title,
+          message: message,
+          cancelLabel: cancelLabel ?? tr('cancel'),
+          confirmLabel: confirmLabel,
+          destructive: destructive,
+        );
+      }
       return Dialog(
-        backgroundColor: palette.surface,
+        backgroundColor: classic
+            ? palette.surface
+            : DesignComponents.at(dialogContext).dialog,
         surfaceTintColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.hero),
+          borderRadius:
+              BorderRadius.circular(classic ? AppRadii.hero : AppRadii.dialog),
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -944,6 +1182,108 @@ class ListSkeleton extends StatelessWidget {
               child: padded,
             )
           : padded,
+    );
+  }
+}
+
+/// The Apple TV style's confirmation: an iOS alert, centred text over two
+/// side-by-side text buttons split by hairlines, the confirming one in
+/// semi-bold (red when it can't be undone).
+class AppleAlert extends StatelessWidget {
+  const AppleAlert({
+    required this.title,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    this.message,
+    this.destructive = false,
+    super.key,
+  });
+
+  final String title;
+  final String? message;
+  final String cancelLabel;
+  final String confirmLabel;
+  final bool destructive;
+
+  static const blue = Color(0xFF0A84FF);
+  static const red = Color(0xFFFF453A);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final message = this.message;
+    final line = palette.foreground.withValues(alpha: .18);
+    Widget button(String label, bool value, {bool strong = false}) => Expanded(
+          child: InkWell(
+            key: ValueKey<String>('alert-${value ? 'confirm' : 'cancel'}'),
+            onTap: () => Navigator.pop(context, value),
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: strong ? AppType.semiBold : AppType.regular,
+                    fontSize: 17,
+                    color: value && destructive ? red : blue,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Dialog(
+      backgroundColor:
+          palette.dark ? const Color(0xF22C2C2E) : const Color(0xF2F2F2F7),
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 52),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+              child: Column(
+                children: <Widget>[
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppType.semiBold,
+                      fontSize: 17,
+                      color: palette.foreground,
+                    ),
+                  ),
+                  if (message != null) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: AppType.body
+                          .copyWith(fontSize: 13, color: palette.foreground),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Divider(height: .5, thickness: .5, color: line),
+            IntrinsicHeight(
+              child: Row(
+                children: <Widget>[
+                  button(cancelLabel, false),
+                  VerticalDivider(width: .5, thickness: .5, color: line),
+                  button(confirmLabel, true, strong: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,32 +1,31 @@
-import 'package:flixquest/services/flixquest_auth_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/error/failure.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
-import '../../mobile/widgets/device_limit_sheet.dart';
+import '../../functions/function.dart';
 import '../../mobile/widgets/pill_button.dart';
 import '../../provider/settings_provider.dart';
 import '../../services/globle_method.dart';
+import '../../services/flixquest_auth_service.dart';
 import '../../widgets/google_sign_in_button.dart';
 import '../user/login_screen.dart';
 import '../user/signup_screen.dart';
 import '../../widgets/app_logo.dart';
 
-class LaravelLandingScreen extends StatefulWidget {
-  const LaravelLandingScreen({super.key});
+class LandingScreen extends StatefulWidget {
+  const LandingScreen({super.key});
 
   @override
-  State<LaravelLandingScreen> createState() => _LandingScreenState();
+  State<LandingScreen> createState() => _LandingScreenState();
 }
 
-class _LandingScreenState extends State<LaravelLandingScreen> {
-  final _authService = FlixQuestAuthService();
+class _LandingScreenState extends State<LandingScreen> {
+  final _authService = AZonneAuthService();
   bool _loadingAnonymous = false;
   bool _loadingGoogle = false;
 
@@ -62,7 +61,7 @@ class _LandingScreenState extends State<LaravelLandingScreen> {
                         direction: wide ? Axis.horizontal : Axis.vertical,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          if (wide) Expanded(child: intro) else intro,
+                          if (wide) const Expanded(child: intro) else intro,
                           SizedBox(width: wide ? 56 : 0, height: wide ? 0 : 36),
                           if (wide)
                             SizedBox(width: 390, child: actions)
@@ -156,9 +155,12 @@ class _LandingScreenState extends State<LaravelLandingScreen> {
     if (_loadingGoogle) return;
     setState(() => _loadingAnonymous = true);
     try {
-      await _authService.signInAnonymously();
-      settings.analytics.trackLogin('anonymous');
-      // UserState's session gate owns the handheld/TV destination.
+      if (!await checkConnection()) {
+        if (mounted) _showError(tr('check_connection'));
+        return;
+      }
+      await _authService
+          .signInAnonymously(); // UserState's auth stream owns the handheld/TV destination.
     } catch (error) {
       if (mounted) _showError(error.toString());
     } finally {
@@ -166,21 +168,15 @@ class _LandingScreenState extends State<LaravelLandingScreen> {
     }
   }
 
-  Future<int?> _pickDeviceToSignOut(DeviceLimitFailure limit) async =>
-      mounted ? showDeviceLimitSheet(context, limit) : null;
-
   Future<void> _continueWithGoogle(SettingsProvider settings) async {
     if (_loadingAnonymous) return;
     setState(() => _loadingGoogle = true);
     try {
-      final credential = await _authService.withinDeviceLimit(
-          (replaceDeviceId) =>
-              _authService.signInWithGoogle(replaceDeviceId: replaceDeviceId),
-          pick: _pickDeviceToSignOut);
-      if (credential == null) return;
-      settings.analytics.trackLogin('google');
-      // UserState's session gate swaps this landing screen for the app shell.
-    } on AuthActionException catch (error) {
+      final credential = await _authService.signInWithGoogle();
+      if (credential == null) {
+        return; // UserState's auth stream swaps this landing screen for the app shell.
+      }
+    } on FirebaseAuthException catch (error) {
       if (mounted) _showError(_googleAuthMessage(error));
     } on PlatformException catch (error) {
       if (mounted && !_isGoogleSignInCancel(error)) {
@@ -193,13 +189,13 @@ class _LandingScreenState extends State<LaravelLandingScreen> {
     }
   }
 
-  String _googleAuthMessage(AuthActionException error) {
+  String _googleAuthMessage(FirebaseAuthException error) {
     return switch (error.code) {
-      'account-exists-with-different-credential' => error.message,
+      'account-exists-with-different-credential' => tr('google_email_conflict'),
       'network-request-failed' => tr('check_connection'),
       'invalid-credential' || 'invalid-email' => tr('invalid_credential'),
       'user-disabled' => tr('banned_user'),
-      _ => error.message,
+      _ => error.message ?? tr('error_occured'),
     };
   }
 
@@ -251,9 +247,9 @@ class _Intro extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Hero(
+          child: const Hero(
             tag: 'logo_shadow',
-            child: const AppLogo(),
+            child: AppLogo(),
           ),
         ),
         const SizedBox(height: 28),
@@ -274,10 +270,4 @@ class _Intro extends StatelessWidget {
       ],
     );
   }
-}
-
-class LandingScreen extends StatelessWidget {
-  const LandingScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const LaravelLandingScreen();
 }

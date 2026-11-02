@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flixquest/services/home_widget_deep_link.dart';
 import 'package:flixquest/services/home_widget_navigation_service.dart';
-import 'package:flixquest/services/in_app_messaging_service.dart';
+import 'package:flixquest/services/app_navigator.dart';
 import 'package:flixquest/services/media_link_navigation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +12,7 @@ const source = (language: 'en', useProxy: false, proxy: '');
 const channel = MethodChannel('dev.beamlak.flixquest/media_links');
 
 Widget app() => MaterialApp(
-      navigatorKey: InAppMessagingService.navigatorKey,
+      navigatorKey: AppNavigator.navigatorKey,
       home: const Scaffold(body: Text('Home')),
     );
 
@@ -118,7 +118,7 @@ void main() {
     await Future.wait([first, second]);
     await tester.pumpAndSettle();
     expect(find.text('Movie'), findsOneWidget);
-    InAppMessagingService.navigatorKey.currentState!.pop();
+    AppNavigator.navigatorKey.currentState!.pop();
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
   });

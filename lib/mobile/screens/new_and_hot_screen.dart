@@ -1,3 +1,8 @@
+import '../../services/tmdb_response.dart';
+import '../../constants/api_constants.dart' show TMDB_API_KEY;
+import '../../l10n/content_language.dart';
+import '../../ratings/rating_strip.dart';
+import 'package:flixquest/design/design_cards.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import '../../widgets/playback_action.dart';
@@ -25,7 +30,8 @@ import '../widgets/media_art.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/title_sheet.dart';
-import 'home_screen.dart' show HomeAdSlot;
+
+import '../../l10n/number_format.dart';
 
 /// New & Hot loads only the selected segment, then retains its result until
 /// the viewer refreshes that segment. Switching a pill starts at the top.
@@ -34,23 +40,23 @@ class NewAndHotScreen extends StatefulWidget {
     this.source,
     this.now,
     this.showTitleLogos = true,
-    this.adBuilder,
     super.key,
   });
 
   final NewAndHotSource? source;
   final DateTime Function()? now;
   final bool showTitleLogos;
-  final WidgetBuilder? adBuilder;
 
   @override
   State<NewAndHotScreen> createState() => _NewAndHotScreenState();
 }
 
-class _NewAndHotScreenState extends State<NewAndHotScreen> {
+class _NewAndHotScreenState extends State<NewAndHotScreen>
+    with FollowsContentLanguage {
   HotSegment _segment = HotSegment.comingSoon;
   final Map<HotSegment, NewAndHotFeed> _feeds = <HotSegment, NewAndHotFeed>{};
   final Set<HotSegment> _loading = <HotSegment>{};
+  final Map<HotSegment, Object> _failures = {};
   final Set<HotSegment> _failed = <HotSegment>{};
   final ScrollController _ownScroll = ScrollController();
   MobileTabController? _tabs;
@@ -117,13 +123,28 @@ class _NewAndHotScreenState extends State<NewAndHotScreen> {
         _feeds[segment] = feed;
         _loading.remove(segment);
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
+        _failures[segment] = error;
         _loading.remove(segment);
         _failed.add(segment);
       });
     }
+  }
+
+  /// 4.7.0 item L: the segment on show is loaded again in the new app
+  /// language (the old feed stays up until it's in); the others when
+  /// they're opened.
+  @override
+  void onContentLanguageChanged() {
+    if (!_started) return;
+    final keep = _feeds[_segment];
+    _feeds
+      ..clear()
+      ..addAll(<HotSegment, NewAndHotFeed>{if (keep != null) _segment: keep});
+    _failed.clear();
+    _load(_segment, refresh: true);
   }
 
   void _select(HotSegment segment) {
@@ -211,7 +232,10 @@ class _NewAndHotScreenState extends State<NewAndHotScreen> {
                     _HotSkeleton(segment: _segment)
                   else if (feed == null && _failed.contains(_segment))
                     _HotMessage(
-                      message: tr('new_and_hot_load_failed'),
+                      message: TMDB_API_KEY.isEmpty
+                          ? 'Der Zugang zu den Filmdaten fehlt. Öffne Einstellungen → Filmdaten & Kataloge und richte TMDB ein.'
+                          : metadataFailureMessage(_failures[_segment],
+                              fallback: tr('new_and_hot_load_failed')),
                       retry: () => _load(_segment, refresh: true),
                     )
                   else if (feed == null || feed.isEmpty)
@@ -237,43 +261,88 @@ class _NewAndHotScreenState extends State<NewAndHotScreen> {
     final gutter = AppSpace.gutter(context);
     if (_segment == HotSegment.comingSoon) {
       return <Widget>[
-        for (final (index, group) in feed.groups.indexed) ...<Widget>[
+        for (final row in _hotRows(
+            context,
+            <Widget>[
+              for (final group in feed.groups)
+                _PremiereGroupCard(
+                  group: group,
+                  movieGenres: feed.movieGenres,
+                  seriesGenres: feed.seriesGenres,
+                  showTitleLogos: widget.showTitleLogos,
+                ),
+            ],
+            AppSpace.xl))
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
                 gutter, 0, gutter, AppSpace.rowGap),
-            child: _PremiereGroupCard(
-              group: group,
-              movieGenres: feed.movieGenres,
-              seriesGenres: feed.seriesGenres,
-              showTitleLogos: widget.showTitleLogos,
-            ),
+            child: row,
           ),
-          if (index == 2)
-            widget.adBuilder?.call(context) ??
-                HomeAdSlot(placement: 'new_and_hot'),
-        ],
       ];
     }
     if (_segment == HotSegment.everyoneWatching) {
       return <Widget>[
-        for (final item in feed.items)
+        for (final row in _hotRows(
+            context,
+            <Widget>[
+              for (final item in feed.items)
+                _WatchingCard(
+                    item: item, showTitleLogos: widget.showTitleLogos),
+            ],
+            AppSpace.xl))
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
                 gutter, 0, gutter, AppSpace.rowGap),
-            child: _WatchingCard(
-                item: item, showTitleLogos: widget.showTitleLogos),
+            child: row,
           ),
       ];
     }
     return <Widget>[
-      for (final (index, item) in feed.items.indexed)
+      for (final row in _hotRows(
+          context,
+          <Widget>[
+            for (final (index, item) in feed.items.indexed)
+              _RankedCard(item: item, rank: index + 1),
+          ],
+          AppSpace.xl))
         Padding(
           padding:
               EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, AppSpace.lg),
-          child: _RankedCard(item: item, rank: index + 1),
+          child: row,
         ),
     ];
   }
+}
+
+/// How many New & Hot cards sit side by side: one on phones and tablets; on
+/// wide windows one per ~640 px, so a 1080p, 1440p or ultrawide screen fills
+/// up instead of stretching one still across the whole width.
+int _hotColumns(BuildContext context) =>
+    hotColumnsFor(MediaQuery.sizeOf(context).width);
+
+@visibleForTesting
+int hotColumnsFor(double width) {
+  if (width < AppBreakpoints.wide) return 1;
+  return (width / 640).floor().clamp(1, 4);
+}
+
+/// [cards] laid out in rows of [_hotColumns], each card the same width.
+List<Widget> _hotRows(BuildContext context, List<Widget> cards, double gap) {
+  final columns = _hotColumns(context);
+  if (columns == 1) return cards;
+  return <Widget>[
+    for (var start = 0; start < cards.length; start += columns)
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (var i = start; i < start + columns; i++) ...<Widget>[
+            if (i > start) SizedBox(width: gap),
+            Expanded(
+                child: i < cards.length ? cards[i] : const SizedBox.shrink()),
+          ],
+        ],
+      ),
+  ];
 }
 
 class _PremiereGroupCard extends StatelessWidget {
@@ -386,10 +455,12 @@ class _PremiereCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppType.metadata.copyWith(color: palette.mutedText)),
           const SizedBox(height: AppSpace.sm),
-          Text(item.overview,
-              maxLines: _HotCardLayout.wideFor(context) ? 4 : 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.body.copyWith(color: palette.secondaryText)),
+          LocalizedItemText(
+              item: item,
+              builder: (context, _, overview) => Text(overview,
+                  maxLines: _HotCardLayout.wideFor(context) ? 4 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.body.copyWith(color: palette.secondaryText))),
           const SizedBox(height: AppSpace.md),
           _MyListButton(item: item),
         ],
@@ -420,16 +491,18 @@ class _WatchingCard extends StatelessWidget {
               <String>[
                 tr(item.kind == MediaKind.movie ? 'movie' : 'series_one'),
                 if (item.year != null) item.year!,
-                if ((item.rating ?? 0) > 0) item.rating!.toStringAsFixed(1),
+                if ((item.rating ?? 0) > 0) item.rating!.toLocalFixed(1),
               ].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.metadata.copyWith(color: palette.mutedText)),
           const SizedBox(height: AppSpace.sm),
-          Text(item.overview,
-              maxLines: _HotCardLayout.wideFor(context) ? 4 : 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.body.copyWith(color: palette.secondaryText)),
+          LocalizedItemText(
+              item: item,
+              builder: (context, _, overview) => Text(overview,
+                  maxLines: _HotCardLayout.wideFor(context) ? 4 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.body.copyWith(color: palette.secondaryText))),
           const SizedBox(height: AppSpace.md),
           Wrap(
             spacing: AppSpace.sm,
@@ -465,17 +538,14 @@ class _HotCardLayout extends StatelessWidget {
   static bool wideFor(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
 
-  /// The backdrop's and the details' shares of the row. A landscape tablet
-  /// gives the details more, so a still doesn't fill the screen's height.
-  static (int, int) flexFor(BuildContext context) =>
-      AppBreakpoints.isTablet(context) &&
-              MediaQuery.sizeOf(context).width >= AppBreakpoints.wide
-          ? (2, 3)
-          : (5, 4);
-
   @override
-  Widget build(BuildContext context) {
-    if (!wideFor(context)) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth));
+
+  Widget _build(BuildContext context, double width) {
+    // Side by side only when this card itself has the room, which also holds
+    // for each card of a multi-column PC grid.
+    if (!wideFor(context) || width < 560) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -485,17 +555,12 @@ class _HotCardLayout extends StatelessWidget {
         ],
       );
     }
-    final (art, text) = flexFor(context);
     return Row(
-      // On a tablet the details start level with the backdrop's top.
-      crossAxisAlignment: AppBreakpoints.isTablet(context)
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
       children: <Widget>[
-        Expanded(flex: art, child: _Backdrop(item: item)),
+        Expanded(flex: 5, child: _Backdrop(item: item)),
         const SizedBox(width: AppSpace.xl),
         Expanded(
-          flex: text,
+          flex: 4,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: details,
@@ -515,11 +580,21 @@ class _Backdrop extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.card),
         child: AspectRatio(
           aspectRatio: 16 / 9,
-          child: MediaArt(
-            item: item,
-            path: item.backdropPath ?? item.posterPath,
-            width: MediaQuery.sizeOf(context).width,
-            size: ArtSize.backdrop,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              MediaArt(
+                item: item,
+                path: item.backdropPath ?? item.posterPath,
+                width: MediaQuery.sizeOf(context).width,
+                size: ArtSize.backdrop,
+              ),
+              PositionedDirectional(
+                top: 8,
+                end: 8,
+                child: RatingStrip(item: item),
+              ),
+            ],
           ),
         ),
       );
@@ -584,7 +659,7 @@ class _RankedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           TopTenRank(rank: rank, cardWidth: posterWidth, height: posterHeight),
-          PosterCard(item: item, width: posterWidth),
+          DesignCards.card(context, item, width: posterWidth, portrait: true),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
@@ -599,18 +674,19 @@ class _RankedCard extends StatelessWidget {
                 Text(
                     <String>[
                       if (item.year != null) item.year!,
-                      if ((item.rating ?? 0) > 0)
-                        item.rating!.toStringAsFixed(1),
+                      if ((item.rating ?? 0) > 0) item.rating!.toLocalFixed(1),
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.metadata.copyWith(color: palette.mutedText)),
                 const SizedBox(height: AppSpace.sm),
-                Text(item.overview,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.metadata
-                        .copyWith(color: palette.secondaryText)),
+                LocalizedItemText(
+                    item: item,
+                    builder: (context, _, overview) => Text(overview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.metadata
+                            .copyWith(color: palette.secondaryText))),
               ],
             ),
           ),
@@ -660,7 +736,6 @@ class _HotSkeleton extends StatelessWidget {
         segment == HotSegment.topMovies || segment == HotSegment.topSeries;
     // Matches the cards: the backdrop beside its details on a tablet.
     final beside = !ranked && _HotCardLayout.wideFor(context);
-    final (art, text) = _HotCardLayout.flexFor(context);
     return SkeletonPulse(
       child: Padding(
         padding: EdgeInsetsDirectional.symmetric(horizontal: gutter),
@@ -676,7 +751,7 @@ class _HotSkeleton extends StatelessWidget {
                   ],
                   if (beside) ...<Widget>[
                     Expanded(
-                      flex: art,
+                      flex: 5,
                       child: AspectRatio(
                         aspectRatio: 16 / 9,
                         child: block(double.infinity, double.infinity),
@@ -684,7 +759,7 @@ class _HotSkeleton extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpace.xl),
                     Expanded(
-                      flex: text,
+                      flex: 4,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[

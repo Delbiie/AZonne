@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// The FlixQuest mark in outline, in [color]: what stands in for artwork
+/// The AZonne mark in outline, in [color]: what stands in for artwork
 /// that isn't there, on phones and TV alike.
 class OutlineMark extends StatelessWidget {
   const OutlineMark({required this.height, required this.color, super.key});

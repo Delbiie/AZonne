@@ -18,7 +18,7 @@ void main() {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('NEXT EPISODE'),
-            const Text('S4:E9 Mae Rides the Bus',
+            Text('S4:E9 Mae Rides the Bus',
                 style: TextStyle(fontFamily: AppType.semiBold, fontSize: 18)),
             PlayerActionButton(
               label: 'Watch credits',
@@ -72,7 +72,7 @@ void main() {
                 mode == 'custom' ? AppColor.customIndex : AppColor.defaultIndex,
           ),
           occasionalTheme: mode == 'seasonal'
-              ? OccasionalTheme.fromJson({
+              ? OccasionalTheme.fromJson(const {
                   'id': 'custom_launch',
                   'enabled': true,
                   'colors': ['#7B1FA2', '#00897B'],

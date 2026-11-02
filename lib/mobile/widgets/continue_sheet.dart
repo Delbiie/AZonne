@@ -1,5 +1,6 @@
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
+import '../../desktop/experience/adaptive_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../local/local_resolver.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../catalog/continue_watching.dart';
 import '../../catalog/details_controller.dart';
 import '../../catalog/media_item.dart';
-import '../../data/ads/content_ads.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../functions/function.dart';
@@ -18,7 +18,6 @@ import '../../screens/tv/tv_video_loader.dart';
 import '../../widgets/playback_action.dart';
 import '../playback.dart';
 import 'media_art.dart';
-import 'page_kit.dart' show appSheetConstraints;
 import 'pill_button.dart';
 
 /// "S2:E4 · 23m left", "S2:E5 · Next episode", or "1h 04m left".
@@ -58,7 +57,7 @@ String continueAction(MediaItem item) {
 /// it, pick an episode, open its details, or take it off the row (with Undo).
 Future<void> showContinueSheet(BuildContext context, MediaItem item) {
   final palette = AppPalette.of(context);
-  return showModalBottomSheet<void>(
+  return showAdaptiveSheet<void>(
     context: context,
     useRootNavigator: true,
     // Sized to its options, and scrolling when a short screen can't fit
@@ -66,8 +65,7 @@ Future<void> showContinueSheet(BuildContext context, MediaItem item) {
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: palette.surface,
-    constraints: appSheetConstraints(context),
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
     ),
     builder: (_) => _ContinueSheet(item: item, host: context),
@@ -107,10 +105,16 @@ class _ContinueSheet extends StatelessWidget {
     );
     if (picked == null || !host.mounted) return;
     await PlaybackAction.run(host, () async {
-      if (!await checkConnection() || !host.mounted) return;
-      if (!await AdsterraPlaybackAdsService.instance
-              .beforeLoader(host, content: AdContent.of(item)) ||
+      if (!playableOffline(
+                  type: 'tv',
+                  tmdbId: picked.tvId,
+                  season: picked.seasonNumber,
+                  episode: picked.episodeNumber) &&
+              !await checkConnection() ||
           !host.mounted) {
+        return;
+      }
+      if (!host.mounted) {
         return;
       }
       await Navigator.of(host).push<void>(

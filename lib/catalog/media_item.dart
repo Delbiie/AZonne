@@ -24,6 +24,8 @@ class MediaItem {
     this.recentMovie,
     this.recentEpisode,
     this.upNext,
+    this.externalId,
+    this.addonMeta,
   });
 
   factory MediaItem.fromMovie(Movie movie) {
@@ -152,6 +154,21 @@ class MediaItem {
 
   /// Set when this is a series' next episode rather than one in progress.
   final UpNext? upNext;
+
+  /// The add-on's own id (IMDb `tt…`, `kitsu:…`) for a title that came from
+  /// an add-on catalog. With [id] <= 0 the title still needs resolving to
+  /// TMDB before the native details page can open.
+  final String? externalId;
+
+  /// The add-on's `StremioMeta` for a title from an add-on catalog (kept
+  /// untyped so the catalog layer doesn't depend on add-ons).
+  final Object? addonMeta;
+
+  /// True for a title from an add-on catalog.
+  bool get fromAddon => addonMeta != null;
+
+  /// True when TMDB knows this title by [id].
+  bool get hasTmdbId => id > 0;
 
   String get stableId => stableKey ?? '${kind.name}:$id';
 

@@ -1,7 +1,6 @@
-import '../data/sync/library_scope.dart';
-import 'dart:io';
+import '../cloud/profile_storage.dart';
 
-import 'package:path_provider/path_provider.dart';
+import '../desktop/db_path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/recently_watched.dart';
@@ -33,7 +32,7 @@ Future<void> _addSyncColumns(
 
 class RecentlyWatchedMoviesController {
   static RecentlyWatchedMoviesController? _recentlyWatchedMoviesController;
-  final Map<String, Future<Database>> _databases = {};
+  Database? _database;
   String tableName = 'recently_watched_movies_table';
   String colId = 'id';
   String colTitle = 'title';
@@ -52,46 +51,40 @@ class RecentlyWatchedMoviesController {
     return _recentlyWatchedMoviesController!;
   }
 
-  Future<Database> initializeDatabase({String? owner, String? directoryPath}) async {
-    final capturedOwner = owner ?? LibraryScope.owner;
-    Directory directory = directoryPath == null
-        ? await getApplicationDocumentsDirectory() : Directory(directoryPath);
-    String path = LibraryScope.filename('${directory.path}recent_movies.db', capturedOwner);
+  Future<Database> initializeDatabase() async {
+    String path = await localDatabasePath('recent_movies.db');
     var recentMoviesDatabase = await openDatabase(
       path,
       version: 2,
       onCreate: _createDb,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
-          await _addSyncColumns(
-            db,
-            table: tableName,
-            dateColumn: dateTimeCol,
-          );
+          await _addSyncColumns(db, table: tableName, dateColumn: dateTimeCol);
         }
       },
     );
     return recentMoviesDatabase;
   }
 
-  Future<Database> get database async {
-    return databaseForOwner(LibraryScope.owner);
+  final Map<String, Future<Database>> _profileDatabases = {};
+  Future<Database> get database {
+    final scope = ProfileStorage.databaseScope;
+    return _profileDatabases.putIfAbsent(scope, initializeDatabase);
   }
 
-  Future<Database> databaseForOwner(String owner) {
-    final key = LibraryScope.enabled ? owner : 'legacy';
-    return _databases.putIfAbsent(key, () => initializeDatabase(owner: owner));
-  }
-
-  Future<void> _createDb(Database db, int newVersion) async {
+  void _createDb(Database db, int newVersion) async {
     await db.execute(
-        'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $posterPathCol TEXT, $backdropPathCol TEXT, $colReleaseYear INTEGER, $elapsedCol NUMERIC, $remainingCol NUMERIC, $dateTimeCol TEXT, $_updatedAtCol INTEGER, $_deletedAtCol INTEGER, $_syncedCol INTEGER NOT NULL DEFAULT 0)');
+      'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $posterPathCol TEXT, $backdropPathCol TEXT, $colReleaseYear INTEGER, $elapsedCol NUMERIC, $remainingCol NUMERIC, $dateTimeCol TEXT, $_updatedAtCol INTEGER, $_deletedAtCol INTEGER, $_syncedCol INTEGER NOT NULL DEFAULT 0)',
+    );
   }
 
   Future<List<Map<String, dynamic>>> getMovieMapList() async {
     Database db = await database;
-    var result = await db.query(tableName,
-        where: '$_deletedAtCol IS NULL', orderBy: '$dateTimeCol DESC');
+    var result = await db.query(
+      tableName,
+      where: '$_deletedAtCol IS NULL',
+      orderBy: '$dateTimeCol DESC',
+    );
     return result;
   }
 
@@ -99,15 +92,22 @@ class RecentlyWatchedMoviesController {
     Database db = await database;
     // Replace on conflict so re-watching a finished or dismissed title revives
     // the row (and clears its tombstone) instead of failing on the primary key.
-    var result = await db.insert(tableName, rMovie.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    var result = await db.insert(
+      tableName,
+      rMovie.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     return result;
   }
 
   Future<int> updateMovie(RecentMovie rMovie, int id) async {
     var db = await database;
-    var result = await db.update(tableName, rMovie.toMap(),
-        where: '$colId = ?', whereArgs: [id]);
+    var result = await db.update(
+      tableName,
+      rMovie.toMap(),
+      where: '$colId = ?',
+      whereArgs: [id],
+    );
     return result;
   }
 
@@ -115,14 +115,10 @@ class RecentlyWatchedMoviesController {
   /// the other devices on the next sync.
   Future<int> tombstoneMovie(int id) async {
     var db = await database;
-    final now = LibraryScope.nowUtcMs();
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     return db.update(
       tableName,
-      <String, dynamic>{
-        _deletedAtCol: now,
-        _updatedAtCol: now,
-        _syncedCol: 0,
-      },
+      <String, dynamic>{_deletedAtCol: now, _updatedAtCol: now, _syncedCol: 0},
       where: '$colId = ?',
       whereArgs: [id],
     );
@@ -130,15 +126,19 @@ class RecentlyWatchedMoviesController {
 
   Future<int> deleteMovie(int id) async {
     var db = await database;
-    int result = await db
-        .delete(tableName, where: '$colId = ?', whereArgs: [id]);
+    int result = await db.delete(
+      tableName,
+      where: '$colId = ?',
+      whereArgs: [id],
+    );
     return result;
   }
 
   Future<int> getCount() async {
     Database db = await database;
     List<Map<String, dynamic>> x = await db.rawQuery(
-        'SELECT COUNT (*) from $tableName WHERE $_deletedAtCol IS NULL');
+      'SELECT COUNT (*) from $tableName WHERE $_deletedAtCol IS NULL',
+    );
     int result = Sqflite.firstIntValue(x)!;
     return result;
   }
@@ -157,8 +157,9 @@ class RecentlyWatchedMoviesController {
   Future<bool> contain(int id) async {
     Database db = await database;
     List<Map<String, dynamic>> x = await db.rawQuery(
-        'SELECT COUNT (*) from $tableName WHERE $colId = ? AND $_deletedAtCol IS NULL',
-        [id]);
+      'SELECT COUNT (*) from $tableName WHERE $colId = ? AND $_deletedAtCol IS NULL',
+      [id],
+    );
     int result = Sqflite.firstIntValue(x)!;
     if (result == 0) return false;
     return true;
@@ -185,17 +186,49 @@ class RecentlyWatchedMoviesController {
     Database db = await database;
     await db.transaction((txn) async {
       for (final movie in movies) {
+        final current = await txn.query(
+          tableName,
+          columns: [_updatedAtCol, _deletedAtCol],
+          where: '$colId = ?',
+          whereArgs: [movie.id],
+        );
+        if (current.isNotEmpty) {
+          final stamp = (current.first[_updatedAtCol] as num?)?.toInt() ?? 0;
+          if (stamp > movie.updatedAtUtc ||
+              (stamp == movie.updatedAtUtc &&
+                  current.first[_deletedAtCol] != null &&
+                  !movie.isDeleted))
+            continue;
+        }
         movie.synced = true;
-        await txn.insert(tableName, movie.toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          tableName,
+          movie.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
 
-  Future<void> markSynced(Iterable<int> ids) async {
+  Future<void> markSynced(Iterable<int> ids, {Map<int, int>? versions}) async {
     final idList = ids.toList(growable: false);
     if (idList.isEmpty) return;
     Database db = await database;
+    if (versions != null) {
+      await db.transaction((txn) async {
+        for (final id in idList) {
+          final version = versions[id];
+          if (version == null) continue;
+          await txn.update(
+            tableName,
+            {_syncedCol: 1},
+            where: '$colId = ? AND $_updatedAtCol = ?',
+            whereArgs: [id, version],
+          );
+        }
+      });
+      return;
+    }
     final placeholders = List.filled(idList.length, '?').join(', ');
     await db.update(
       tableName,
@@ -211,14 +244,18 @@ class RecentlyWatchedMoviesController {
     final rows = await db.query(
       tableName,
       columns: [colId],
-      where: '$_deletedAtCol IS NOT NULL AND $_deletedAtCol < ? AND $_syncedCol = 1',
+      where:
+          '$_deletedAtCol IS NOT NULL AND $_deletedAtCol < ? AND $_syncedCol = 1',
       whereArgs: [olderThanUtcMillis],
     );
     final ids = rows.map((row) => row[colId] as int).toList(growable: false);
     if (ids.isEmpty) return ids;
     final placeholders = List.filled(ids.length, '?').join(', ');
-    await db.delete(tableName,
-        where: '$colId IN ($placeholders)', whereArgs: ids);
+    await db.delete(
+      tableName,
+      where: '$colId IN ($placeholders)',
+      whereArgs: ids,
+    );
     return ids;
   }
 
@@ -231,7 +268,7 @@ class RecentlyWatchedMoviesController {
 
 class RecentlyWatchedEpisodeController {
   static RecentlyWatchedEpisodeController? _recentlyWatchedEpisodeController;
-  static final Map<String, Future<Database>> _databases = {};
+  static Database? _database;
   String tableName = 'recently_watched_tv_shows_table';
   String colId = 'id';
   String colTitle = 'series_name';
@@ -251,11 +288,8 @@ class RecentlyWatchedEpisodeController {
         RecentlyWatchedEpisodeController._createInstance();
     return _recentlyWatchedEpisodeController!;
   }
-  Future<Database> initializeDatabase({String? owner, String? directoryPath}) async {
-    final capturedOwner = owner ?? LibraryScope.owner;
-    Directory directory = directoryPath == null
-        ? await getApplicationDocumentsDirectory() : Directory(directoryPath);
-    String path = LibraryScope.filename('${directory.path}recent_episodes_v2.db', capturedOwner);
+  Future<Database> initializeDatabase() async {
+    String path = await localDatabasePath('recent_episodes_v2.db');
     var episodesDatabase = await openDatabase(
       path,
       version: 3,
@@ -267,36 +301,33 @@ class RecentlyWatchedEpisodeController {
           );
         }
         if (oldVersion < 3) {
-          await _addSyncColumns(
-            db,
-            table: tableName,
-            dateColumn: colDateAdded,
-          );
+          await _addSyncColumns(db, table: tableName, dateColumn: colDateAdded);
         }
       },
     );
     return episodesDatabase;
   }
 
-  Future<Database> get database async {
-    return databaseForOwner(LibraryScope.owner);
+  final Map<String, Future<Database>> _profileDatabases = {};
+  Future<Database> get database {
+    final scope = ProfileStorage.databaseScope;
+    return _profileDatabases.putIfAbsent(scope, initializeDatabase);
   }
 
-  Future<Database> databaseForOwner(String owner) {
-    final key = LibraryScope.enabled ? owner : 'legacy';
-    return _databases.putIfAbsent(key, () => initializeDatabase(owner: owner));
-  }
-
-  Future<void> _createDb(Database db, int newVersion) async {
+  void _createDb(Database db, int newVersion) async {
     await db.execute(
-        'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colSeriesId INTEGER, $colTitle TEXT, $colEpisodeTitle TEXT, $colEpisodeNum INTEGER, $colSeasonNum INTEGER, $colElapsed NUMERIC, $colRemaining NUMERIC, $colPosterPath TEXT, $colBackdropPath TEXT, $colDateAdded TEXT, $_updatedAtCol INTEGER, $_deletedAtCol INTEGER, $_syncedCol INTEGER NOT NULL DEFAULT 0)');
+      'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colSeriesId INTEGER, $colTitle TEXT, $colEpisodeTitle TEXT, $colEpisodeNum INTEGER, $colSeasonNum INTEGER, $colElapsed NUMERIC, $colRemaining NUMERIC, $colPosterPath TEXT, $colBackdropPath TEXT, $colDateAdded TEXT, $_updatedAtCol INTEGER, $_deletedAtCol INTEGER, $_syncedCol INTEGER NOT NULL DEFAULT 0)',
+    );
   }
 
   //this function will return all the tv in the database.
   Future<List<Map<String, dynamic>>> getTVMapList() async {
     Database db = await database;
-    var result = await db.query(tableName,
-        where: '$_deletedAtCol IS NULL', orderBy: '$colDateAdded DESC');
+    var result = await db.query(
+      tableName,
+      where: '$_deletedAtCol IS NULL',
+      orderBy: '$colDateAdded DESC',
+    );
     return result;
   }
 
@@ -304,18 +335,28 @@ class RecentlyWatchedEpisodeController {
   Future<int> insertTV(RecentEpisode rEpisode) async {
     Database db = await database;
     // See [RecentlyWatchedMoviesController.insertMovie] for why this replaces.
-    var result = await db.insert(tableName, rEpisode.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    var result = await db.insert(
+      tableName,
+      rEpisode.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     return result;
   }
 
   // this method will update a tv
   Future<int> updateTV(
-      RecentEpisode rEpisode, int id, int episodeNum, int seasonNum) async {
+    RecentEpisode rEpisode,
+    int id,
+    int episodeNum,
+    int seasonNum,
+  ) async {
     var db = await database;
-    var result = await db.update(tableName, rEpisode.toMap(),
-        where: '$colId = ? AND $colEpisodeNum = ? AND $colSeasonNum = ?',
-        whereArgs: [id, episodeNum, seasonNum]);
+    var result = await db.update(
+      tableName,
+      rEpisode.toMap(),
+      where: '$colId = ? AND $colEpisodeNum = ? AND $colSeasonNum = ?',
+      whereArgs: [id, episodeNum, seasonNum],
+    );
     return result;
   }
 
@@ -323,14 +364,10 @@ class RecentlyWatchedEpisodeController {
   /// the removal up on their next sync.
   Future<int> tombstoneTV(int id, int episodeNum, int seasonNum) async {
     var db = await database;
-    final now = LibraryScope.nowUtcMs();
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     return db.update(
       tableName,
-      <String, dynamic>{
-        _deletedAtCol: now,
-        _updatedAtCol: now,
-        _syncedCol: 0,
-      },
+      <String, dynamic>{_deletedAtCol: now, _updatedAtCol: now, _syncedCol: 0},
       where: '$colId = ? AND $colEpisodeNum = ? AND $colSeasonNum = ?',
       whereArgs: [id, episodeNum, seasonNum],
     );
@@ -339,9 +376,11 @@ class RecentlyWatchedEpisodeController {
   // this method will delete a tv
   Future<int> deleteTV(int id, int episodeNum, int seasonNum) async {
     var db = await database;
-    int result = await db.delete(tableName,
-        where: '$colId = ? AND $colEpisodeNum = ? AND $colSeasonNum = ?',
-        whereArgs: [id, episodeNum, seasonNum]);
+    int result = await db.delete(
+      tableName,
+      where: '$colId = ? AND $colEpisodeNum = ? AND $colSeasonNum = ?',
+      whereArgs: [id, episodeNum, seasonNum],
+    );
     return result;
   }
 
@@ -349,7 +388,8 @@ class RecentlyWatchedEpisodeController {
   Future<int> getCount() async {
     Database db = await database;
     List<Map<String, dynamic>> x = await db.rawQuery(
-        'SELECT COUNT (*) from $tableName WHERE $_deletedAtCol IS NULL');
+      'SELECT COUNT (*) from $tableName WHERE $_deletedAtCol IS NULL',
+    );
     int result = Sqflite.firstIntValue(x)!;
     return result;
   }
@@ -370,8 +410,9 @@ class RecentlyWatchedEpisodeController {
   Future<bool> contain(int id) async {
     Database db = await database;
     List<Map<String, dynamic>> x = await db.rawQuery(
-        'SELECT COUNT (*) from $tableName WHERE $colId = ? AND $_deletedAtCol IS NULL',
-        [id]);
+      'SELECT COUNT (*) from $tableName WHERE $colId = ? AND $_deletedAtCol IS NULL',
+      [id],
+    );
     int result = Sqflite.firstIntValue(x)!;
     if (result == 0) return false;
     return true;
@@ -397,17 +438,49 @@ class RecentlyWatchedEpisodeController {
     Database db = await database;
     await db.transaction((txn) async {
       for (final episode in episodes) {
+        final current = await txn.query(
+          tableName,
+          columns: [_updatedAtCol, _deletedAtCol],
+          where: '$colId = ?',
+          whereArgs: [episode.id],
+        );
+        if (current.isNotEmpty) {
+          final stamp = (current.first[_updatedAtCol] as num?)?.toInt() ?? 0;
+          if (stamp > episode.updatedAtUtc ||
+              (stamp == episode.updatedAtUtc &&
+                  current.first[_deletedAtCol] != null &&
+                  !episode.isDeleted))
+            continue;
+        }
         episode.synced = true;
-        await txn.insert(tableName, episode.toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          tableName,
+          episode.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
 
-  Future<void> markSynced(Iterable<int> ids) async {
+  Future<void> markSynced(Iterable<int> ids, {Map<int, int>? versions}) async {
     final idList = ids.toList(growable: false);
     if (idList.isEmpty) return;
     Database db = await database;
+    if (versions != null) {
+      await db.transaction((txn) async {
+        for (final id in idList) {
+          final version = versions[id];
+          if (version == null) continue;
+          await txn.update(
+            tableName,
+            {_syncedCol: 1},
+            where: '$colId = ? AND $_updatedAtCol = ?',
+            whereArgs: [id, version],
+          );
+        }
+      });
+      return;
+    }
     final placeholders = List.filled(idList.length, '?').join(', ');
     await db.update(
       tableName,
@@ -423,14 +496,18 @@ class RecentlyWatchedEpisodeController {
     final rows = await db.query(
       tableName,
       columns: [colId],
-      where: '$_deletedAtCol IS NOT NULL AND $_deletedAtCol < ? AND $_syncedCol = 1',
+      where:
+          '$_deletedAtCol IS NOT NULL AND $_deletedAtCol < ? AND $_syncedCol = 1',
       whereArgs: [olderThanUtcMillis],
     );
     final ids = rows.map((row) => row[colId] as int).toList(growable: false);
     if (ids.isEmpty) return ids;
     final placeholders = List.filled(ids.length, '?').join(', ');
-    await db.delete(tableName,
-        where: '$colId IN ($placeholders)', whereArgs: ids);
+    await db.delete(
+      tableName,
+      where: '$colId IN ($placeholders)',
+      whereArgs: ids,
+    );
     return ids;
   }
 

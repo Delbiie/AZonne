@@ -1,33 +1,13 @@
+import '../l10n/content_language.dart';
+import '../sources/language_policy.dart' show AppLanguage;
 import 'package:flutter/material.dart';
 import '../functions/subtitle_style.dart';
 import '../models/app_mode.dart';
 import '../models/default_home.dart';
 import '../preferences/setting_preferences.dart';
-import '../services/analytics_service.dart';
-import '../services/tmdb_connectivity.dart';
 import '../video_providers/names.dart';
 
 class SettingsProvider with ChangeNotifier {
-  SettingsProvider() : _tmdbConnectivity = TmdbConnectivity.instance {
-    _tmdbConnectivity.addListener(_onTmdbRouteChanged);
-  }
-
-  final TmdbConnectivity _tmdbConnectivity;
-
-  void _onTmdbRouteChanged() {
-    _settingsPreferences.setUseProxy(enableProxy);
-    _trackSetting('Proxy Mode', enableProxy);
-    notifyListeners();
-  }
-
-  void disableTmdbProxy() => _tmdbConnectivity.disableForSession();
-
-  @override
-  void dispose() {
-    _tmdbConnectivity.removeListener(_onTmdbRouteChanged);
-    super.dispose();
-  }
-
   final SettingsPreferences _settingsPreferences = SettingsPreferences();
 
   AppMode _appMode = AppMode.automatic;
@@ -42,7 +22,6 @@ class SettingsProvider with ChangeNotifier {
     if (_appMode == value) return;
     _appMode = value;
     _settingsPreferences.setAppMode(value);
-    _trackSetting('App Mode', value.id);
     notifyListeners();
   }
 
@@ -61,18 +40,14 @@ class SettingsProvider with ChangeNotifier {
   String _imageQuality = 'w500/';
   String get imageQuality => _imageQuality;
 
+  bool _rpdbPosters = true;
+  bool get rpdbPosters => _rpdbPosters;
+
   String _defaultCountry = 'US';
   String get defaultCountry => _defaultCountry;
 
   int _defaultSeekDuration = 10;
   int get defaultSeekDuration => _defaultSeekDuration;
-
-  // Speeds played while the player's right and left edges are held; 0 is off.
-  double _fastHoldSpeed = 2;
-  double get fastHoldSpeed => _fastHoldSpeed;
-
-  double _slowHoldSpeed = .5;
-  double get slowHoldSpeed => _slowHoldSpeed;
 
   int _playerTimeDisplay = 1;
   int get playerTimeDisplay => _playerTimeDisplay;
@@ -92,27 +67,8 @@ class SettingsProvider with ChangeNotifier {
   bool _defaultViewMode = true;
   bool get defaultViewMode => _defaultViewMode;
 
-  AnalyticsService? _analytics;
-  bool _isHydrating = true;
-
-  AnalyticsService get analytics => _analytics ?? AnalyticsService.instance;
-
-  /// Backward-compatible accessor used during migration.
-  /// Prefer [analytics] for new code.
-  AnalyticsService get mixpanel => analytics;
-
-  /// Prevent persisted values loaded at startup from being reported as user
-  /// changes. Call once all settings have been hydrated.
-  void completeHydration() => _isHydrating = false;
-
-  void _trackSetting(String name, Object value) {
-    if (!_isHydrating && _analytics?.isInitialized == true) {
-      analytics.trackSettingsChange(
-        settingName: name,
-        newValue: value.toString(),
-      );
-    }
-  }
+  /// Settings are hydrated at startup (kept for callers; no telemetry).
+  void completeHydration() {}
 
   String _subtitleForegroundColor = serializeSubtitleColor(Colors.white);
   String get subtitleForegroundColor => _subtitleForegroundColor;
@@ -139,7 +95,8 @@ class SettingsProvider with ChangeNotifier {
   List<String> get streamProviderOrder =>
       List.unmodifiable(_streamProviderOrder);
 
-  bool get enableProxy => _tmdbConnectivity.proxyEnabled;
+  bool _enableProxy = false;
+  bool get enableProxy => _enableProxy;
 
   String _subtitleTextStyle = 'regular';
   String get subtitleTextStyle => _subtitleTextStyle;
@@ -156,22 +113,6 @@ class SettingsProvider with ChangeNotifier {
   bool _autoPipOnLeave = true;
   bool get autoPipOnLeave => _autoPipOnLeave;
 
-  bool _doNotDisturbWhileStreaming = false;
-  bool get doNotDisturbWhileStreaming => _doNotDisturbWhileStreaming;
-
-  Future<void> getStreamingDnd() async {
-    _doNotDisturbWhileStreaming = await _settingsPreferences.getStreamingDnd();
-    notifyListeners();
-  }
-
-  set doNotDisturbWhileStreaming(bool value) {
-    if (_doNotDisturbWhileStreaming == value) return;
-    _doNotDisturbWhileStreaming = value;
-    _settingsPreferences.setStreamingDnd(value);
-    _trackSetting('Do Not Disturb While Streaming', value);
-    notifyListeners();
-  }
-
   bool _autoLoadSources = true;
   bool get autoLoadSources => _autoLoadSources;
 
@@ -183,7 +124,6 @@ class SettingsProvider with ChangeNotifier {
   set appTheme(String value) {
     _appTheme = value;
     _settingsPreferences.setThemeMode(value);
-    _trackSetting('App Theme', value);
     notifyListeners();
   }
 
@@ -195,7 +135,6 @@ class SettingsProvider with ChangeNotifier {
   set isMaterial3Enabled(bool value) {
     _isMaterial3Enabled = value;
     _settingsPreferences.setMaterial3Mode(value);
-    _trackSetting('Material 3', value);
     notifyListeners();
   }
 
@@ -207,7 +146,6 @@ class SettingsProvider with ChangeNotifier {
   set isAdult(bool value) {
     _isAdult = value;
     _settingsPreferences.setAdultMode(value);
-    _trackSetting('Adult Mode', value);
     notifyListeners();
   }
 
@@ -220,7 +158,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultHome(DefaultHome value) {
     _defaultHome = value;
     _settingsPreferences.setDefaultHome(value);
-    _trackSetting('Default Screen', value.id);
     notifyListeners();
   }
 
@@ -232,7 +169,18 @@ class SettingsProvider with ChangeNotifier {
   set imageQuality(String value) {
     _imageQuality = value;
     _settingsPreferences.setImageQuality(value);
-    _trackSetting('Image Quality', value);
+    notifyListeners();
+  }
+
+  // RatingPosterDB posters
+  Future<void> getCurrentRpdbPosters() async {
+    _rpdbPosters = await _settingsPreferences.getRpdbPosters();
+    notifyListeners();
+  }
+
+  set rpdbPosters(bool value) {
+    _rpdbPosters = value;
+    _settingsPreferences.setRpdbPosters(value);
     notifyListeners();
   }
 
@@ -244,13 +192,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultCountry(String value) {
     _defaultCountry = value;
     _settingsPreferences.setCountryName(value);
-    _trackSetting('Default Country', value);
-    notifyListeners();
-  }
-
-  // analytics (Mixpanel)
-  Future<void> initMixpanel() async {
-    _analytics = await AnalyticsService.init();
     notifyListeners();
   }
 
@@ -261,27 +202,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultSeekDuration(int value) {
     _defaultSeekDuration = value;
     _settingsPreferences.setSeekDuration(value);
-    _trackSetting('Seek Duration', value);
-    notifyListeners();
-  }
-
-  Future<void> getHoldSpeeds() async {
-    _fastHoldSpeed = await _settingsPreferences.getFastHoldSpeed();
-    _slowHoldSpeed = await _settingsPreferences.getSlowHoldSpeed();
-    notifyListeners();
-  }
-
-  set fastHoldSpeed(double value) {
-    _fastHoldSpeed = value;
-    _settingsPreferences.setFastHoldSpeed(value);
-    _trackSetting('Fast Hold Speed', value);
-    notifyListeners();
-  }
-
-  set slowHoldSpeed(double value) {
-    _slowHoldSpeed = value;
-    _settingsPreferences.setSlowHoldSpeed(value);
-    _trackSetting('Slow Hold Speed', value);
     notifyListeners();
   }
 
@@ -292,7 +212,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultViewMode(bool value) {
     _defaultViewMode = value;
     _settingsPreferences.setDefaultFullScreen(value);
-    _trackSetting('Auto Fullscreen', value);
     notifyListeners();
   }
 
@@ -313,7 +232,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultMaxBufferDuration(int value) {
     _defaultMaxBufferDuration = value.clamp(15000, 180000);
     _settingsPreferences.setMaxBufferDuration(_defaultMaxBufferDuration);
-    _trackSetting('Max Buffer Duration', _defaultMaxBufferDuration);
     notifyListeners();
   }
 
@@ -325,7 +243,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultVideoResolution(int value) {
     _defaultVideoResolution = value;
     _settingsPreferences.setDefaultVideoQuality(value);
-    _trackSetting('Default Video Resolution', value);
     notifyListeners();
   }
 
@@ -336,7 +253,6 @@ class SettingsProvider with ChangeNotifier {
   set defaultSubtitleLanguage(String value) {
     _defaultSubtitleLanguage = value;
     _settingsPreferences.setDefaultSubtitle(value);
-    _trackSetting('Subtitle Language', value);
     notifyListeners();
   }
 
@@ -349,7 +265,6 @@ class SettingsProvider with ChangeNotifier {
       parseStoredSubtitleColor(value, fallback: Colors.white),
     );
     _settingsPreferences.setSubtitleForeground(_subtitleForegroundColor);
-    _trackSetting('Subtitle Foreground', _subtitleForegroundColor);
     notifyListeners();
   }
 
@@ -362,7 +277,6 @@ class SettingsProvider with ChangeNotifier {
       parseStoredSubtitleColor(value, fallback: Colors.black45),
     );
     _settingsPreferences.setSubtitleBackground(_subtitleBackgroundColor);
-    _trackSetting('Subtitle Background', _subtitleBackgroundColor);
     notifyListeners();
   }
 
@@ -373,7 +287,6 @@ class SettingsProvider with ChangeNotifier {
   set subtitleFontSize(int value) {
     _subtitleFontSize = normalizeSubtitleFontSize(value);
     _settingsPreferences.setSubtitleFont(_subtitleFontSize);
-    _trackSetting('Subtitle Font Size', _subtitleFontSize);
     notifyListeners();
   }
 
@@ -383,8 +296,9 @@ class SettingsProvider with ChangeNotifier {
 
   set appLanguage(String value) {
     _appLanguage = value;
+    AppLanguage.current = value;
+    ContentLanguage.app.value = value;
     _settingsPreferences.setAppLanguage(value);
-    _trackSetting('App Language', value);
     notifyListeners();
   }
 
@@ -395,7 +309,6 @@ class SettingsProvider with ChangeNotifier {
   set fetchSpecificLangSubs(bool value) {
     _fetchSpecificLangSubs = value;
     _settingsPreferences.setSubtitleMode(value);
-    _trackSetting('Specific Subtitle Language', value);
     notifyListeners();
   }
 
@@ -406,7 +319,6 @@ class SettingsProvider with ChangeNotifier {
   set appColorIndex(int value) {
     _appColorIndex = value;
     _settingsPreferences.setAppColorIndex(value);
-    _trackSetting('App Color', value);
     notifyListeners();
   }
 
@@ -420,7 +332,6 @@ class SettingsProvider with ChangeNotifier {
   set customAppColor(int value) {
     _customAppColor = value;
     _settingsPreferences.setAppCustomColor(value);
-    _trackSetting('Custom App Color', value.toRadixString(16));
     notifyListeners();
   }
 
@@ -446,7 +357,6 @@ class SettingsProvider with ChangeNotifier {
     if (_sameOrder(_streamProviderOrder, value)) return;
     _streamProviderOrder = value;
     _settingsPreferences.setStreamProviderOrder(value);
-    _trackSetting('Stream Provider Order', value.join(','));
     notifyListeners();
   }
 
@@ -465,14 +375,17 @@ class SettingsProvider with ChangeNotifier {
   set playerTimeDisplay(int value) {
     _playerTimeDisplay = value;
     _settingsPreferences.setPlayerStyleIndex(value);
-    _trackSetting('Player Time Display', value);
     notifyListeners();
   }
 
   Future<void> getUseProxyMode() async {
-    // Previous versions allowed manual enabling. Never trust that saved flag;
-    // each launch must establish whether the proxy is actually needed.
-    await _settingsPreferences.setUseProxy(false);
+    enableProxy = await _settingsPreferences.getUseProxy();
+  }
+
+  set enableProxy(bool value) {
+    _enableProxy = value;
+    _settingsPreferences.setUseProxy(value);
+    notifyListeners();
   }
 
   Future<void> getSubtitleStyle() async {
@@ -482,7 +395,6 @@ class SettingsProvider with ChangeNotifier {
   set subtitleTextStyle(String value) {
     _subtitleTextStyle = normalizeSubtitleTextStyle(value);
     _settingsPreferences.setSubtitleStyle(_subtitleTextStyle);
-    _trackSetting('Subtitle Text Style', _subtitleTextStyle);
     notifyListeners();
   }
 
@@ -494,7 +406,6 @@ class SettingsProvider with ChangeNotifier {
   set enableNextEpisodeButton(bool value) {
     _enableNextEpisodeButton = value;
     _settingsPreferences.setEnableNextEpisodeButton(value);
-    _trackSetting('Next Episode Button', value);
     notifyListeners();
   }
 
@@ -506,7 +417,6 @@ class SettingsProvider with ChangeNotifier {
   set enableIntroDbSkipButtons(bool value) {
     _enableIntroDbSkipButtons = value;
     _settingsPreferences.setEnableIntroDbSkipButtons(value);
-    _trackSetting('IntroDB Skip Buttons', value);
     notifyListeners();
   }
 
@@ -519,7 +429,6 @@ class SettingsProvider with ChangeNotifier {
     if (_playerAmbientGlowEnabled == value) return;
     _playerAmbientGlowEnabled = value;
     _settingsPreferences.setPlayerAmbientGlowEnabled(value);
-    _trackSetting('Player Ambient Glow', value);
     notifyListeners();
   }
 
@@ -531,7 +440,6 @@ class SettingsProvider with ChangeNotifier {
     if (_autoPipOnLeave == value) return;
     _autoPipOnLeave = value;
     _settingsPreferences.setAutoPipOnLeave(value);
-    _trackSetting('Auto Picture in Picture', value);
     notifyListeners();
   }
 
@@ -542,7 +450,6 @@ class SettingsProvider with ChangeNotifier {
   set autoLoadSources(bool value) {
     _autoLoadSources = value;
     _settingsPreferences.setAutoLoadSources(value);
-    _trackSetting('Auto Load Sources', value);
     notifyListeners();
   }
 }

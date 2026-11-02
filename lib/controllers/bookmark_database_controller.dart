@@ -1,6 +1,7 @@
-import '../data/sync/library_scope.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import '../cloud/bookmark_journal.dart';
+import '../desktop/platform.dart';
+import '../cloud/profile_storage.dart';
+import '../desktop/db_path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/genre_ids.dart';
 import '../models/movie.dart';
@@ -8,7 +9,6 @@ import '../models/tv.dart';
 
 class MovieDatabaseController {
   static MovieDatabaseController? _movieDatabaseController;
-  static final Map<String, Future<Database>> _databases = {};
   String tableName = 'movie_bookmark_table';
   String colId = 'id';
   String colAdult = 'adult';
@@ -32,33 +32,28 @@ class MovieDatabaseController {
     _movieDatabaseController ??= MovieDatabaseController._createInstance();
     return _movieDatabaseController!;
   }
-  Future<Database> initializeDatabase({String? owner, String? directoryPath}) async {
-    final capturedOwner = owner ?? LibraryScope.owner;
-    Directory directory = directoryPath == null
-        ? await getApplicationDocumentsDirectory() : Directory(directoryPath);
-    String path = LibraryScope.filename('${directory.path}movies.db', capturedOwner);
-    var bookmarkDatabase =
-        await openDatabase(
+  Future<Database> initializeDatabase() async {
+    String path = await localDatabasePath('movies.db');
+    var bookmarkDatabase = await openDatabase(
       path,
       version: 2,
       onCreate: _createDb,
+      onOpen: isDesktop ? BookmarkJournal.initialize : null,
       onUpgrade: _upgradeDb,
     );
     return bookmarkDatabase;
   }
 
-  Future<Database> get database async {
-    return databaseForOwner(LibraryScope.owner);
+  final Map<String, Future<Database>> _profileDatabases = {};
+  Future<Database> get database {
+    final scope = ProfileStorage.databaseScope;
+    return _profileDatabases.putIfAbsent(scope, initializeDatabase);
   }
 
-  Future<Database> databaseForOwner(String owner) {
-    final key = LibraryScope.enabled ? owner : 'legacy';
-    return _databases.putIfAbsent(key, () => initializeDatabase(owner: owner));
-  }
-
-  Future<void> _createDb(Database db, int newVersion) async {
+  void _createDb(Database db, int newVersion) async {
     await db.execute(
-        'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $colOriginalTitle TEXT, $colOriginalLanguage TEXT, $colOverview TEXT, $colReleaseDate TEXT, $colPopularity NUMERIC, $colBackdropPath TEXT, $colVoteAverage REAL, $colVoteCount INTEGER, $colPosterPath TEXT, $colDateAdded TEXT, $colGenreIds TEXT)');
+      'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $colOriginalTitle TEXT, $colOriginalLanguage TEXT, $colOverview TEXT, $colReleaseDate TEXT, $colPopularity NUMERIC, $colBackdropPath TEXT, $colVoteAverage REAL, $colVoteCount INTEGER, $colPosterPath TEXT, $colDateAdded TEXT, $colGenreIds TEXT)',
+    );
   }
 
   // Version 2 keeps each title's genres; earlier rows simply have none.
@@ -91,16 +86,18 @@ class MovieDatabaseController {
 
   // this method will be used to insert movies in the database.
   Future<int> insertMovie(Movie movie) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
-    Database db = await database;
-    // A bookmark may already have been saved by another screen or cloud sync.
-    // Keep its original date_added when the same movie is saved again.
-    var result = await db.insert(
-      tableName,
-      movie.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
-    return result;
+    final db = await database;
+    if (isDesktop && movie.id != null) {
+      return BookmarkJournal.mutate(
+          db,
+          tableName,
+          movie.id!,
+          false,
+          (txn) => txn.insert(tableName, movie.toMap(),
+              conflictAlgorithm: ConflictAlgorithm.ignore));
+    }
+    return db.insert(tableName, movie.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   // this method will update a movie
@@ -108,27 +105,30 @@ class MovieDatabaseController {
   // The stored row is refreshed from whatever the app is showing, but never restamped: date_added is
   // what orders this list, and opening a bookmarked title is not saving it again.
   Future<int> updateMovie(Movie movie, int id) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
     var db = await database;
-    var result = await db.update(tableName, movie.toMap()..remove(colDateAdded),
-        where: '$colId = $id');
+    var result = await db.update(
+      tableName,
+      movie.toMap()..remove(colDateAdded),
+      where: '$colId = $id',
+    );
     return result;
   }
 
   // this method will delete a movie
   Future<int> deleteMovie(int id) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
-    var db = await database;
-    int result =
-        await db.rawDelete('DELETE FROM $tableName WHERE $colId = $id');
-    return result;
+    final db = await database;
+    if (isDesktop)
+      return BookmarkJournal.mutate(db, tableName, id, true,
+          (txn) => txn.delete(tableName, where: '$colId = ?', whereArgs: [id]));
+    return db.delete(tableName, where: '$colId = ?', whereArgs: [id]);
   }
 
   // Get number of Movie objects in database
   Future<int> getCount() async {
     Database db = await database;
-    List<Map<String, dynamic>> x =
-        await db.rawQuery('SELECT COUNT (*) from $tableName');
+    List<Map<String, dynamic>> x = await db.rawQuery(
+      'SELECT COUNT (*) from $tableName',
+    );
     int result = Sqflite.firstIntValue(x)!;
     return result;
   }
@@ -149,8 +149,9 @@ class MovieDatabaseController {
   // this function will check if a movies exists in the database.
   Future<bool> contain(int id) async {
     Database db = await database;
-    List<Map<String, dynamic>> x = await db
-        .rawQuery('SELECT COUNT (*) from $tableName WHERE $colId = $id');
+    List<Map<String, dynamic>> x = await db.rawQuery(
+      'SELECT COUNT (*) from $tableName WHERE $colId = $id',
+    );
     int result = Sqflite.firstIntValue(x)!;
     if (result == 0) return false;
     return true;
@@ -159,7 +160,6 @@ class MovieDatabaseController {
 
 class TVDatabaseController {
   static TVDatabaseController? _tvDatabaseController;
-  static final Map<String, Future<Database>> _databases = {};
   String tableName = 'tv_bookmark_table';
   String colId = 'id';
   String colBackdropPath = 'backdrop_path';
@@ -181,33 +181,28 @@ class TVDatabaseController {
     _tvDatabaseController ??= TVDatabaseController._createInstance();
     return _tvDatabaseController!;
   }
-  Future<Database> initializeDatabase({String? owner, String? directoryPath}) async {
-    final capturedOwner = owner ?? LibraryScope.owner;
-    Directory directory = directoryPath == null
-        ? await getApplicationDocumentsDirectory() : Directory(directoryPath);
-    String path = LibraryScope.filename('${directory.path}tv.db', capturedOwner);
-    var notesDatabase =
-        await openDatabase(
+  Future<Database> initializeDatabase() async {
+    String path = await localDatabasePath('tv.db');
+    var notesDatabase = await openDatabase(
       path,
       version: 2,
       onCreate: _createDb,
+      onOpen: isDesktop ? BookmarkJournal.initialize : null,
       onUpgrade: _upgradeDb,
     );
     return notesDatabase;
   }
 
-  Future<Database> get database async {
-    return databaseForOwner(LibraryScope.owner);
+  final Map<String, Future<Database>> _profileDatabases = {};
+  Future<Database> get database {
+    final scope = ProfileStorage.databaseScope;
+    return _profileDatabases.putIfAbsent(scope, initializeDatabase);
   }
 
-  Future<Database> databaseForOwner(String owner) {
-    final key = LibraryScope.enabled ? owner : 'legacy';
-    return _databases.putIfAbsent(key, () => initializeDatabase(owner: owner));
-  }
-
-  Future<void> _createDb(Database db, int newVersion) async {
+  void _createDb(Database db, int newVersion) async {
     await db.execute(
-        'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $colOriginalTitle TEXT, $colOriginalLanguage TEXT, $colOverview TEXT, $colFirstAirDate TEXT, $colPopularity NUMERIC, $colBackdropPath TEXT, $colVoteAverage REAL, $colVoteCount INTEGER, $colPosterPath TEXT, $colDateAdded TEXT, $colGenreIds TEXT)');
+      'CREATE TABLE $tableName($colId INTEGER PRIMARY KEY, $colTitle TEXT, $colOriginalTitle TEXT, $colOriginalLanguage TEXT, $colOverview TEXT, $colFirstAirDate TEXT, $colPopularity NUMERIC, $colBackdropPath TEXT, $colVoteAverage REAL, $colVoteCount INTEGER, $colPosterPath TEXT, $colDateAdded TEXT, $colGenreIds TEXT)',
+    );
   }
 
   // Version 2 keeps each title's genres; earlier rows simply have none.
@@ -240,43 +235,48 @@ class TVDatabaseController {
 
   // this method will be used to insert tv in the database.
   Future<int> insertTV(TV tv) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
-    Database db = await database;
-    // A bookmark may already have been saved by another screen or cloud sync.
-    // Keep its original date_added when the same show is saved again.
-    var result = await db.insert(
-      tableName,
-      tv.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
-    return result;
+    final db = await database;
+    if (isDesktop && tv.id != null) {
+      return BookmarkJournal.mutate(
+          db,
+          tableName,
+          tv.id!,
+          false,
+          (txn) => txn.insert(tableName, tv.toMap(),
+              conflictAlgorithm: ConflictAlgorithm.ignore));
+    }
+    return db.insert(tableName, tv.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   // this method will update a tv
   //
   // As with movies, refreshing a saved show's facts must not move it to the top of the list.
   Future<int> updateTV(TV tv, int id) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
     var db = await database;
-    var result = await db.update(tableName, tv.toMap()..remove(colDateAdded),
-        where: '$colId = $id');
+    var result = await db.update(
+      tableName,
+      tv.toMap()..remove(colDateAdded),
+      where: '$colId = $id',
+    );
     return result;
   }
 
   // this method will delete a tv
   Future<int> deleteTV(int id) async {
-    if (LibraryScope.enabled) LibraryScope.bookmarkRevision++;
-    var db = await database;
-    int result =
-        await db.rawDelete('DELETE FROM $tableName WHERE $colId = $id');
-    return result;
+    final db = await database;
+    if (isDesktop)
+      return BookmarkJournal.mutate(db, tableName, id, true,
+          (txn) => txn.delete(tableName, where: '$colId = ?', whereArgs: [id]));
+    return db.delete(tableName, where: '$colId = ?', whereArgs: [id]);
   }
 
   // Get number of TV objects in database
   Future<int> getCount() async {
     Database db = await database;
-    List<Map<String, dynamic>> x =
-        await db.rawQuery('SELECT COUNT (*) from $tableName');
+    List<Map<String, dynamic>> x = await db.rawQuery(
+      'SELECT COUNT (*) from $tableName',
+    );
     int result = Sqflite.firstIntValue(x)!;
     return result;
   }
@@ -297,8 +297,9 @@ class TVDatabaseController {
   // this function will check if a movies exists in the database.
   Future<bool> contain(int id) async {
     Database db = await database;
-    List<Map<String, dynamic>> x = await db
-        .rawQuery('SELECT COUNT (*) from $tableName WHERE $colId = $id');
+    List<Map<String, dynamic>> x = await db.rawQuery(
+      'SELECT COUNT (*) from $tableName WHERE $colId = $id',
+    );
     int result = Sqflite.firstIntValue(x)!;
     if (result == 0) return false;
     return true;

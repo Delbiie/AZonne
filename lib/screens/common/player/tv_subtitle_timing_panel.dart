@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../l10n/number_format.dart';
 /// Subtitle timing on television: a card along the top of the picture, so
 /// the captions at the bottom stay in view and can be matched to the
 /// dialogue while playback carries on. Left and Right on the dial move the
@@ -490,5 +491,5 @@ String _offsetValue(Duration offset) {
   final seconds = offset.inMilliseconds / 1000;
   final sign = seconds > 0 ? '+' : '−';
   return tr('tv_seconds',
-      namedArgs: {'seconds': '$sign${seconds.abs().toStringAsFixed(1)}'});
+      namedArgs: {'seconds': '$sign${seconds.abs().toLocalFixed(1)}'});
 }

@@ -13,6 +13,8 @@ void main() {
     test('formats axis-sized labels', () {
       expect(wellnessCompactDuration(0), '0');
       expect(wellnessCompactDuration(-5), '0');
+      expect(wellnessCompactDuration(15000), '<1m');
+      expect(wellnessCompactDuration(45000), '<1m');
       expect(wellnessCompactDuration(const Duration(minutes: 45).inMilliseconds),
           '45m');
       expect(wellnessCompactDuration(const Duration(hours: 2).inMilliseconds),
@@ -69,14 +71,14 @@ void main() {
       // Plot starts after a 38px gutter; seven slots across the remaining 312.
       const slot = (350 - 38) / 7;
       await tester.tapAt(
-        tester.getTopLeft(chart) + Offset(38 + slot * 3.5, 100),
+        tester.getTopLeft(chart) + const Offset(38 + slot * 3.5, 100),
       );
       await tester.pumpAndSettle();
       expect(taps, [3]);
       expect(selected, 3);
 
       await tester.tapAt(
-        tester.getTopLeft(chart) + Offset(38 + slot * 3.5, 100),
+        tester.getTopLeft(chart) + const Offset(38 + slot * 3.5, 100),
       );
       await tester.pumpAndSettle();
       expect(taps, [3, null]);
@@ -123,7 +125,7 @@ void main() {
 
       const slot = (350 - 38) / 7;
       final origin =
-          tester.getTopLeft(find.byType(WellnessBarChart)) + Offset(38 + slot * .5, 100);
+          tester.getTopLeft(find.byType(WellnessBarChart)) + const Offset(38 + slot * .5, 100);
       final gesture = await tester.startGesture(origin);
       // The first move clears the drag slop while staying over the first bar,
       // so the scrub is reported from where the finger actually started.
@@ -153,8 +155,8 @@ void main() {
       await tester.pumpWidget(
         _host(
           width: 350,
-          child: WellnessBarChart(
-            data: const [
+          child: const WellnessBarChart(
+            data: [
               WellnessBarDatum(label: 'M', value: 0),
               WellnessBarDatum(label: 'T', value: 0),
             ],
@@ -297,7 +299,7 @@ void main() {
       // 30px day gutter, then 24 columns across the rest; rows are 17px.
       const cellWidth = (360 - 30) / 24;
       final origin = tester.getTopLeft(find.byType(WellnessHeatmap));
-      final target = origin + Offset(30 + cellWidth * 9.5, 17 * 2.5);
+      final target = origin + const Offset(30 + cellWidth * 9.5, 17 * 2.5);
       await tester.tapAt(target);
       await tester.pumpAndSettle();
       expect(taps, [(2, 9)]);

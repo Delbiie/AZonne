@@ -144,7 +144,8 @@ class WellnessChartPalette {
     return WellnessPaletteAudit(
       worstAdjacentCvdDeltaE: worstCvd,
       worstAdjacentNormalDeltaE: worstNormal,
-      minChroma: categorical.map((c) => _chromaOf(_linearOf(c))).reduce(math.min),
+      minChroma:
+          categorical.map((c) => _chromaOf(_linearOf(c))).reduce(math.min),
       minContrast: categorical
           .map((c) => _contrastAgainst(_linearOf(c), surfaceLuminance))
           .reduce(math.min),
@@ -295,7 +296,9 @@ Color _solveSlot(double hue, double targetL, _SlotConfig config) {
   }
   final step = config.brighten ? .015 : -.015;
   for (var i = 0;
-      i < 16 && _contrastAgainst(rgb, config.surfaceLuminance) < _SlotConfig.contrastMin;
+      i < 16 &&
+          _contrastAgainst(rgb, config.surfaceLuminance) <
+              _SlotConfig.contrastMin;
       i++) {
     final next = lightness + step;
     if (next < config.bandLo || next > config.bandHi) break;
@@ -409,20 +412,20 @@ double _relativeLuminance(Color color) {
 }
 
 double _contrastAgainst(List<double> rgb, double surfaceLuminance) {
-  final luminance = (.2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2])
-      .clamp(0.0, 1.0);
+  final luminance =
+      (.2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]).clamp(0.0, 1.0);
   final hi = math.max(luminance, surfaceLuminance);
   final lo = math.min(luminance, surfaceLuminance);
   return (hi + .05) / (lo + .05);
 }
 
 List<double> _oklabFromLinear(List<double> rgb) {
-  final l = _cbrt(
-      .4122214708 * rgb[0] + .5363325363 * rgb[1] + .0514459929 * rgb[2]);
-  final m = _cbrt(
-      .2119034982 * rgb[0] + .6806995451 * rgb[1] + .1073969566 * rgb[2]);
-  final s = _cbrt(
-      .0883024619 * rgb[0] + .2817188376 * rgb[1] + .6299787005 * rgb[2]);
+  final l =
+      _cbrt(.4122214708 * rgb[0] + .5363325363 * rgb[1] + .0514459929 * rgb[2]);
+  final m =
+      _cbrt(.2119034982 * rgb[0] + .6806995451 * rgb[1] + .1073969566 * rgb[2]);
+  final s =
+      _cbrt(.0883024619 * rgb[0] + .2817188376 * rgb[1] + .6299787005 * rgb[2]);
   return [
     .2104542553 * l + .7936177850 * m - .0040720468 * s,
     1.9779984951 * l - 2.4285922050 * m + .4505937099 * s,
@@ -500,5 +503,6 @@ double _deltaE(Color first, Color second, _Cvd? kind) {
 
 double _cube(double value) => value * value * value;
 
-double _cbrt(double value) =>
-    value < 0 ? -math.pow(-value, 1 / 3).toDouble() : math.pow(value, 1 / 3).toDouble();
+double _cbrt(double value) => value < 0
+    ? -math.pow(-value, 1 / 3).toDouble()
+    : math.pow(value, 1 / 3).toDouble();

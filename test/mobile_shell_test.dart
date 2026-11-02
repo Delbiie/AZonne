@@ -83,7 +83,7 @@ Future<({SharedPreferences prefs, Map<MobileTab, int> inits})> _pumpShell(
         home: MobileShell(
           preferences: prefs,
           tabBuilders: <MobileTab, WidgetBuilder>{
-            for (final tab in MobileTab.values)
+            for (final tab in MobileTab.available)
               tab: (_) => _FakeTab(tab, inits),
           },
         ),
@@ -101,7 +101,12 @@ Finder _navItem(MobileTab tab, {Type bar = MobileNavBar}) => find.descendant(
         MobileTab.newAndHot => 'new_and_hot',
         MobileTab.discover => 'discover',
         MobileTab.search => 'search',
+        MobileTab.addons => 'addon_browser',
         MobileTab.mine => 'my_flixquest',
+        MobileTab.library => 'Bibliothek',
+        MobileTab.settings => 'Einstellungen',
+        MobileTab.statistics => 'Seh-Statistik',
+        MobileTab.local => 'Local files',
       }),
     );
 
@@ -148,7 +153,7 @@ void main() {
   });
 
   testWidgets('restores each tab', (tester) async {
-    for (final tab in MobileTab.values) {
+    for (final tab in MobileTab.available) {
       await _pumpShell(
         tester,
         stored: <String, Object>{
@@ -274,8 +279,7 @@ void main() {
       );
     });
 
-    testWidgets('the rail switches tabs',
-        (tester) async {
+    testWidgets('the rail switches tabs', (tester) async {
       final shell = await _pumpShell(tester, size: tablet);
       await tester.tap(_navItem(MobileTab.discover, bar: MobileNavRail));
       await tester.pumpAndSettle();
@@ -305,21 +309,8 @@ void main() {
       });
     });
 
-    testWidgets('a phone below 700 keeps the bottom bar', (tester) async {
-      // Sideways: wide, but its shortest side is a phone's.
-      await _pumpShell(tester, size: const Size(699, 390));
-      expect(find.byType(MobileNavBar), findsOneWidget);
-      expect(find.byType(MobileNavRail), findsNothing);
-    });
-
-    testWidgets('a tablet gets the rail from 600', (tester) async {
-      await _pumpShell(tester, size: const Size(600, 960));
-      expect(find.byType(MobileNavRail), findsOneWidget);
-      expect(find.byType(MobileNavBar), findsNothing);
-    });
-
-    testWidgets('below 600 wide the bottom bar stays', (tester) async {
-      await _pumpShell(tester, size: const Size(599, 960));
+    testWidgets('below 700 the bottom bar stays', (tester) async {
+      await _pumpShell(tester, size: const Size(699, 900));
       expect(find.byType(MobileNavBar), findsOneWidget);
       expect(find.byType(MobileNavRail), findsNothing);
     });

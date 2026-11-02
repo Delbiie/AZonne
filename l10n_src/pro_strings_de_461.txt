@@ -1,0 +1,16 @@
+en: Sync add-ons
+de: Add-ons synchronisieren
+en: Off: add-ons stay on this device.
+de: Aus: Add-ons bleiben auf diesem Gerät.
+en: Sign in to your AZonne account to sync add-ons.
+de: Melde dich bei deinem AZonne-Konto an, um Add-ons zu synchronisieren.
+en: Syncing…
+de: Wird synchronisiert …
+en: Could not sync; will try again.
+de: Synchronisieren fehlgeschlagen; neuer Versuch folgt.
+en: Same add-ons, order and settings on all your devices.
+de: Dieselben Add-ons, dieselbe Reihenfolge und Einstellungen auf all deinen Geräten.
+en: Synced at {0}
+de: Synchronisiert um {0}
+en: Your devices
+de: Deine Geräte

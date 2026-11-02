@@ -17,6 +17,7 @@ import '../widgets/tv_browse_view.dart';
 import '../widgets/tv_media_card.dart' show TvMediaBadge;
 import '../widgets/tv_shortcut_tile.dart';
 import '../widgets/tv_state_panel.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 /// The Movies or Series destination: a browse page of rows, with the phone
 /// app's streaming services and the genres as rows of shortcuts.
@@ -80,27 +81,6 @@ class _TvCatalogScreenState extends State<TvCatalogScreen> {
     });
   }
 
-  /// Opens the whole of [list] behind a row named [title].
-  TvRowSeeAll _seeAll(
-    CatalogList list,
-    String title, {
-    String? label,
-    String? description,
-  }) =>
-      TvRowSeeAll(
-        label: label,
-        description: description,
-        onActivate: () => widget.onOpenCollection(
-          _controller.catalogListCollection(
-            kind: widget.kind,
-            list: list,
-            title: title,
-            settings: context.read<SettingsProvider>(),
-            dependencies: context.read<AppDependencyProvider>(),
-          ),
-        ),
-      );
-
   void _openService(AppStreamingService service) {
     widget.onOpenCollection(_controller.serviceCollection(
       kind: widget.kind,
@@ -115,7 +95,7 @@ class _TvCatalogScreenState extends State<TvCatalogScreen> {
     Localizations.localeOf(context);
     // A full-bleed screen: only the browse view's artwork reaches the edges.
     final insets = TvShellInsets.of(context);
-    return FutureBuilder<TvCatalogData>(
+    return SettledFutureBuilder<TvCatalogData>(
       future: _data,
       builder: (context, snapshot) {
         final data = snapshot.data;
@@ -177,36 +157,21 @@ class _TvCatalogScreenState extends State<TvCatalogScreen> {
 
   List<TvBrowseRow> _rows(TvCatalogData data) {
     final kind = widget.kind.name;
-    final trendingTitle = tr('tv_trending_now');
-    final popularTitle = tr(_isMovie ? 'popular_movies' : 'popular_series');
-    final topRatedTitle = tr('tv_top_rated');
-    final freshTitle = _isMovie ? tr('tv_coming_soon') : tr('new_episodes');
     return <TvBrowseRow>[
       TvTopTenRow(
         title: tr(_isMovie ? 'top_10_movies_today' : 'top_10_series_today'),
         scopeId: '$kind-top-ten',
         items: data.topTen,
-        // The day's whole trending list, the one the ten are ranked from.
-        seeAll: _seeAll(
-          CatalogList.trendingToday,
-          tr(_isMovie
-              ? 'tv_trending_movies_today'
-              : 'tv_trending_series_today'),
-          label: tr('tv_see_all_trending_today'),
-          description: tr('tv_see_all_trending_today_description'),
-        ),
       ),
       TvMediaRow(
-        title: trendingTitle,
+        title: tr('tv_trending_now'),
         scopeId: '$kind-trending',
         items: data.trending,
-        seeAll: _seeAll(CatalogList.trendingWeek, trendingTitle),
       ),
       TvMediaRow(
-        title: popularTitle,
+        title: tr(_isMovie ? 'popular_movies' : 'popular_series'),
         scopeId: '$kind-popular',
         items: data.popular,
-        seeAll: _seeAll(CatalogList.popular, popularTitle),
       ),
       TvShortcutRow(
         title: tr('streaming_services'),
@@ -221,24 +186,21 @@ class _TvCatalogScreenState extends State<TvCatalogScreen> {
                 'kind': tr(_isMovie ? 'movies' : 'series'),
                 'service': service.name
               }),
-              logoAsset: service.imagePath,
               onActivate: () => _openService(service),
             ),
         ],
       ),
       TvMediaRow(
-        title: topRatedTitle,
+        title: tr('tv_top_rated'),
         scopeId: '$kind-top-rated',
         items: data.topRated,
-        seeAll: _seeAll(CatalogList.topRated, topRatedTitle),
       ),
       TvMediaRow(
-        title: freshTitle,
+        title: _isMovie ? tr('tv_coming_soon') : tr('new_episodes'),
         scopeId: '$kind-fresh',
         items: data.fresh,
         // Every card here would say New episodes.
         showBadges: _isMovie,
-        seeAll: _seeAll(CatalogList.fresh, freshTitle),
       ),
       TvShortcutRow(
         title: tr('genres'),
@@ -270,8 +232,6 @@ class _TvCatalogScreenState extends State<TvCatalogScreen> {
               tr('tv_popular_on', namedArgs: {'service': shelf.service.name}),
           scopeId: '$kind-on-${shelf.service.providerId}',
           items: shelf.items,
-          // The same catalog as the service's tile.
-          seeAll: TvRowSeeAll(onActivate: () => _openService(shelf.service)),
         ),
     ];
   }

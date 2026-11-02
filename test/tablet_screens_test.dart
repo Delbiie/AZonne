@@ -1,4 +1,6 @@
 import 'package:flixquest/catalog/details_play.dart';
+import 'package:flixquest/desktop/platform.dart';
+import 'package:flixquest/desktop/experience/desktop_experience.dart';
 import 'package:flixquest/catalog/media_item.dart';
 import 'package:flixquest/catalog/season_source.dart';
 import 'package:flixquest/constants/app_constants.dart';
@@ -155,7 +157,6 @@ Widget _season() => SeasonScreen(
       seasonNumber: 1,
       source: _Source(),
       history: const WatchHistory(),
-      adBuilder: (_) => const SizedBox(height: 60, child: Text('AD_SLOT')),
       now: () => DateTime(2026, 9, 27),
     );
 
@@ -166,7 +167,6 @@ Widget _episode() => EpisodeScreen(
       seasons: _seasons,
       source: _Source(),
       history: const WatchHistory(),
-      adBuilder: (_) => const SizedBox(height: 60, child: Text('AD_SLOT')),
       now: () => DateTime(2026, 9, 27),
     );
 
@@ -206,6 +206,42 @@ void main() {
     'tablet landscape': const Size(1024, 768),
     'wide': const Size(1440, 900),
   };
+
+  for (final tv in [false, true]) {
+    for (final entry in {'season': _season, 'episode': _episode}.entries) {
+      for (final size in [const Size(800, 500), const Size(1440, 900)]) {
+        testWidgets(
+            'Windows ${tv ? "TV" : "PC"} ${entry.key} at $size keeps navigation visible',
+            (tester) async {
+          debugIsDesktopOverride = true;
+          addTearDown(() => debugIsDesktopOverride = null);
+          await sharedPrefsSingleton.setBool(DesktopExperience.setupKey, true);
+          await sharedPrefsSingleton.setString(
+              DesktopExperience.modeKey, tv ? 'television' : 'pc');
+          await DesktopExperience.instance.load();
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester
+              .pumpWidget(_app(DesktopExperienceScope(child: entry.value())));
+          await tester.pumpAndSettle();
+          expect(
+              find.byKey(const ValueKey('desktop-details-back')).hitTestable(),
+              findsOneWidget);
+          expect(
+              tester
+                  .getSize(find.byKey(const ValueKey('desktop-details-hero')))
+                  .height,
+              lessThan(tv ? 700 : 600));
+          await _sweep(tester);
+          expect(
+              find.byKey(const ValueKey('desktop-details-back')).hitTestable(),
+              findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
 
   for (final page in pages.entries) {
     for (final size in sizes.entries) {

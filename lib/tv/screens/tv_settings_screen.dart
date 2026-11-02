@@ -1,14 +1,18 @@
+import 'dart:async';
+
+import '../../l10n/tx.dart';
+import '../../screens/common/pro_about.dart' show proVersion;
+import '../../sources/playback_prefs.dart';
+import '../../l10n/live_language.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../../functions/function.dart';
-import '../../functions/language_names.dart';
 import '../../models/app_colors.dart';
 import '../../models/app_mode.dart';
 import '../../screens/common/language_choose.dart' show appLanguageChoices;
-import '../../screens/common/update_screen.dart';
 import '../../functions/subtitle_style.dart';
 import '../../provider/settings_provider.dart';
 import '../../provider/app_dependency_provider.dart';
@@ -38,320 +42,411 @@ class TvSettingsScreen extends StatelessWidget {
     final appDependencies = context.watch<AppDependencyProvider>();
     final occasionalCatalog = appDependencies.occasionalThemeCatalog;
     final occasionalThemes = appDependencies.availableOccasionalThemes;
-    return _TvSettingsFocusEntry(
-      focusController: focusController,
-      builder: (themeFocusNode) {
-        final appearanceTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('theme-mode'),
-            focusNode: themeFocusNode,
-            label: tr('theme_mode'),
-            value: _themeLabel(settings.appTheme),
-            icon: PhosphorIcons.moonStars(),
-            onActivate: () => _showThemeModePicker(context, settings),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('app-language'),
-            label: tr('app_language'),
-            value: _appLanguageLabel(settings.appLanguage),
-            icon: PhosphorIcons.translate(),
-            onActivate: () => _showAppLanguagePicker(context, settings),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('ambient-mode'),
-            label: tr('ambient_mode'),
-            value: appDependencies.ambientModeEnabled
-                ? tr('tv_on')
-                : tr('player_off'),
-            icon: PhosphorIcons.imageSquare(),
-            onActivate: () => appDependencies.ambientModeEnabled =
-                !appDependencies.ambientModeEnabled,
-          ),
-          if (occasionalCatalog.enabled)
+    final playback = PlaybackPrefs.instance;
+    unawaited(playback.ensureLoaded());
+    return ListenableBuilder(
+      listenable: playback,
+      builder: (context, _) => _TvSettingsFocusEntry(
+        focusController: focusController,
+        builder: (themeFocusNode) {
+          final accountTiles = <Widget>[
             _TvSettingTile(
-              key: const ValueKey<String>('seasonal-themes'),
-              label: tr('seasonal_themes'),
-              value: appDependencies.occasionalThemeEnabled
+              key: const ValueKey<String>('app-language'),
+              focusNode: themeFocusNode,
+              label: tr('app_language'),
+              value: _appLanguageLabel(settings.appLanguage),
+              icon: PhosphorIcons.translate(),
+              onActivate: () => _showAppLanguagePicker(context, settings),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('app-mode'),
+              label: tr('app_mode'),
+              value: _appModeLabel(settings.appMode),
+              icon: PhosphorIcons.monitor(),
+              onActivate: () => _showAppModePicker(context, settings),
+            ),
+          ];
+          final appearanceTiles = <Widget>[
+            _TvSettingTile(
+              key: const ValueKey<String>('theme-mode'),
+              label: tr('theme_mode'),
+              value: _themeLabel(settings.appTheme),
+              icon: PhosphorIcons.moonStars(),
+              onActivate: () => _showThemeModePicker(context, settings),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('ambient-mode'),
+              label: tr('ambient_mode'),
+              value: appDependencies.ambientModeEnabled
                   ? tr('tv_on')
                   : tr('player_off'),
-              icon: PhosphorIcons.sparkle(),
-              onActivate: () => appDependencies.occasionalThemeEnabled =
-                  !appDependencies.occasionalThemeEnabled,
+              icon: PhosphorIcons.imageSquare(),
+              onActivate: () => appDependencies.ambientModeEnabled =
+                  !appDependencies.ambientModeEnabled,
             ),
-          if (occasionalCatalog.enabled &&
-              appDependencies.occasionalThemeEnabled &&
-              occasionalCatalog.allowUserSelection &&
-              occasionalThemes.isNotEmpty)
+            if (occasionalCatalog.enabled)
+              _TvSettingTile(
+                key: const ValueKey<String>('seasonal-themes'),
+                label: tr('seasonal_themes'),
+                value: appDependencies.occasionalThemeEnabled
+                    ? tr('tv_on')
+                    : tr('player_off'),
+                icon: PhosphorIcons.sparkle(),
+                onActivate: () => appDependencies.occasionalThemeEnabled =
+                    !appDependencies.occasionalThemeEnabled,
+              ),
+            if (occasionalCatalog.enabled &&
+                appDependencies.occasionalThemeEnabled &&
+                occasionalCatalog.allowUserSelection &&
+                occasionalThemes.isNotEmpty)
+              _TvSettingTile(
+                key: const ValueKey<String>('seasonal-theme'),
+                label: tr('occasional_theme'),
+                value: _occasionalThemeLabel(appDependencies),
+                icon: PhosphorIcons.sparkle(),
+                onActivate: () =>
+                    _showOccasionalThemePicker(context, appDependencies),
+              ),
+            if (occasionalCatalog.enabled &&
+                appDependencies.occasionalThemeEnabled &&
+                occasionalCatalog.effectsEnabled &&
+                occasionalCatalog.allowUserEffectsToggle)
+              _TvSettingTile(
+                key: const ValueKey<String>('seasonal-effects'),
+                label: tr('seasonal_effects'),
+                value: appDependencies.occasionalEffectsEnabled
+                    ? tr('tv_on')
+                    : tr('player_off'),
+                icon: PhosphorIcons.sparkle(),
+                onActivate: () => appDependencies.occasionalEffectsEnabled =
+                    !appDependencies.occasionalEffectsEnabled,
+              ),
             _TvSettingTile(
-              key: const ValueKey<String>('seasonal-theme'),
-              label: tr('occasional_theme'),
-              value: _occasionalThemeLabel(appDependencies),
-              icon: PhosphorIcons.sparkle(),
+              key: const ValueKey<String>('color-theme'),
+              label: tr('tv_color_theme'),
+              value: _colorThemeLabel(settings.appColorIndex),
+              icon: PhosphorIcons.palette(),
+              onActivate: () => _showColorThemePicker(context),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('image-quality'),
+              label: tx('Poster quality'),
+              value: _imageQualityLabel(settings.imageQuality),
+              icon: PhosphorIcons.image(),
+              onActivate: () => _showImageQualityPicker(context, settings),
+            ),
+          ];
+          final sourceTiles = <Widget>[
+            _TvSettingTile(
+              key: const ValueKey<String>('provider-order'),
+              label: tr('tv_video_provider_order'),
+              value: tr('tv_choose_source_priority'),
+              icon: PhosphorIcons.arrowsDownUp(),
+              onActivate: () => showTvProviderOrderDialog(context),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('source-wait'),
+              label: tx('Wait for each source'),
+              value: _seconds(playback.sourceTimeoutSeconds),
+              icon: PhosphorIcons.timer(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tx('Wait for each source'),
+                description:
+                    tx('Which sources Play may use and how long it waits'),
+                value: playback.sourceTimeoutSeconds,
+                options: {
+                  for (final seconds in const [5, 8, 10, 15, 20, 30])
+                    seconds: _seconds(seconds)
+                },
+                onChanged: (value) =>
+                    playback.update((p) => p.sourceTimeoutSeconds = value),
+              ),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('auto-upgrade'),
+              label: tx('Upgrade to better source automatically'),
+              value: playback.autoUpgrade ? tr('tv_on') : tr('player_off'),
+              icon: PhosphorIcons.arrowFatLinesUp(),
               onActivate: () =>
-                  _showOccasionalThemePicker(context, appDependencies),
+                  playback.update((p) => p.autoUpgrade = !p.autoUpgrade),
             ),
-          if (occasionalCatalog.enabled &&
-              appDependencies.occasionalThemeEnabled &&
-              occasionalCatalog.effectsEnabled &&
-              occasionalCatalog.allowUserEffectsToggle)
             _TvSettingTile(
-              key: const ValueKey<String>('seasonal-effects'),
-              label: tr('seasonal_effects'),
-              value: appDependencies.occasionalEffectsEnabled
+              key: const ValueKey<String>('tmdb-proxy'),
+              label: tr('tv_tmdb_proxy'),
+              value: settings.enableProxy ? tr('tv_on') : tr('player_off'),
+              icon: PhosphorIcons.globeHemisphereWest(),
+              onActivate: () => settings.enableProxy = !settings.enableProxy,
+            ),
+          ];
+          final torrentTiles = <Widget>[
+            _TvSettingTile(
+              key: const ValueKey<String>('torrents-on'),
+              label: tx('Torrent streaming'),
+              value: playback.torrentsEnabled ? tr('tv_on') : tr('player_off'),
+              icon: PhosphorIcons.magnet(),
+              showsNext: false,
+              onActivate: () => playback
+                  .update((p) => p.torrentsEnabled = !p.torrentsEnabled),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('torrent-wifi-only'),
+              label: tx('Wi-Fi only'),
+              value: playback.wifiOnly ? tr('tv_on') : tr('player_off'),
+              icon: PhosphorIcons.wifiHigh(),
+              showsNext: false,
+              onActivate: () =>
+                  playback.update((p) => p.wifiOnly = !p.wifiOnly),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('torrent-cache-size'),
+              label: tx('Cache size'),
+              value: _gigabytes(playback.cacheMaxMb),
+              icon: PhosphorIcons.hardDrives(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tx('Cache size'),
+                description: tx('Wi-Fi only, upload, seeding and cache'),
+                value: playback.cacheMaxMb,
+                options: {
+                  for (final mb in const [1024, 2048, 4096, 8192, 16384])
+                    mb: _gigabytes(mb)
+                },
+                onChanged: (value) =>
+                    playback.update((p) => p.cacheMaxMb = value),
+              ),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('resume-cache-size'),
+              label: tx('Resume cache'),
+              value: playback.resumeCacheEnabled
+                  ? '${playback.resumeCacheGb} GB'
+                  : tr('player_off'),
+              icon: PhosphorIcons.clockCounterClockwise(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tx('Resume cache'),
+                description: tx('Continue Watching from the last source'),
+                value: playback.resumeCacheEnabled ? playback.resumeCacheGb : 0,
+                options: {
+                  0: tr('player_off'),
+                  for (final gb in const [10, 25, 50, 100, 200]) gb: '$gb GB'
+                },
+                onChanged: (value) => playback.update((p) {
+                  p.resumeCacheEnabled = value > 0;
+                  if (value > 0) p.resumeCacheGb = value;
+                }),
+              ),
+            ),
+          ];
+          final playbackTiles = <Widget>[
+            // 4.4.1: as on phones. Auto-play and the quality cap replace
+            // "Load sources automatically" and "Video resolution"; subtitles
+            // follow the app language, so their language row is gone.
+            _TvSettingTile(
+              key: const ValueKey<String>('auto-play'),
+              label: tx('Auto-play the best source'),
+              value: playback.autoPlay ? tr('tv_on') : tr('player_off'),
+              icon: PhosphorIcons.lightning(),
+              showsNext: false,
+              onActivate: () =>
+                  playback.update((p) => p.autoPlay = !p.autoPlay),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('max-quality'),
+              label: tx('Highest quality'),
+              value: playback.maxHeight == null
+                  ? tx('No limit')
+                  : _quality(playback.maxHeight!),
+              icon: PhosphorIcons.filmStrip(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tx('Highest quality'),
+                description: tr(
+                    'tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing'),
+                value: playback.maxHeight ?? 0,
+                options: {
+                  0: tx('No limit'),
+                  for (final h in const [2160, 1080, 720, 480]) h: _quality(h),
+                },
+                onChanged: (value) => playback
+                    .update((p) => p.maxHeight = value == 0 ? null : value),
+              ),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('seek-interval'),
+              label: tr('tv_seek_interval'),
+              value: _seconds(settings.defaultSeekDuration),
+              icon: PhosphorIcons.arrowsClockwise(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tr('tv_seek_interval'),
+                description:
+                    tr('tv_how_far_rewind_and_forward_move_through_a_video'),
+                value: settings.defaultSeekDuration,
+                options: {
+                  for (final seconds in const [5, 10, 15, 20, 30])
+                    seconds: _seconds(seconds)
+                },
+                onChanged: (value) => settings.defaultSeekDuration = value,
+              ),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('buffer-duration'),
+              label: tr('tv_buffer_duration'),
+              value: _seconds(
+                  settings.defaultMaxBufferDuration.clamp(15000, 60000) ~/
+                      1000),
+              icon: PhosphorIcons.hourglassMedium(),
+              onActivate: () => _showPlaybackChoice<int>(
+                context,
+                title: tr('tv_buffer_duration'),
+                description: tr(
+                    'tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback'),
+                value: settings.defaultMaxBufferDuration.clamp(15000, 60000),
+                options: {
+                  for (final seconds in const [15, 30, 45, 60])
+                    seconds * 1000: _seconds(seconds)
+                },
+                onChanged: (value) => settings.defaultMaxBufferDuration = value,
+              ),
+            ),
+            _TvSettingTile(
+              key: const ValueKey<String>('next-episode'),
+              label: tr('tv_show_next_episode'),
+              value: settings.enableNextEpisodeButton
                   ? tr('tv_on')
                   : tr('player_off'),
-              icon: PhosphorIcons.sparkle(),
-              onActivate: () => appDependencies.occasionalEffectsEnabled =
-                  !appDependencies.occasionalEffectsEnabled,
+              icon: PhosphorIcons.skipForward(),
+              showsNext: false,
+              onActivate: () => settings.enableNextEpisodeButton =
+                  !settings.enableNextEpisodeButton,
             ),
-          _TvSettingTile(
-            key: const ValueKey<String>('color-theme'),
-            label: tr('tv_color_theme'),
-            value: _colorThemeLabel(settings.appColorIndex),
-            icon: PhosphorIcons.palette(),
-            onActivate: () => _showColorThemePicker(context),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('app-mode'),
-            label: tr('app_mode'),
-            value: _appModeLabel(settings.appMode),
-            icon: PhosphorIcons.monitor(),
-            onActivate: () => _showAppModePicker(context, settings),
-          ),
-        ];
-        final sourceTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('tmdb-proxy'),
-            label: tr('tv_tmdb_proxy'),
-            value: settings.enableProxy
-                ? tr('tmdb_proxy_turn_off')
-                : tr('tmdb_proxy_auto_off'),
-            icon: PhosphorIcons.globeHemisphereWest(),
-            showsNext: false,
-            onActivate: () {
-              if (settings.enableProxy) settings.disableTmdbProxy();
-            },
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('image-quality'),
-            label: tr('image_quality'),
-            value: _imageQualityLabel(settings.imageQuality),
-            icon: PhosphorIcons.image(),
-            onActivate: () => _showImageQualityPicker(context, settings),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('auto-load-sources'),
-            label: tr('auto_load_sources'),
-            value: settings.autoLoadSources ? tr('tv_on') : tr('player_off'),
-            icon: PhosphorIcons.lightning(),
-            onActivate: () =>
-                settings.autoLoadSources = !settings.autoLoadSources,
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('provider-order'),
-            label: tr('tv_video_provider_order'),
-            value: tr('tv_choose_source_priority'),
-            icon: PhosphorIcons.arrowsDownUp(),
-            onActivate: () => showTvProviderOrderDialog(context),
-          ),
-        ];
-        final playbackTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('video-resolution'),
-            label: tr('tv_default_video_resolution'),
-            value: settings.defaultVideoResolution == 0
-                ? tr('auto')
-                : '${settings.defaultVideoResolution}p',
-            icon: PhosphorIcons.filmStrip(),
-            onActivate: () => _showPlaybackChoice<int>(
-              context,
-              title: tr('tv_default_video_resolution'),
-              description: tr(
-                  'tv_choose_a_preferred_quality_for_new_playback_the_player_uses_an_available_quality_if_this_one_is_missing'),
-              value: settings.defaultVideoResolution,
-              options: {
-                0: tr('auto'),
-                360: '360p',
-                480: '480p',
-                720: '720p',
-                1080: '1080p'
-              },
-              onChanged: (value) => settings.defaultVideoResolution = value,
+            _TvSettingTile(
+              key: const ValueKey<String>('introdb-skip-buttons'),
+              label: tr('enable_skip_buttons'),
+              value: settings.enableIntroDbSkipButtons
+                  ? tr('tv_on')
+                  : tr('player_off'),
+              icon: PhosphorIcons.fastForward(),
+              showsNext: false,
+              onActivate: () => settings.enableIntroDbSkipButtons =
+                  !settings.enableIntroDbSkipButtons,
             ),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('seek-interval'),
-            label: tr('tv_seek_interval'),
-            value: _seconds(settings.defaultSeekDuration),
-            icon: PhosphorIcons.arrowsClockwise(),
-            onActivate: () => _showPlaybackChoice<int>(
-              context,
-              title: tr('tv_seek_interval'),
-              description:
-                  tr('tv_how_far_rewind_and_forward_move_through_a_video'),
-              value: settings.defaultSeekDuration,
-              options: {
-                for (final seconds in const [5, 10, 15, 20, 30])
-                  seconds: _seconds(seconds)
-              },
-              onChanged: (value) => settings.defaultSeekDuration = value,
+            _TvSettingTile(
+              key: const ValueKey<String>('subtitle-settings'),
+              label: tr('tv_subtitle_settings'),
+              value: _subtitleSummary(settings),
+              icon: PhosphorIcons.closedCaptioning(),
+              onActivate: () => _showSubtitleSettings(context, settings),
             ),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('buffer-duration'),
-            label: tr('tv_buffer_duration'),
-            value: _seconds(
-                settings.defaultMaxBufferDuration.clamp(15000, 60000) ~/ 1000),
-            icon: PhosphorIcons.hourglassMedium(),
-            onActivate: () => _showPlaybackChoice<int>(
-              context,
-              title: tr('tv_buffer_duration'),
-              description: tr(
-                  'tv_how_much_video_to_keep_ahead_of_playback_tv_supports_up_to_60_seconds_applies_to_new_playback'),
-              value: settings.defaultMaxBufferDuration.clamp(15000, 60000),
-              options: {
-                for (final seconds in const [15, 30, 45, 60])
-                  seconds * 1000: _seconds(seconds)
-              },
-              onChanged: (value) => settings.defaultMaxBufferDuration = value,
+          ];
+          final aboutTiles = <Widget>[
+            _TvSettingTile(
+              key: const ValueKey<String>('about-version'),
+              label: tx('Version'),
+              value: proVersion,
+              icon: PhosphorIcons.info(),
+              showsNext: false,
+              onActivate: () {},
             ),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('next-episode'),
-            label: tr('tv_show_next_episode'),
-            value: settings.enableNextEpisodeButton
-                ? tr('tv_on')
-                : tr('player_off'),
-            icon: PhosphorIcons.skipForward(),
-            showsNext: false,
-            onActivate: () => settings.enableNextEpisodeButton =
-                !settings.enableNextEpisodeButton,
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('introdb-skip-buttons'),
-            label: tr('enable_skip_buttons'),
-            value: settings.enableIntroDbSkipButtons
-                ? tr('tv_on')
-                : tr('player_off'),
-            icon: PhosphorIcons.fastForward(),
-            showsNext: false,
-            onActivate: () => settings.enableIntroDbSkipButtons =
-                !settings.enableIntroDbSkipButtons,
-          ),
-        ];
-        final subtitleTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('subtitle-language'),
-            label: tr('tv_default_subtitle_language'),
-            value: _subtitleLanguageLabel(settings.defaultSubtitleLanguage),
-            icon: PhosphorIcons.translate(),
-            onActivate: () => _showSubtitleLanguagePicker(context),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('subtitle-settings'),
-            label: tr('tv_subtitle_settings'),
-            value: _subtitleSummary(settings),
-            icon: PhosphorIcons.closedCaptioning(),
-            onActivate: () => _showSubtitleSettings(context, settings),
-          ),
-        ];
-        final aboutTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('app-updates'),
-            label: tr('tv_app_updates'),
-            value: tr('tv_check_for_updates'),
-            icon: PhosphorIcons.downloadSimple(),
-            onActivate: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const UpdateScreen(isForced: false, television: true),
-              ),
-            ),
-          ),
-        ];
+          ];
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            metrics.contentPadding,
-            0,
-            metrics.contentPadding,
-            metrics.contentPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(left: TvDesign.focusOutset + 4),
-                child: TvPageHeader(
-                  kicker: tr('tv_preferences'),
-                  title: tr('settings'),
-                  compact: metrics.compact,
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              metrics.contentPadding,
+              0,
+              metrics.contentPadding,
+              metrics.contentPadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding:
+                      const EdgeInsets.only(left: TvDesign.focusOutset + 4),
+                  child: TvPageHeader(
+                    kicker: tr('tv_preferences'),
+                    title: tr('settings'),
+                    compact: metrics.compact,
+                  ),
                 ),
-              ),
-              SizedBox(height: metrics.compact ? 12 : 18),
-              Expanded(
-                child: SingleChildScrollView(
-                  clipBehavior: Clip.hardEdge,
-                  padding: const EdgeInsets.all(TvDesign.focusOutset),
-                  // A readable column rather than rows the width of the TV.
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          _TvSettingsSection(
-                            title: tr('tv_appearance'),
-                            subtitle:
-                                tr('tv_theme_backdrop_and_seasonal_details'),
-                            children: appearanceTiles,
-                          ),
-                          const SizedBox(height: 22),
-                          _TvSettingsSection(
-                            title: tr('tv_content_sources'),
-                            subtitle: tr(
-                                'tv_catalog_images_connection_and_source_priority'),
-                            children: sourceTiles,
-                          ),
-                          const SizedBox(height: 22),
-                          _TvSettingsSection(
-                            title: tr('tv_playback'),
-                            subtitle: tr(
-                                'tv_video_quality_seeking_buffering_and_episode_controls'),
-                            children: playbackTiles,
-                          ),
-                          const SizedBox(height: 22),
-                          _TvSettingsSection(
-                            title: tr('tv_subtitles'),
-                            subtitle:
-                                tr('tv_preferred_language_and_text_appearance'),
-                            children: subtitleTiles,
-                          ),
-                          const SizedBox(height: 22),
-                          _TvSettingsSection(
-                            title: tr('tv_storage'),
-                            subtitle: tr('tv_clear_cached_and_temporary_files'),
-                            children: <Widget>[_TvClearCacheTile()],
-                          ),
-                          const SizedBox(height: 22),
-                          _TvSettingsSection(
-                            title: tr('tv_about_flixquest'),
-                            subtitle: tr('tv_keep_the_tv_experience_current'),
-                            children: aboutTiles,
-                          ),
-                        ],
+                SizedBox(height: metrics.compact ? 12 : 18),
+                Expanded(
+                  child: SingleChildScrollView(
+                    clipBehavior: Clip.hardEdge,
+                    padding: const EdgeInsets.all(TvDesign.focusOutset),
+                    // A readable column rather than rows the width of the TV.
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            _TvSettingsSection(
+                              title: tx('Account').toUpperCase(),
+                              subtitle: tx('Language and app mode'),
+                              children: accountTiles,
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tr('tv_appearance'),
+                              subtitle:
+                                  tr('tv_theme_backdrop_and_seasonal_details'),
+                              children: appearanceTiles,
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tr('tv_playback'),
+                              subtitle:
+                                  tx('Auto-play, quality, audio and subtitles'),
+                              children: playbackTiles,
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tx('Sources & add-ons').toUpperCase(),
+                              subtitle: tx(
+                                  'Source order, waiting time and TMDB proxy'),
+                              children: sourceTiles,
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tx('Torrent').toUpperCase(),
+                              subtitle: tx('Torrents, Wi-Fi only and cache'),
+                              children: torrentTiles,
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tr('tv_storage'),
+                              subtitle:
+                                  tr('tv_clear_cached_and_temporary_files'),
+                              children: const <Widget>[_TvClearCacheTile()],
+                            ),
+                            const SizedBox(height: 22),
+                            _TvSettingsSection(
+                              title: tx('About').toUpperCase(),
+                              subtitle: tx('AZonne'),
+                              children: aboutTiles,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
+
+  static String _gigabytes(int mb) =>
+      mb % 1024 == 0 ? '${mb ~/ 1024} GB' : '$mb MB';
+
+  static String _quality(int height) => height >= 2160 ? '4K' : '${height}p';
 
   static Future<void> _showPlaybackChoice<T>(
     BuildContext context, {
@@ -408,33 +503,7 @@ class TvSettingsScreen extends StatelessWidget {
       ],
     );
     if (selected == null || !context.mounted) return;
-    settings.appLanguage = selected;
-    await context.setLocale(Locale(selected));
-  }
-
-  static String _subtitleLanguageLabel(String code) {
-    if (code.isEmpty) return tr('any');
-    for (final language in appLanguages) {
-      if (language.code == code) {
-        return tr(language.translationKey);
-      }
-    }
-    return code;
-  }
-
-  static Future<void> _showSubtitleLanguagePicker(BuildContext context) {
-    return showTvDialog<void>(
-      context: context,
-      title: tr('tv_default_subtitle_language'),
-      content: const _TvSubtitleLanguagePicker(),
-      autofocusFirstAction: false,
-      actions: <TvDialogAction>[
-        TvDialogAction(
-          label: tr('cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ],
-    );
+    await switchAppLanguage(context, settings, selected);
   }
 
   static String _themeLabel(String value) {
@@ -476,9 +545,9 @@ class TvSettingsScreen extends StatelessWidget {
 
   static String _imageQualityLabel(String value) {
     return switch (value) {
-      'original/' => tr('high'),
-      'w600_and_h900_bestv2/' => tr('medium'),
-      _ => tr('low'),
+      'original/' => tx('Original'),
+      'w600_and_h900_bestv2/' => tr('high'),
+      _ => tx('Standard'),
     };
   }
 
@@ -495,7 +564,7 @@ class TvSettingsScreen extends StatelessWidget {
   }
 
   static String _colorThemeLabel(int index) => switch (index) {
-        -1 => 'FlixQuest',
+        -1 => 'AZonne',
         AppColor.customIndex => tr('tv_custom'),
         1 => tr('tv_indigo'),
         2 => tr('tv_pink'),
@@ -517,7 +586,7 @@ class TvSettingsScreen extends StatelessWidget {
         18 => tr('tv_fuchsia'),
         19 => tr('tv_deep_emerald'),
         20 => tr('tv_coral'),
-        _ => 'FlixQuest',
+        _ => 'AZonne',
       };
 
   static Future<void> _showThemeModePicker(
@@ -553,13 +622,13 @@ class TvSettingsScreen extends StatelessWidget {
     SettingsProvider settings,
   ) {
     final options = <String, String>{
-      'original/': tr('high'),
-      'w600_and_h900_bestv2/': tr('medium'),
-      'w500/': tr('low'),
+      'original/': tx('Original'),
+      'w600_and_h900_bestv2/': tr('high'),
+      'w500/': tx('Standard'),
     };
     return showTvDialog<void>(
       context: context,
-      title: tr('image_quality'),
+      title: tx('Poster quality'),
       content: Text(
         tr('tv_higher_quality_uses_more_bandwidth_and_may_load_more_slowly'),
       ),
@@ -662,7 +731,7 @@ class TvSettingsScreen extends StatelessWidget {
   static Map<String, Color> get _subtitleBackgroundColors => <String, Color>{
         tr('tv_transparent'): Colors.transparent,
         tr('tv_black_45'): Colors.black45,
-        tr('tv_black_70'): Color(0xB3000000),
+        tr('tv_black_70'): const Color(0xB3000000),
         tr('tv_black'): Colors.black,
       };
 
@@ -807,46 +876,6 @@ class _TvAppLanguagePicker extends StatelessWidget {
             autofocus: language.languageCode == selected ||
                 (!hasSelection && language == languages.first),
             onActivate: () => Navigator.of(context).pop(language.languageCode),
-          ),
-      ],
-    );
-  }
-}
-
-class _TvSubtitleLanguagePicker extends StatelessWidget {
-  const _TvSubtitleLanguagePicker();
-
-  @override
-  Widget build(BuildContext context) {
-    // Rebuild translated labels when the app locale changes.
-    Localizations.localeOf(context);
-    final settings = context.watch<SettingsProvider>();
-    final codes = <String>[
-      '',
-      for (final language in appLanguages) language.code
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(tr(
-            'tv_prefer_this_language_when_subtitles_are_available_choose_any_to_leave_the_language_selection_automatic')),
-        const SizedBox(height: 18),
-        for (final code in codes)
-          TvListRow(
-            key: ValueKey<String>('subtitle-language-$code'),
-            label: TvSettingsScreen._subtitleLanguageLabel(code),
-            value: settings.defaultSubtitleLanguage == code
-                ? tr('tv_selected')
-                : null,
-            showsNext: false,
-            autofocus: settings.defaultSubtitleLanguage == code ||
-                (code.isEmpty &&
-                    !codes.contains(settings.defaultSubtitleLanguage)),
-            onActivate: () {
-              settings.defaultSubtitleLanguage = code;
-              Navigator.of(context).pop();
-            },
           ),
       ],
     );
@@ -1076,7 +1105,7 @@ class _TvSettingsFocusEntry extends StatefulWidget {
 
 class _TvSettingsFocusEntryState extends State<_TvSettingsFocusEntry> {
   final FocusNode _themeFocusNode =
-      FocusNode(debugLabel: 'TV setting theme mode');
+      FocusNode(debugLabel: 'TV setting app language');
 
   @override
   void initState() {

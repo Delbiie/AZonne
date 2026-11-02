@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flixquest/video_providers/scraper_api.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dio/dio.dart';
-import 'support/callback_dio.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   group('ScraperApi', () {
@@ -11,9 +11,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'providers': [
@@ -51,9 +51,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'startedAt': '2026-08-14T09:00:00.000Z',
@@ -104,8 +104,8 @@ void main() {
     test('surfaces an unavailable health snapshot response', () async {
       final api = ScraperApi(
         'https://scraper.example/api/v2',
-        dio: scriptedDio(
-          (_) async => jsonResponse(
+        client: MockClient(
+          (_) async => http.Response(
             jsonEncode({'error': 'No provider health snapshot available'}),
             503,
           ),
@@ -128,9 +128,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example/api/v2',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'provider': 'vidsrc',
@@ -202,9 +202,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'provider': 'vidsrc',
@@ -243,9 +243,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'provider': 'vidsrc',
@@ -276,9 +276,9 @@ void main() {
       late Uri requestedUri;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUri = request.uri;
-          return jsonResponse(
+        client: MockClient((request) async {
+          requestedUri = request.url;
+          return http.Response(
             jsonEncode({
               'success': true,
               'provider': 'vidsrc',
@@ -318,10 +318,10 @@ void main() {
       final requestedUris = <Uri>[];
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
-          requestedUris.add(request.uri);
-          if (request.uri.queryParameters['full'] == 'true') {
-            return jsonResponse(
+        client: MockClient((request) async {
+          requestedUris.add(request.url);
+          if (request.url.queryParameters['full'] == 'true') {
+            return http.Response(
               jsonEncode({
                 'success': false,
                 'provider': 'vidsrc',
@@ -332,7 +332,7 @@ void main() {
               200,
             );
           }
-          return jsonResponse(
+          return http.Response(
             jsonEncode({
               'success': true,
               'provider': 'vidsrc',
@@ -365,9 +365,9 @@ void main() {
       var requests = 0;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((request) async {
+        client: MockClient((request) async {
           requests++;
-          return jsonResponse(
+          return http.Response(
             jsonEncode({
               'success': false,
               'error': 'No streams found for this movie',
@@ -386,12 +386,12 @@ void main() {
     });
 
     test('posts a signed token and maps a stream size estimate', () async {
-      late RequestOptions request;
+      late http.Request request;
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio((incoming) async {
+        client: MockClient((incoming) async {
           request = incoming;
-          return jsonResponse(
+          return http.Response(
             jsonEncode({
               'success': true,
               'estimatedBytes': 1500000000,
@@ -410,17 +410,17 @@ void main() {
       final estimate = await api.estimateStreamSize('signed-size-token');
 
       expect(request.method, 'POST');
-      expect(request.uri.path, '/api/v2/stream-size');
-      expect(request.contentType, contains('application/json'));
-      expect(request.data, {'token': 'signed-size-token'});
+      expect(request.url.path, '/api/v2/stream-size');
+      expect(request.headers['content-type'], contains('application/json'));
+      expect(jsonDecode(request.body), {'token': 'signed-size-token'});
       expect(estimate?.estimatedBytes, 1500000000);
     });
 
     test('maps an unavailable stream size response', () async {
       final api = ScraperApi(
         'https://scraper.example',
-        dio: scriptedDio(
-          (_) async => jsonResponse(
+        client: MockClient(
+          (_) async => http.Response(
             jsonEncode({
               'success': true,
               'estimatedBytes': null,

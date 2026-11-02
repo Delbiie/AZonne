@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "FlixQuest Scraper API",
+    "title": "AZonne Scraper API",
     "version": "2.0.0",
-    "description": "Exhaustive OpenAPI specification for FlixQuest Scraper API v2, designed for integration with Flutter applications."
+    "description": "Exhaustive OpenAPI specification for AZonne Scraper API v2, designed for integration with Flutter applications."
   },
   "servers": [
     {
@@ -22,7 +22,7 @@
     },
     {
       "name": "Configuration",
-      "description": "Runtime playback configuration consumed by FlixQuest clients."
+      "description": "Runtime playback configuration consumed by AZonne clients."
     },
     {
       "name": "DLHD",

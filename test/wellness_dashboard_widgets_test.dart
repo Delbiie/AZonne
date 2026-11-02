@@ -10,6 +10,10 @@ import 'package:flixquest/translations/codegen_loader.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flixquest/provider/settings_provider.dart';
+import 'package:flixquest/provider/app_dependency_provider.dart';
+import 'package:flixquest/mobile/widgets/media_art.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() {
   testWidgets('full report links reach sections beyond the viewport',
@@ -55,8 +59,12 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    dotenv.testLoad(
+        fileInput: 'TMDB_API_KEY=test\nFLIXQUEST_API_URL=https://x.invalid');
+    MediaArt.offline = true;
     await EasyLocalization.ensureInitialized();
   });
+  tearDown(() => MediaArt.offline = false);
 
   testWidgets('rankings reveal all values and can collapse again',
       (tester) async {
@@ -188,36 +196,41 @@ Widget _app(Widget child,
     assetLoader: const CodegenLoader(),
     startLocale: Locale(language),
     saveLocale: false,
-    child: Builder(builder: (context) {
-      final light = mode == 'light';
-      return MaterialApp(
-        locale: context.locale,
-        supportedLocales: context.supportedLocales,
-        localizationsDelegates: context.localizationDelegates,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.deepOrange,
-              brightness: light ? Brightness.light : Brightness.dark),
-          scaffoldBackgroundColor: light
-              ? const Color(0xFFFCFCFD)
-              : mode == 'amoled'
-                  ? Colors.black
-                  : const Color(0xFF111315),
-        ),
-        home: Scaffold(
-          body: MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(scale)),
-            child: scroll
-                ? SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: child,
-                  )
-                : child,
-          ),
-        ),
-      );
-    }),
+    child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => SettingsProvider()),
+          ChangeNotifierProvider(create: (_) => AppDependencyProvider()),
+        ],
+        child: Builder(builder: (context) {
+          final light = mode == 'light';
+          return MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                  seedColor: Colors.deepOrange,
+                  brightness: light ? Brightness.light : Brightness.dark),
+              scaffoldBackgroundColor: light
+                  ? const Color(0xFFFCFCFD)
+                  : mode == 'amoled'
+                      ? Colors.black
+                      : const Color(0xFF111315),
+            ),
+            home: Scaffold(
+              body: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: scroll
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: child,
+                      )
+                    : child,
+              ),
+            ),
+          );
+        })),
   );
 }
 
@@ -260,6 +273,12 @@ class _ReportProvider extends ChangeNotifier implements WellnessProvider {
   final List<WellnessViewingSession> sessions;
   @override
   WellnessRange range = WellnessRange.month;
+  @override
+  WellnessMediaType? mediaFilter;
+  @override
+  WellnessPlaybackSource? sourceFilter;
+  @override
+  String titleFilter = '';
   @override
   bool get loading => false;
   @override

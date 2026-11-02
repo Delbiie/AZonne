@@ -7,7 +7,7 @@ import '../functions/function.dart';
 import '../models/external_subtitles.dart';
 import '../video_providers/scraper_api.dart';
 
-/// Fetches external subtitles through the FlixQuest Scraper API.
+/// Fetches external subtitles through the AZonne Scraper API.
 ///
 /// Search and file download both go through the scraper: it holds the provider
 /// credentials, normalizes every file to UTF-8 and strips aggregator ads, so
@@ -68,7 +68,7 @@ class ExternalSubtitleService {
   /// Downloads a subtitle file from the API, which always answers in UTF-8, so
   /// malformed bytes are replaced instead of probed for a code page.
   static Future<String> _downloadSubtitle(String url) async {
-    final retryOptions = RetryOptions(maxAttempts: 3);
+    const retryOptions = RetryOptions(maxAttempts: 3);
 
     try {
       final response = await retryOptions.retry(

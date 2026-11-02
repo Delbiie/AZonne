@@ -39,7 +39,8 @@ void main() {
 
     expect(find.text(longError), findsOneWidget);
     expect(retryButton, findsOneWidget);
-    expect(reportButton, findsOneWidget);
+    // AZonne has no Telegram report link.
+    expect(reportButton, findsNothing);
   });
 
   testWidgets('hides the report action when the caller asks for it',
@@ -59,7 +60,7 @@ void main() {
   testWidgets('shows the installed app version, not a hardcoded one',
       (tester) async {
     PackageInfo.setMockInitialValues(
-      appName: 'FlixQuest',
+      appName: 'AZonne',
       packageName: 'com.test.fq',
       version: '9.9.9',
       buildNumber: '1',

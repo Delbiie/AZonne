@@ -1,0 +1,82 @@
+en: Best match
+de: Beste Übereinstimmung
+en: Size
+de: Größe
+en: Bitrate
+de: Bitrate
+en: Seeders
+de: Seeder
+en: 1 playlist
+de: 1 Playlist
+en: {0} playlists
+de: {0} Playlists
+en: Released
+de: Veröffentlicht
+en: Rumored
+de: Gerücht
+en: Planned
+de: Geplant
+en: In Production
+de: In Produktion
+en: Post Production
+de: Postproduktion
+en: Canceled
+de: Abgesetzt
+en: Returning Series
+de: Wird fortgesetzt
+en: Ended
+de: Beendet
+en: Pilot
+de: Pilot
+en: Live TV
+de: Live-TV
+en: German and international free-to-air channels straight from the broadcasters (Das Erste, ZDF, arte, DW, France 24 and more), your language first, with now and next and a TV guide. Some German channels only play in Germany.
+de: Deutsche und internationale frei empfangbare Sender direkt von den Sendern (Das Erste, ZDF, arte, DW, France 24 und mehr), deine Sprache zuerst, mit Jetzt und Danach und Programmführer. Manche deutschen Sender laufen nur in Deutschland.
+en: Content in your language
+de: Inhalte in deiner Sprache
+en: Titles, overviews, seasons and episodes always follow the app language and change with it at once; English fills in where a text is missing.
+de: Titel, Beschreibungen, Staffeln und Folgen folgen immer der App-Sprache und wechseln sofort mit; fehlt ein Text, steht er auf Englisch da.
+en: Play on every page
+de: Abspielen auf jeder Seite
+en: A Play button on every movie and series page, also for titles without a date or seasons.
+de: Eine Abspielen-Taste auf jeder Film- und Serienseite, auch bei Titeln ohne Datum oder Staffeln.
+en: Reliable torrents
+de: Zuverlässige Torrents
+en: No more giving up after 30 seconds: each torrent is checked for a few seconds first (peers and speed against what the video needs), slow ones make way for the next in your language, and “Checking source…” shows peers and speed. The source list shows a health badge.
+de: Kein Abbruch mehr nach 30 Sekunden: Jeder Torrent wird erst ein paar Sekunden geprüft (Peers und Tempo gegen den Bedarf des Videos), langsame machen Platz für den nächsten in deiner Sprache, und „Quelle wird geprüft …“ zeigt Peers und Tempo. Die Quellenliste zeigt, wie gut eine Quelle läuft.
+en: Speed test
+de: Geschwindigkeitstest
+en: A short speed test in the background picks streams your connection plays without buffering (“Limit quality to my connection”); on mobile data it uses at most 25 MB.
+de: Ein kurzer Test im Hintergrund wählt Streams, die deine Verbindung ohne Puffern schafft („Qualität an meine Verbindung anpassen“); im Mobilfunk verbraucht er höchstens 25 MB.
+en: Skip intro and credits
+de: Intro und Abspann überspringen
+en: Intros and credits come from TheIntroDB, AniSkip, chapters and your own skips. The first episode of a season you watch shows the intro with a Skip button, the following ones skip it; the credits count down to the next episode. Both can be turned off.
+de: Intros und Abspann kommen von TheIntroDB, AniSkip, Kapiteln und deinem eigenen Überspringen. Die erste Folge einer Staffel zeigt das Intro mit Überspringen-Taste, die folgenden überspringen es; im Abspann läuft ein Countdown zur nächsten Folge. Beides lässt sich abschalten.
+en: Controllers
+de: Controller
+en: PS5 DualSense, PS4 and Xbox controllers on Windows and Android: the D-pad moves through every screen, an on-screen keyboard for text, and the player on the buttons.
+de: PS5 DualSense, PS4- und Xbox-Controller unter Windows und Android: Mit dem Steuerkreuz durch jede Seite, eine Bildschirmtastatur für Text und der Player auf den Tasten.
+en: PC window
+de: PC-Fenster
+en: A borderless window with its own title bar that starts in full screen (F11, Esc), and a mini player outside the app (Ctrl+P): always on top, resizable, back where you left it.
+de: Ein randloses Fenster mit eigener Titelleiste, das im Vollbild startet (F11, Esc), und ein Mini-Player außerhalb der App (Strg+P): immer im Vordergrund, in der Größe veränderbar, wieder dort, wo du ihn gelassen hast.
+en: Big screens
+de: Große Bildschirme
+en: On monitors 1920 to 3440 pixels wide, details, settings, About, add-ons, downloads, search and New & Hot use the whole width with columns and a side menu; arrows on rows on hover, right-click for the title menu.
+de: Auf Monitoren mit 1920 bis 3440 Pixeln Breite nutzen Details, Einstellungen, Info, Add-ons, Downloads, Suche und Neu & beliebt die ganze Breite mit Spalten und Seitenmenü; Pfeile an Reihen beim Darüberfahren, Rechtsklick für das Titelmenü.
+en: Add-on sync
+de: Add-on-Abgleich
+en: Installed add-ons follow you to your other devices with your account.
+de: Installierte Add-ons folgen dir mit deinem Konto auf deine anderen Geräte.
+en: Card buttons
+de: Tasten auf Karten
+en: The Play button on cards no longer covers ratings or titles.
+de: Die Abspielen-Taste auf Karten verdeckt keine Bewertungen oder Titel mehr.
+en: German keyboard
+de: Deutsche Tastatur
+en: On the PC, AltGr+Q types @ and never closes the app, so e-mail addresses can be typed at sign-in.
+de: Am PC schreibt AltGr+Q ein @ und schließt nie die App, E-Mail-Adressen lassen sich bei der Anmeldung also eintippen.
+en: Fixes in 4.7.1
+de: Korrekturen in 4.7.1
+en: German labels for source sorting and types, title status, spoken languages, design names and playlist counts; the top carousel no longer moves on while a controller is on it.
+de: Deutsche Bezeichnungen für Sortierung und Art der Quellen, Titelstatus, gesprochene Sprachen, Designnamen und Playlist-Anzahl; das Karussell oben läuft nicht mehr weiter, solange der Controller darauf steht.

@@ -1,0 +1,471 @@
+{
+  "flixquestCatalog": 1,
+  "name": "AZonne picks",
+  "addons": [
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.design.netflix",
+      "name": "Netflix-style",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Big billboard, bold rows of sharp portrait posters, tall top-10 numerals, red on black, square Play.",
+      "design": {
+        "preset": "netflix"
+      },
+      "theme": {
+        "mode": "dark",
+        "accent": "#E50914",
+        "background": "#141414",
+        "surface": "#2F2F2F",
+        "text": "#FFFFFF"
+      },
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "trending",
+          "top_10",
+          "my_list",
+          "*"
+        ],
+        "hide": [
+          "streaming_services"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.design.prime",
+      "name": "Prime Video-style",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Text filters across the top of Home, a wide carousel, landscape cards, blue accents and a top-10 ribbon.",
+      "design": {
+        "preset": "prime"
+      },
+      "theme": {
+        "mode": "dark",
+        "accent": "#1A98FF",
+        "background": "#0F171E",
+        "surface": "#1B2530",
+        "text": "#FFFFFF"
+      },
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "streaming_services",
+          "top_10",
+          "*"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.design.apple",
+      "name": "Apple TV-style",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Cinematic artwork, Up Next first, theatrical posters and quiet glass surfaces, adapted for desktop and TV.",
+      "design": {
+        "preset": "apple"
+      },
+      "theme": {
+        "mode": "dark",
+        "accent": "#FFFFFF",
+        "background": "#000000",
+        "surface": "#1C1C1E",
+        "text": "#FFFFFF"
+      },
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "top_10",
+          "*"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.design.disney",
+      "name": "Disney+-style",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Deep navy surfaces, collection hubs, glowing poster cards and a sidebar that expands on TV focus.",
+      "design": {
+        "preset": "disney"
+      },
+      "theme": {
+        "mode": "dark",
+        "accent": "#0072D2",
+        "background": "#1A1D29",
+        "surface": "#252833",
+        "text": "#F9F9F9"
+      },
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "streaming_services",
+          "*"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.crimson",
+      "name": "Crimson Night",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Classic streaming red on deep charcoal; rounded posters.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#E50914",
+        "background": "#0E0E10",
+        "surface": "#1A1A1E",
+        "cardStyle": {
+          "radius": 8
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.neon-noir",
+      "name": "Neon Noir",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Near-black with a magenta glow, bordered posters and titles.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#FF2E88",
+        "background": "#07070B",
+        "surface": "#14141C",
+        "text": "#F5F5FA",
+        "fontFamily": "sans-serif-condensed",
+        "cardStyle": {
+          "radius": 4,
+          "border": "#55FF2E88",
+          "borderWidth": 1,
+          "showTitles": true
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.midnight",
+      "name": "Midnight Blue",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Calm navy tones with an ice-blue accent.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#5AB0FF",
+        "background": "#0A1220",
+        "surface": "#122036",
+        "cardStyle": {
+          "radius": 10
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.amber",
+      "name": "Amber Cinema",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Warm projector amber on espresso brown.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#FFB300",
+        "background": "#14100A",
+        "surface": "#221A10",
+        "cardStyle": {
+          "radius": 14
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.forest",
+      "name": "Forest",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Muted greens for long evening sessions.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#6FCF97",
+        "background": "#0B1410",
+        "surface": "#13221A",
+        "cardStyle": {
+          "radius": 10
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.amoled-mono",
+      "name": "AMOLED Mono",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Pure black, white accent, sharp corners. Battery friendly.",
+      "theme": {
+        "mode": "amoled",
+        "accent": "#FFFFFF",
+        "background": "#000000",
+        "surface": "#0D0D0D",
+        "cardStyle": {
+          "radius": 2,
+          "border": "#33FFFFFF",
+          "borderWidth": 0.5
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.dracula",
+      "name": "Dracula",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "The popular purple-pink palette.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#BD93F9",
+        "background": "#1E1F29",
+        "surface": "#282A36",
+        "text": "#F8F8F2",
+        "cardStyle": {
+          "radius": 8
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.nord",
+      "name": "Nord",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Arctic, north-bluish palette.",
+      "theme": {
+        "mode": "dark",
+        "accent": "#88C0D0",
+        "background": "#242933",
+        "surface": "#2E3440",
+        "text": "#ECEFF4",
+        "cardStyle": {
+          "radius": 8
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.theme.paper",
+      "name": "Paper Light",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Light mode with ink-blue accent and a serif face.",
+      "theme": {
+        "mode": "light",
+        "accent": "#1F4E9C",
+        "background": "#F6F3EC",
+        "surface": "#FFFFFF",
+        "text": "#1B1B1B",
+        "fontFamily": "serif",
+        "cardStyle": {
+          "radius": 6
+        }
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.sounds.soft",
+      "name": "Soft UI",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Gentle chime on launch, light ticks on taps, an airy swoosh between pages. Bundled, works offline.",
+      "sounds": {
+        "intro": "asset:addons/sounds/soft_intro.wav",
+        "tap": "asset:addons/sounds/soft_tap.wav",
+        "navigate": "asset:addons/sounds/soft_nav.wav",
+        "volume": 0.45
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.sounds.retro",
+      "name": "Retro Arcade",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "8-bit style blips and a coin-up jingle. Bundled, works offline.",
+      "sounds": {
+        "intro": "asset:addons/sounds/retro_intro.wav",
+        "tap": "asset:addons/sounds/retro_tap.wav",
+        "navigate": "asset:addons/sounds/retro_nav.wav",
+        "volume": 0.35
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.sounds.cinema",
+      "name": "Cinema Boom",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "A deep theatrical boom on launch, low thumps on taps. Bundled, works offline.",
+      "sounds": {
+        "intro": "asset:addons/sounds/cinema_intro.wav",
+        "tap": "asset:addons/sounds/cinema_tap.wav",
+        "navigate": "asset:addons/sounds/cinema_nav.wav",
+        "volume": 0.6
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.sounds.cartoon",
+      "name": "Cartoon",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Playful sounds streamed from Google's public sound library.",
+      "sounds": {
+        "intro": "https://actions.google.com/sounds/v1/cartoon/magic_chime.ogg",
+        "tap": "https://actions.google.com/sounds/v1/cartoon/pop.ogg",
+        "navigate": "https://actions.google.com/sounds/v1/foley/swoosh.ogg",
+        "volume": 0.4
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.layout.minimal",
+      "name": "Minimal Home",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Hero, Continue Watching, My List and your add-on rows. Nothing else.",
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "my_list",
+          "addon_rows"
+        ],
+        "strict": true,
+        "hide": [
+          "ads"
+        ],
+        "hideFeatures": [
+          "live_tv_chip"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.layout.binge",
+      "name": "Binge Mode",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "What you're watching first: Continue Watching, My List, then new episodes.",
+      "layout": {
+        "home": [
+          "continue_watching",
+          "my_list",
+          "new_releases",
+          "hero",
+          "*"
+        ],
+        "hide": [
+          "ads",
+          "upcoming"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.layout.addons-first",
+      "name": "Add-ons First",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Your installed add-on playlists lead the home page.",
+      "layout": {
+        "home": [
+          "hero",
+          "addon_rows",
+          "continue_watching",
+          "*"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.layout.clean",
+      "name": "Clean Home",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Keeps every TMDB row but drops ads, service shelves and the streaming-services strip.",
+      "layout": {
+        "hide": [
+          "ads",
+          "service_shelves",
+          "streaming_services"
+        ]
+      }
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.layout.cinemeta-starter",
+      "name": "Cinemeta Starter",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Installs Cinemeta and OpenSubtitles and puts Cinemeta's Popular rows near the top.",
+      "layout": {
+        "home": [
+          "hero",
+          "continue_watching",
+          "addon:com.linvo.cinemeta",
+          "*"
+        ]
+      },
+      "stremioAddons": [
+        "https://v3-cinemeta.strem.io/manifest.json",
+        "https://opensubtitles-v3.strem.io/manifest.json"
+      ]
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.bundle.public-domain",
+      "name": "Public Domain Cinema",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Installs the built-in Internet Archive films, torrents and captions plus the Blender open movies: thousands of free, legal films with no setup.",
+      "stremioAddons": [
+        "flixquest-local://archive-films/manifest.json",
+        "flixquest-local://archive-torrents/manifest.json",
+        "flixquest-local://archive-captions/manifest.json",
+        "flixquest-local://open-movies/manifest.json",
+        "flixquest-local://open-movies-torrents/manifest.json"
+      ]
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.bundle.subtitles",
+      "name": "Subtitles Pack",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Installs OpenSubtitles (free, no account), Archive & Open Movie captions and the official OpenSubtitles v3 add-on.",
+      "stremioAddons": [
+        "flixquest-local://opensubtitles-free/manifest.json",
+        "flixquest-local://archive-captions/manifest.json",
+        "https://opensubtitles-v3.strem.io/manifest.json"
+      ]
+    },
+    {
+      "flixquest": 1,
+      "id": "pro.flixquest.bundle.free-tv",
+      "name": "Free Live TV",
+      "version": "1.0.0",
+      "author": "AZonne",
+      "description": "Installs the built-in iptv-org and free-to-air TV add-ons.",
+      "stremioAddons": [
+        "flixquest-local://iptv-org/manifest.json",
+        "flixquest-local://free-tv/manifest.json"
+      ]
+    }
+  ]
+}

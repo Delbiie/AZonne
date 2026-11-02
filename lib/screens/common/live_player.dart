@@ -1,14 +1,18 @@
+import '../../desktop/player/desktop_adapters.dart';
+import '../../desktop/platform.dart';
 import 'dart:async';
-import '../../data/sync/library_scope.dart';
+import 'player/player_design.dart';
 import 'dart:convert';
 
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../design/design_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../constants/app_constants.dart';
 import '../../design/app_tokens.dart';
@@ -21,20 +25,10 @@ import '../../models/wellness.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../provider/wellness_provider.dart';
-import '../../services/adsterra_playback_ads_service.dart';
-import '../../widgets/ad_block_playback_guard.dart';
-import '../../services/analytics_service.dart';
-import '../../services/daddylive_service.dart';
-import '../../services/playback_wake_lock.dart';
+import '../../services/live_tv_service.dart';
 import '../../services/stream_intro_service.dart';
-import 'player/player_preroll_ad.dart';
 import 'player/player_sheet_ui.dart';
 import 'player/player_feedback_ui.dart';
-import 'player/stream_feedback_prompt.dart';
-import '../../services/stream_feedback_session.dart';
-import '../../services/stream_feedback_service.dart';
-import '../../services/automatic_stream_report.dart';
-import '../../services/streaming_dnd_service.dart';
 import 'player/player_watch_page.dart';
 import 'player/player_strings.dart';
 
@@ -44,14 +38,12 @@ class LivePlayer extends StatefulWidget {
     required this.colors,
     required this.autoFullScreen,
     required this.channelName,
-    required this.analytics,
     required this.analyticsSurface,
     required this.scraperApiUrl,
     this.headers = const <String, String>{},
     this.mediaType = 'hls',
     this.clearKey,
     this.variants = const <LiveStreamVariant>[],
-    this.streamDiscovery,
     this.streamIcon,
     this.channels = const <Channel>[],
     this.initialChannelId,
@@ -69,14 +61,12 @@ class LivePlayer extends StatefulWidget {
   final List<Color> colors;
   final bool autoFullScreen;
   final String channelName;
-  final AnalyticsService analytics;
   final String analyticsSurface;
   final String scraperApiUrl;
   final Map<String, String> headers;
   final String mediaType;
   final String? clearKey;
   final List<LiveStreamVariant> variants;
-  final LiveStreamDiscovery? streamDiscovery;
   final String? streamIcon;
 
   /// Channels available for in-player switching. When empty, the channel
@@ -89,7 +79,10 @@ class LivePlayer extends StatefulWidget {
   final bool useTvControls;
 
   @override
-  State<LivePlayer> createState() => _LivePlayerState();
+  State<LivePlayer> createState() =>
+      // The PC build swaps in the media_kit player state; fixed per build.
+      // ignore: no_logic_in_create_state
+      isDesktop ? desktopLivePlayerState() : _LivePlayerState();
 }
 
 class _LivePlayerState extends State<LivePlayer> {
@@ -110,24 +103,11 @@ class _LivePlayerState extends State<LivePlayer> {
   final BetterPlayerTvControlsController _tvControlsController =
       BetterPlayerTvControlsController();
   final StreamIntroService _introService = StreamIntroService();
-  late final PlayerPrerollAd _prerollAd =
-      PlayerPrerollAd(television: widget.useTvControls);
   late BetterPlayerControlsConfiguration betterPlayerControlsConfiguration;
   late BetterPlayerBufferingConfiguration betterPlayerBufferingConfiguration;
 
   final GlobalKey _betterPlayerKey = GlobalKey();
 
-  final _feedbackSession = StreamFeedbackSession();
-  final _automaticStreamReport = AutomaticStreamReport();
-  final _feedbackConnection = StreamFeedbackConnection();
-  bool _exitingPlayer = false;
-  bool _adBlockStopped = false;
-
-  /// Set by an explicit pause (the remote, or the app going to the
-  /// background) and cleared by play; the screen may sleep meanwhile.
-  bool _pausedByUser = false;
-  int _feedbackChannelSwitches = 0;
-  String? _initialFeedbackChannel;
   String? _currentChannelId;
   late String _currentChannelName;
   bool _isSwitching = false;
@@ -143,10 +123,6 @@ class _LivePlayerState extends State<LivePlayer> {
   late final WellnessPlaybackTracker _wellnessTracker;
   DateTime? _playingStartedAt;
   DateTime? _bufferingStartedAt;
-  int _watchedMs = 0;
-  int _bufferingMs = 0;
-  int _bufferCount = 0;
-  int _channelSwitchCount = 0;
   bool _hasInitialized = false;
   bool _wasPlayingBeforeBuffering = false;
   bool _automaticRecoveryRunning = false;
@@ -164,14 +140,11 @@ class _LivePlayerState extends State<LivePlayer> {
   late String _currentMediaType;
   String? _currentClearKey;
   late List<LiveStreamVariant> _streamVariants;
-  LiveStreamDiscovery? _streamDiscovery;
-  StreamSubscription<List<LiveStreamVariant>>? _discoverySubscription;
   final LiveStreamFailoverQueue _variantFailover = LiveStreamFailoverQueue();
   final ValueNotifier<_LivePlaybackFailure?> _playbackFailure =
       ValueNotifier<_LivePlaybackFailure?>(null);
   late final AppDependencyProvider _appDependencies;
   late final SettingsProvider _settings;
-  late final StreamingDndSession _streamingDnd;
   int? _occasionalEffectsSuppressionId;
   Orientation? _lastScreenOrientation;
   bool _landscapeFullscreenRequestPending = false;
@@ -179,12 +152,9 @@ class _LivePlayerState extends State<LivePlayer> {
   @override
   void initState() {
     super.initState();
-    _feedbackConnection.start();
     _appDependencies =
         Provider.of<AppDependencyProvider>(context, listen: false);
     _settings = Provider.of<SettingsProvider>(context, listen: false);
-    _streamingDnd =
-        StreamingDndSession(_settings, television: widget.useTvControls);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _occasionalEffectsSuppressionId != null) return;
       _occasionalEffectsSuppressionId =
@@ -196,11 +166,9 @@ class _LivePlayerState extends State<LivePlayer> {
     _wellnessTracker = WellnessPlaybackTracker(
       id: _sessionId,
       createdAt: _sessionStartedAt,
-      libraryGeneration: LibraryScope.generation,
     );
     _currentChannelId =
         widget.initialChannelId ?? widget.channels.firstOrNull?.id;
-    _initialFeedbackChannel = _currentChannelId;
     _currentChannelName = widget.channelName;
     _currentVideoUrl = widget.videoUrl;
     _currentVideoHeaders = Map<String, String>.of(widget.headers);
@@ -212,10 +180,10 @@ class _LivePlayerState extends State<LivePlayer> {
       currentUrl: _currentVideoUrl,
     );
 
-    // Playback owns the screen from the start, on both surfaces; see
-    // _syncWakeLock for when it lets go.
-    _playbackFailure.addListener(_syncWakeLock);
-    _syncWakeLock();
+    // Playback owns the screen for the whole session on both surfaces. Better
+    // Player only holds a wakelock inside its own fullscreen route, which TV
+    // and the inline portrait layout never enter.
+    unawaited(WakelockPlus.enable());
     betterPlayerBufferingConfiguration = liveBufferingConfiguration;
 
     betterPlayerControlsConfiguration =
@@ -227,10 +195,7 @@ class _LivePlayerState extends State<LivePlayer> {
       autoDetectFullscreenAspectRatio: !widget.useTvControls,
       looping: false,
       autoPlay: true,
-      // PlaybackWakeLock keeps the screen on for the whole session. Better
-      // Player's own hold covers only its fullscreen route and clears the flag
-      // on the way out, under whatever else still needs it.
-      allowedScreenSleep: true,
+      allowedScreenSleep: false,
       fit: BoxFit.contain,
       // Sampling video frames for glow is costly on TV GPUs.
       enableAmbientGlow: !widget.useTvControls,
@@ -263,7 +228,6 @@ class _LivePlayerState extends State<LivePlayer> {
     );
 
     _betterPlayerController = BetterPlayerController(betterPlayerConfiguration);
-    _adoptStreamDiscovery(widget.streamDiscovery);
     _settings.addListener(_syncAmbientGlowSetting);
     _syncAmbientGlowSetting();
     _betterPlayerController.addEventsListener(_onPlayerEvent);
@@ -273,32 +237,18 @@ class _LivePlayerState extends State<LivePlayer> {
         const Duration(seconds: 2), (_) => _checkPlaybackProgress());
   }
 
-  /// Keeps the screen on while live playback is expected: playing, buffering,
-  /// or reconnecting. A pause, a stream that gave up reconnecting, or the
-  /// ad-block stop lets the TV's screen saver and sleep take over again, as
-  /// Fire TV requires.
-  void _syncWakeLock() {
-    final failure = _playbackFailure.value;
-    final terminalFailure = failure != null && !failure.retrying;
-    PlaybackWakeLock.instance.set(
-      this,
-      wanted: !_pausedByUser && !terminalFailure && !_adBlockStopped,
-    );
-  }
-
   void _checkPlaybackProgress() {
-    if (!mounted || _adBlockStopped) return;
-    if (!widget.useTvControls) {
-      AdsterraPlaybackAdsService.instance.notePlayerWatch(
-          context, Duration(milliseconds: _wellnessTracker.watchedMs()));
-    }
+    if (!mounted) return;
     final value = _betterPlayerController.videoPlayerController?.value;
+    // Offline, the player waits for the connection by itself; a stall then
+    // says nothing about the stream.
     if (_isSwitching ||
         _recoveryStartedAt != null ||
         _playbackFailure.value != null ||
         value == null ||
         !value.initialized ||
-        value.hasError) {
+        value.hasError ||
+        !value.isNetworkAvailable) {
       _watchdog.reset();
       return;
     }
@@ -337,8 +287,6 @@ class _LivePlayerState extends State<LivePlayer> {
       }
     } catch (error) {
       if (!_isActiveSourceOperation(operation)) return;
-      _feedbackSession.recordFailure();
-      _trackPlayerEvent('setup_error', error: error.toString());
       _beginPlaybackRecovery(error);
     }
   }
@@ -356,24 +304,13 @@ class _LivePlayerState extends State<LivePlayer> {
     BetterPlayerDataSource dataSource,
     int operation,
   ) async {
-    final adFuture = _prerollAd.load(_appDependencies.vastPreroll,
-        cancelled: () => !_isActiveSourceOperation(operation));
     StreamIntroConfig intro = const StreamIntroConfig.disabled();
     try {
       intro = await _introService.fetch(widget.scraperApiUrl);
     } catch (error) {
       debugPrint('[LivePlayer] Branded intro unavailable: $error');
     }
-    final preroll = await adFuture;
     if (!_isActiveSourceOperation(operation)) return false;
-    if (preroll != null) {
-      _prerollAd.start(preroll, _betterPlayerController);
-      return _setupDataSourceForOperation(
-        operation,
-        dataSource,
-        preRollDataSource: PlayerPrerollAd.dataSource(preroll.media),
-      );
-    }
     return _setupDataSourceForOperation(
       operation,
       dataSource,
@@ -417,7 +354,8 @@ class _LivePlayerState extends State<LivePlayer> {
       enablePip: !widget.useTvControls,
       enableCast: !widget.useTvControls && widget.enableCast,
       backgroundColor: Colors.black,
-      controlBarColor: Colors.black.withValues(alpha: 0.48),
+      controlBarColor: designControlBar(),
+      controlsStyle: designControlsStyle(),
       progressBarBackgroundColor: Colors.white24,
       muteIcon: PhosphorIcons.speakerSimpleSlash(),
       unMuteIcon: PhosphorIcons.speakerHigh(),
@@ -440,9 +378,6 @@ class _LivePlayerState extends State<LivePlayer> {
                 onExit: _exitPlayer,
               )
           : null,
-      // The video ad's own controls replace the player's while it plays.
-      preRollOverlayBuilder: (context, _) =>
-          _prerollAd.overlay(context, onExit: _exitPlayer),
       // White controls; the accent belongs to the timeline, which a live
       // stream does not have.
       loadingColor: Colors.white,
@@ -451,7 +386,7 @@ class _LivePlayerState extends State<LivePlayer> {
           Duration(seconds: seekDuration).inMilliseconds,
       forwardSkipTimeInMilliseconds:
           Duration(seconds: seekDuration).inMilliseconds,
-      progressBarPlayedColor: widget.colors.first,
+      progressBarPlayedColor: designPlayerAccent(widget.colors.first),
       progressBarBufferedColor: Colors.white38,
       skipForwardIcon: PhosphorIcons.arrowClockwise(),
       skipBackIcon: PhosphorIcons.arrowCounterClockwise(),
@@ -474,7 +409,7 @@ class _LivePlayerState extends State<LivePlayer> {
                 ),
               if (canSwitchVariants)
                 BetterPlayerOverflowMenuItem(
-                  PhosphorIcons.hardDrives(),
+                  PhosphorIcons.gauge(),
                   tr('player_backup_streams'),
                   _showStreamVariantSwitcher,
                 ),
@@ -483,7 +418,7 @@ class _LivePlayerState extends State<LivePlayer> {
           ? <BetterPlayerOverflowMenuItem>[
               if (canSwitchVariants)
                 BetterPlayerOverflowMenuItem(
-                  PhosphorIcons.hardDrives(),
+                  PhosphorIcons.gauge(),
                   tr('player_backup_streams'),
                   _showStreamVariantSwitcher,
                 ),
@@ -504,58 +439,6 @@ class _LivePlayerState extends State<LivePlayer> {
       widget.channels.length > 1;
 
   bool get canSwitchVariants => _streamVariants.length > 1;
-
-  void _adoptStreamDiscovery(LiveStreamDiscovery? discovery) {
-    if (identical(_streamDiscovery, discovery)) return;
-    _streamDiscovery?.dispose();
-    final subscription = _discoverySubscription;
-    if (subscription != null) unawaited(subscription.cancel());
-    _streamDiscovery = discovery;
-    _discoverySubscription = discovery?.updates.listen((_) {
-      _updateDiscoveredVariants(discovery);
-    });
-  }
-
-  void _updateDiscoveredVariants(LiveStreamDiscovery discovery) {
-    if (!mounted ||
-        _adBlockStopped ||
-        !identical(_streamDiscovery, discovery)) {
-      return;
-    }
-    setState(() => _streamVariants = discovery.variants);
-    _variantFailover.add(_streamVariants);
-    betterPlayerControlsConfiguration =
-        _buildControlsConfiguration(_currentChannelName);
-    _betterPlayerController.setBetterPlayerControlsConfiguration(
-      betterPlayerControlsConfiguration,
-    );
-  }
-
-  void _adoptResolvedStream(DaddyLiveStream stream) {
-    setState(() => _streamVariants = List.of(stream.variants));
-    _variantFailover.replace(_streamVariants, currentUrl: stream.url);
-    _adoptStreamDiscovery(stream.discovery);
-    betterPlayerControlsConfiguration =
-        _buildControlsConfiguration(_currentChannelName);
-    _betterPlayerController.setBetterPlayerControlsConfiguration(
-      betterPlayerControlsConfiguration,
-    );
-  }
-
-  Future<LiveStreamVariant?> _nextBackup(int operation) async {
-    var backup = _variantFailover.next();
-    final discovery = _streamDiscovery;
-    while (backup == null && discovery?.hasNext == true) {
-      await discovery!.resolveNext().timeout(_sourceResolveTimeout);
-      if (!_isActiveSourceOperation(operation) ||
-          !identical(discovery, _streamDiscovery)) {
-        return null;
-      }
-      _updateDiscoveredVariants(discovery);
-      backup = _variantFailover.next();
-    }
-    return backup;
-  }
 
   BetterPlayerDataSource _buildDataSource(
     String url,
@@ -607,24 +490,19 @@ class _LivePlayerState extends State<LivePlayer> {
     final failure = _playbackFailure.value;
     if (failure?.retrying == true || !mounted) return;
     _cancelPlaybackRecovery();
-    _adoptStreamDiscovery(null);
     final operation = _beginSourceOperation();
     _playbackFailure.value = _LivePlaybackFailure(
       message: failure?.message ?? tr('player_channel_temporarily_unavailable'),
       retrying: true,
     );
     _betterPlayerController.setControlsEnabled(true);
-    _trackPlayerEvent('retry');
     try {
       final service = widget.service;
       final channelId = _currentChannelId;
       final stream = service != null && channelId != null
           ? await service.getStream(channelId).timeout(_sourceResolveTimeout)
           : null;
-      if (!_isActiveSourceOperation(operation)) {
-        stream?.discovery?.dispose();
-        return;
-      }
+      if (!_isActiveSourceOperation(operation)) return;
       final url = stream?.url ?? _currentVideoUrl;
       final headers = stream?.headers ?? _currentVideoHeaders;
       final mediaType = stream?.mediaType ?? _currentMediaType;
@@ -632,7 +510,6 @@ class _LivePlayerState extends State<LivePlayer> {
       if (url.trim().isEmpty) {
         throw StateError(tr('player_no_playable_stream'));
       }
-      if (stream != null) _adoptResolvedStream(stream);
       if (_recoveryStartedAt == null) {
         _beginPlaybackRecovery(tr('player_waiting_for_live'));
       }
@@ -652,13 +529,21 @@ class _LivePlayerState extends State<LivePlayer> {
       _currentVideoHeaders = Map<String, String>.of(headers);
       _currentMediaType = mediaType;
       _currentClearKey = clearKey;
+      if (stream != null) {
+        _streamVariants = List<LiveStreamVariant>.of(stream.variants);
+        _variantFailover.replace(
+          _streamVariants,
+          currentUrl: url,
+        );
+        _betterPlayerController.setBetterPlayerControlsConfiguration(
+          _buildControlsConfiguration(_currentChannelName),
+        );
+      }
       if (_betterPlayerController.isPlaying() != true) {
         await _betterPlayerController.play();
       }
-      _trackPlayerEvent('retry_success');
     } catch (error) {
       if (!_isActiveSourceOperation(operation)) return;
-      _trackPlayerEvent('retry_error', error: error.toString());
       _beginPlaybackRecovery(error);
     }
   }
@@ -676,7 +561,6 @@ class _LivePlayerState extends State<LivePlayer> {
         _recoveryWindow,
         () => _showTerminalPlaybackError(generation),
       );
-      _trackPlayerEvent('reconnecting', error: error.toString());
     }
     // Recover transient failures with an unobtrusive loading indicator. Reserve
     // the error prompt for when the automatic recovery window is exhausted.
@@ -723,17 +607,18 @@ class _LivePlayerState extends State<LivePlayer> {
       _scheduleAutomaticRecovery();
       return;
     }
+    if (!_isNetworkAvailable) {
+      // A replacement source would fail the same way. Check again later
+      // without spending an attempt.
+      _scheduleAutomaticRecovery();
+      return;
+    }
     _automaticRecoveryRunning = true;
     final generation = _recoveryGeneration;
     final operation = _beginSourceOperation();
-    final attempt = ++_automaticRecoveryAttempt;
-    _trackPlayerEvent('auto_retry_$attempt');
+    ++_automaticRecoveryAttempt;
     try {
-      final backup = await _nextBackup(operation);
-      if (!_isActiveRecovery(generation) ||
-          !_isActiveSourceOperation(operation)) {
-        return;
-      }
+      final backup = _variantFailover.next();
       final service = widget.service;
       final channelId = _currentChannelId;
       if (backup != null) {
@@ -761,17 +646,13 @@ class _LivePlayerState extends State<LivePlayer> {
             namedArgs: {'name': backup.title ?? tr('player_stream')},
           ),
         );
-        _trackPlayerEvent('auto_failover');
       } else if (service != null && channelId != null) {
-        _adoptStreamDiscovery(null);
         final stream =
             await service.getStream(channelId).timeout(_sourceResolveTimeout);
         if (!_isActiveRecovery(generation) ||
             !_isActiveSourceOperation(operation)) {
-          stream.discovery?.dispose();
           return;
         }
-        _adoptResolvedStream(stream);
         final didSetup = await _setupDataSourceForOperation(
           operation,
           _buildDataSource(
@@ -790,6 +671,14 @@ class _LivePlayerState extends State<LivePlayer> {
         _currentVideoHeaders = Map<String, String>.of(stream.headers);
         _currentMediaType = stream.mediaType;
         _currentClearKey = stream.clearKey;
+        _streamVariants = List<LiveStreamVariant>.of(stream.variants);
+        _variantFailover.replace(
+          _streamVariants,
+          currentUrl: stream.url,
+        );
+        _betterPlayerController.setBetterPlayerControlsConfiguration(
+          _buildControlsConfiguration(_currentChannelName),
+        );
       } else {
         final didSetup = await _setupDataSourceForOperation(
           operation,
@@ -813,7 +702,6 @@ class _LivePlayerState extends State<LivePlayer> {
       if (_isActiveRecovery(generation) &&
           _isActiveSourceOperation(operation)) {
         _lastPlaybackError = error;
-        _trackPlayerEvent('auto_retry_error', error: error.toString());
       }
     } finally {
       _automaticRecoveryRunning = false;
@@ -834,7 +722,7 @@ class _LivePlayerState extends State<LivePlayer> {
   }
 
   bool _isActiveSourceOperation(int generation) =>
-      mounted && !_adBlockStopped && generation == _sourceOperationGeneration;
+      mounted && generation == _sourceOperationGeneration;
 
   Future<bool> _setupDataSourceForOperation(
     int operation,
@@ -843,8 +731,6 @@ class _LivePlayerState extends State<LivePlayer> {
   }) async {
     if (!_isActiveSourceOperation(operation)) return false;
     _pendingSourceUrl = dataSource.url;
-    // A switch or reconnect replaces the sequence, ad included.
-    if (preRollDataSource == null) _prerollAd.finish('closed');
     if (preRollDataSource != null) {
       await _betterPlayerController
           .setupDataSourceWithPreRoll(
@@ -886,16 +772,25 @@ class _LivePlayerState extends State<LivePlayer> {
   }
 
   void _finishPlaybackRecovery() {
-    if (_recoveryStartedAt != null) {
-      _trackPlayerEvent('reconnected');
-    }
     _cancelPlaybackRecovery();
     _playbackFailure.value = null;
     _betterPlayerController.setControlsEnabled(true);
   }
 
+  bool get _isNetworkAvailable =>
+      _betterPlayerController.videoPlayerController?.value.isNetworkAvailable ??
+      true;
+
   void _showTerminalPlaybackError(int generation) {
     if (!_isActiveRecovery(generation)) return;
+    if (!_isNetworkAvailable) {
+      // No connection is not a broken channel: keep waiting for it.
+      _recoveryDeadlineTimer = Timer(
+        const Duration(seconds: 30),
+        () => _showTerminalPlaybackError(generation),
+      );
+      return;
+    }
     final error = _lastPlaybackError ?? tr('player_did_not_recover');
     _sourceOperationGeneration++;
     _cancelPlaybackRecovery();
@@ -903,7 +798,6 @@ class _LivePlayerState extends State<LivePlayer> {
       message: friendlyLiveTvError(error),
     );
     _betterPlayerController.setControlsEnabled(false);
-    _trackPlayerEvent('reconnect_exhausted', error: error.toString());
   }
 
   void _cancelPlaybackRecovery() {
@@ -922,26 +816,7 @@ class _LivePlayerState extends State<LivePlayer> {
   }
 
   void _onPlayerEvent(BetterPlayerEvent event) {
-    if (_adBlockStopped) return;
-    if (_betterPlayerController.isPreRollActive ||
-        event.betterPlayerEventType == BetterPlayerEventType.preRollEnded ||
-        _isRelevantPlayerEvent(event)) {
-      final value = _betterPlayerController.videoPlayerController?.value;
-      _feedbackSession.onEvent(
-        event,
-        isAd: _betterPlayerController.isPreRollActive,
-        isPlaying: value?.isPlaying ?? false,
-        isBuffering: value?.isBuffering ?? false,
-        totalBytes: _betterPlayerController.networkBytesTransferred,
-      );
-    }
-    // The ad's tracking must end however the sequence reports it.
     if (event.betterPlayerEventType == BetterPlayerEventType.preRollEnded) {
-      _prerollAd.finish(
-        event.parameters?[BetterPlayerController.preRollEndReasonParameter]
-                as String? ??
-            'completed',
-      );
       return;
     }
     if (!_isRelevantPlayerEvent(event)) return;
@@ -949,61 +824,33 @@ class _LivePlayerState extends State<LivePlayer> {
       case BetterPlayerEventType.initialized:
         if (!_hasInitialized) {
           _hasInitialized = true;
-          _trackPlayerEvent(
-            'initialized',
-            startupMs: _sessionElapsedMs,
-          );
         }
         break;
       case BetterPlayerEventType.play:
-        if (_betterPlayerController.isPreRollActive) _prerollAd.onPlay();
         _startWatchClock();
         _wellnessTracker.play();
-        _trackPlayerEvent('play');
-        _pausedByUser = false;
-        _syncWakeLock();
         break;
       case BetterPlayerEventType.pause:
-        if (_betterPlayerController.isPreRollActive) _prerollAd.onPause();
         _wasPlayingBeforeBuffering = false;
         _stopWatchClock();
         _wellnessTracker.pause();
-        _trackPlayerEvent('pause');
-        _pausedByUser = true;
-        _syncWakeLock();
         break;
       case BetterPlayerEventType.bufferingStart:
         _wasPlayingBeforeBuffering = _playingStartedAt != null;
         _stopWatchClock();
         _wellnessTracker.pause();
         _bufferingStartedAt ??= DateTime.now();
-        _bufferCount++;
-        _trackPlayerEvent('buffering_started');
         break;
       case BetterPlayerEventType.bufferingEnd:
-        final startedAt = _bufferingStartedAt;
-        final durationMs = startedAt == null
-            ? 0
-            : DateTime.now().difference(startedAt).inMilliseconds;
-        _bufferingMs += durationMs;
         _bufferingStartedAt = null;
         if (_wasPlayingBeforeBuffering) _startWatchClock();
         if (_wasPlayingBeforeBuffering) _wellnessTracker.play();
         _wasPlayingBeforeBuffering = false;
-        _trackPlayerEvent('buffering_ended', bufferingMs: durationMs);
         break;
       case BetterPlayerEventType.progress:
         final operation = _pendingRecoveryOperation;
         final position = event.parameters?['progress'];
         final value = _betterPlayerController.videoPlayerController?.value;
-        if (!_isSwitching && position is Duration) {
-          _streamDiscovery?.observePlayback(
-            position: position,
-            isPlaying: value?.isPlaying == true && value?.hasError == false,
-            isBuffering: value?.isBuffering != false,
-            isAd: _betterPlayerController.isPreRollActive,
-          );
-        }
         if (_recoveryStartedAt != null &&
             (operation == null || _isActiveSourceOperation(operation)) &&
             value?.isPlaying == true &&
@@ -1023,24 +870,21 @@ class _LivePlayerState extends State<LivePlayer> {
         final error = event.parameters?['exception']?.toString() ??
             event.parameters?.toString() ??
             'Unknown player error';
-        _trackPlayerEvent('error', error: error);
         _beginPlaybackRecovery(error);
         break;
       case BetterPlayerEventType.finished:
         _beginPlaybackRecovery(tr('player_live_stopped'));
         break;
-      case BetterPlayerEventType.openFullscreen:
-        _trackPlayerEvent('fullscreen_opened');
-        break;
       case BetterPlayerEventType.hideFullscreen:
-        _trackPlayerEvent('fullscreen_closed');
+        // Leaving Better Player's fullscreen route unconditionally clears the
+        // screen-on flag. Re-asserting on the next frame lands after that
+        // cleanup and restores the player-lifetime hold.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(WakelockPlus.enable());
+        });
         break;
       case BetterPlayerEventType.pipStart:
-        _trackPlayerEvent('pip_started');
         if (mounted) closePlayerPopups(context);
-        break;
-      case BetterPlayerEventType.pipStop:
-        _trackPlayerEvent('pip_stopped');
         break;
       default:
         break;
@@ -1060,30 +904,7 @@ class _LivePlayerState extends State<LivePlayer> {
   void _startWatchClock() => _playingStartedAt ??= DateTime.now();
 
   void _stopWatchClock() {
-    final startedAt = _playingStartedAt;
-    if (startedAt == null) return;
-    _watchedMs += DateTime.now().difference(startedAt).inMilliseconds;
     _playingStartedAt = null;
-  }
-
-  void _trackPlayerEvent(
-    String event, {
-    int? startupMs,
-    int? bufferingMs,
-    String? error,
-  }) {
-    widget.analytics.trackLiveTVPlayerEvent(
-      surface: widget.analyticsSurface,
-      sessionId: _sessionId,
-      channelId: _currentChannelId ?? 'unknown',
-      channelName: _currentChannelName,
-      event: event,
-      sessionElapsedMs: _sessionElapsedMs,
-      startupMs: startupMs,
-      bufferingMs: bufferingMs,
-      bufferCount: _bufferCount,
-      error: error,
-    );
   }
 
   Future<void> _persistWellnessSession() async {
@@ -1118,11 +939,6 @@ class _LivePlayerState extends State<LivePlayer> {
   }
 
   Future<void> _showChannelSwitcher() async {
-    widget.analytics.trackLiveTVInteraction(
-      surface: widget.analyticsSurface,
-      action: 'channel_switcher_opened',
-      resultCount: widget.channels.length,
-    );
     final selected = await showPlayerSheet<Channel>(
       context: context,
       builder: (context) => _ChannelSwitcherSheet(
@@ -1131,10 +947,6 @@ class _LivePlayerState extends State<LivePlayer> {
       ),
     );
     if (selected == null) {
-      widget.analytics.trackLiveTVInteraction(
-        surface: widget.analyticsSurface,
-        action: 'channel_switcher_dismissed',
-      );
       return;
     }
     await _switchChannel(selected);
@@ -1143,51 +955,43 @@ class _LivePlayerState extends State<LivePlayer> {
   Future<void> _showStreamVariantSwitcher() async {
     final selected = await showPlayerSheet<LiveStreamVariant>(
       context: context,
-      builder: (sheetContext) => StreamBuilder<List<LiveStreamVariant>>(
-        stream: _streamDiscovery?.updates,
-        initialData: _streamVariants,
-        builder: (context, snapshot) {
-          final variants = snapshot.data ?? _streamVariants;
-          return DraggableScrollableSheet(
-            initialChildSize: .62,
-            minChildSize: .4,
-            maxChildSize: .92,
-            expand: false,
-            snap: true,
-            builder: (context, scrollController) => PlayerSheetScaffold(
-              title: tr('player_backup_streams'),
-              subtitle: tr(
-                'player_stream_count',
-                namedArgs: {'count': '${variants.length}'},
-              ),
-              actions: [
-                PlayerSheetAction(
-                  icon: PhosphorIcons.x(),
-                  tooltip: tr('close'),
-                  onPressed: () => Navigator.pop(sheetContext),
-                ),
-              ],
-              child: ListView.separated(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                itemCount: variants.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 4),
-                itemBuilder: (context, index) {
-                  final variant = variants[index];
-                  final current = variant.url == _currentVideoUrl;
-                  return PlayerChoiceCard(
-                    title:
-                        variant.title ?? '${tr('player_stream')} ${index + 1}',
-                    subtitle: variant.mediaType.toUpperCase(),
-                    selected: current,
-                    kicker: current ? tr('player_now_playing') : null,
-                    onTap: () => Navigator.pop(sheetContext, variant),
-                  );
-                },
-              ),
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .62,
+        minChildSize: .4,
+        maxChildSize: .92,
+        expand: false,
+        snap: true,
+        builder: (context, scrollController) => PlayerSheetScaffold(
+          title: tr('player_backup_streams'),
+          subtitle: tr(
+            'player_stream_count',
+            namedArgs: {'count': '${_streamVariants.length}'},
+          ),
+          actions: [
+            PlayerSheetAction(
+              icon: PhosphorIcons.x(),
+              tooltip: tr('close'),
+              onPressed: () => Navigator.pop(sheetContext),
             ),
-          );
-        },
+          ],
+          child: ListView.separated(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            itemCount: _streamVariants.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 4),
+            itemBuilder: (context, index) {
+              final variant = _streamVariants[index];
+              final current = variant.url == _currentVideoUrl;
+              return PlayerChoiceCard(
+                title: variant.title ?? '${tr('player_stream')} ${index + 1}',
+                subtitle: variant.mediaType.toUpperCase(),
+                selected: current,
+                kicker: current ? tr('player_now_playing') : null,
+                onTap: () => Navigator.pop(sheetContext, variant),
+              );
+            },
+          ),
+        ),
       ),
     );
     if (selected == null) return;
@@ -1216,7 +1020,6 @@ class _LivePlayerState extends State<LivePlayer> {
       _variantFailover.select(variant);
       _showBanner(variant.title ?? tr('player_stream'));
     } catch (error) {
-      _trackPlayerEvent('quality_switch_error', error: error.toString());
       _beginPlaybackRecovery(error);
     } finally {
       if (mounted) setState(() => _isSwitching = false);
@@ -1228,8 +1031,6 @@ class _LivePlayerState extends State<LivePlayer> {
     if (_isSwitching || service == null || channel.id == _currentChannelId) {
       return;
     }
-    _feedbackChannelSwitches++;
-    _adoptStreamDiscovery(null);
     _cancelPlaybackRecovery();
     final operation = _beginSourceOperation();
     final hadPlaybackFailure = _playbackFailure.value != null;
@@ -1256,20 +1057,10 @@ class _LivePlayerState extends State<LivePlayer> {
         namedArgs: {'name': channel.name},
       ),
     );
-    final stopwatch = Stopwatch()..start();
-    widget.analytics.trackLiveTVInteraction(
-      surface: widget.analyticsSurface,
-      action: 'channel_switch_requested',
-      value: 'player',
-    );
     try {
       final stream =
           await service.getStream(channel.id).timeout(_sourceResolveTimeout);
-      if (!_isActiveSourceOperation(operation)) {
-        stream.discovery?.dispose();
-        return;
-      }
-      _adoptResolvedStream(stream);
+      if (!_isActiveSourceOperation(operation)) return;
       if (hadPlaybackFailure) {
         _beginPlaybackRecovery(tr('player_waiting_for_live'));
       }
@@ -1287,35 +1078,21 @@ class _LivePlayerState extends State<LivePlayer> {
       _currentVideoHeaders = Map<String, String>.of(stream.headers);
       _currentMediaType = stream.mediaType;
       _currentClearKey = stream.clearKey;
+      _streamVariants = List<LiveStreamVariant>.of(stream.variants);
+      _variantFailover.replace(
+        _streamVariants,
+        currentUrl: stream.url,
+      );
+      _betterPlayerController.setBetterPlayerControlsConfiguration(
+        _buildControlsConfiguration(_currentChannelName),
+      );
       setState(() {
         _isSwitching = false;
       });
-      _channelSwitchCount++;
-      widget.analytics.trackLiveTVChannelView(
-        channelName: channel.name,
-        streamId: channel.id,
-      );
-      widget.analytics.trackLiveTVStreamResolution(
-        surface: widget.analyticsSurface,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'success',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: 'player_switcher',
-      );
       widget.onChannelSwitch?.call(channel);
       _showBanner(channel.name);
     } catch (error) {
       if (!_isActiveSourceOperation(operation)) return;
-      widget.analytics.trackLiveTVStreamResolution(
-        surface: widget.analyticsSurface,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'error',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: 'player_switcher',
-        error: error.toString(),
-      );
       if (!mounted) return;
       setState(() => _isSwitching = false);
       _beginPlaybackRecovery(tr('player_switch_channel_failed'));
@@ -1336,10 +1113,6 @@ class _LivePlayerState extends State<LivePlayer> {
 
   @override
   void dispose() {
-    _adoptStreamDiscovery(null);
-    _streamingDnd.dispose();
-    _sendAutomaticStreamReport();
-    _feedbackConnection.dispose();
     _settings.removeListener(_syncAmbientGlowSetting);
     _sourceOperationGeneration++;
     final suppressionId = _occasionalEffectsSuppressionId;
@@ -1355,30 +1128,12 @@ class _LivePlayerState extends State<LivePlayer> {
     _watchdogTimer?.cancel();
     _watchdogClock.stop();
     _cancelPlaybackRecovery();
-    _playbackFailure.removeListener(_syncWakeLock);
-    PlaybackWakeLock.instance.release(this);
+    unawaited(WakelockPlus.disable());
     _betterPlayerController.removeEventsListener(_onPlayerEvent);
     _playbackFailure.dispose();
     _stopWatchClock();
     _wellnessTracker.pause();
-    final bufferingStartedAt = _bufferingStartedAt;
-    if (bufferingStartedAt != null) {
-      _bufferingMs +=
-          DateTime.now().difference(bufferingStartedAt).inMilliseconds;
-    }
-    widget.analytics.trackLiveTVSessionEnded(
-      surface: widget.analyticsSurface,
-      sessionId: _sessionId,
-      channelId: _currentChannelId ?? 'unknown',
-      channelName: _currentChannelName,
-      durationMs: _sessionElapsedMs,
-      watchedMs: _watchedMs,
-      bufferingMs: _bufferingMs,
-      bufferCount: _bufferCount,
-      channelSwitchCount: _channelSwitchCount,
-    );
     unawaited(_persistWellnessSession());
-    _prerollAd.dispose();
     _betterPlayerController.dispose();
     _introService.close();
     SystemChrome.setPreferredOrientations([
@@ -1390,27 +1145,8 @@ class _LivePlayerState extends State<LivePlayer> {
     super.dispose();
   }
 
-  void _stopForAdBlocker() {
-    if (_adBlockStopped) return;
-    _adBlockStopped = true;
-    _syncWakeLock();
-    _adoptStreamDiscovery(null);
-    _exitingPlayer = true;
-    _sourceOperationGeneration++;
-    _watchdogTimer?.cancel();
-    _cancelPlaybackRecovery();
-    _prerollAd.dispose();
-    _betterPlayerController.dispose(forceDispose: true);
-  }
-
   @override
-  Widget build(BuildContext context) => AdBlockPlaybackGuard(
-        stopPlayback: _stopForAdBlocker,
-        television: widget.useTvControls,
-        child: _buildPlayback(context),
-      );
-
-  Widget _buildPlayback(BuildContext context) {
+  Widget build(BuildContext context) {
     _handleScreenOrientation(context);
     if (_isPortraitInlineLayout(context)) {
       return PopScope(
@@ -1594,7 +1330,7 @@ class _LivePlayerState extends State<LivePlayer> {
             actions: <WatchAction>[
               if (canSwitchVariants)
                 WatchAction(
-                  icon: PhosphorIcons.hardDrives(),
+                  icon: PhosphorIcons.gauge(),
                   label: tr('player_backup_streams'),
                   onTap: () => unawaited(_showStreamVariantSwitcher()),
                 ),
@@ -1625,62 +1361,7 @@ class _LivePlayerState extends State<LivePlayer> {
     return null;
   }
 
-  StreamFeedbackContext get _streamFeedbackContext {
-    final value = _betterPlayerController.videoPlayerController?.value;
-    return StreamFeedbackContext(
-      mediaType: 'live_tv',
-      surface: widget.useTvControls ? 'tv' : 'mobile',
-      channelId: _currentChannelId,
-      initialChannelId: _initialFeedbackChannel,
-      provider: 'dlhd',
-      initialProvider: 'dlhd',
-      sourceSwitches: _feedbackChannelSwitches,
-      videoHeight: value?.size?.height.round(),
-      connectionType: _feedbackConnection.type,
-      networkChanges: _feedbackConnection.changes,
-    );
-  }
-
-  void _sendAutomaticStreamReport() {
-    if (!_automaticStreamReport.shouldReport) return;
-    unawaited(_automaticStreamReport.send(
-      measurement: _feedbackSession.freeze(),
-      context: _streamFeedbackContext,
-      endReason: 'route_disposed',
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: _flushNetworkUsage,
-    ));
-  }
-
   void _exitPlayer() {
-    if (_exitingPlayer) return;
-    _exitingPlayer = true;
-    _adoptStreamDiscovery(null);
-    final measurement = _feedbackSession.freeze();
-    final reportContext = _streamFeedbackContext;
-    final metadata = reportContext.parameters;
-    final networkBytes = _flushNetworkUsage();
-    unawaited(_automaticStreamReport.send(
-      measurement: measurement,
-      context: reportContext,
-      endReason: 'user_exit',
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: () => networkBytes,
-    ));
-    final parameters = networkBytes.then((bytes) => <String, Object>{
-          ...metadata,
-          ...measurement.parameters(totalBytes: bytes),
-        });
-    final watched = Duration(milliseconds: _wellnessTracker.watchedMs());
-    scheduleStreamFeedbackAfterExit(
-      context,
-      measurement: measurement,
-      parameters: parameters,
-      beforePrompt: widget.useTvControls
-          ? null
-          : (context) => AdsterraPlaybackAdsService.instance
-              .playerExit(context, watched: watched),
-    );
     Navigator.of(context).pop();
   }
 }

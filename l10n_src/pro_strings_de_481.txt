@@ -1,0 +1,105 @@
+# 4.8.1 (PC): file types, AI identification, window, renaming.
+en: Test file
+de: Datei testen
+en: Testing the file…
+de: Datei wird getestet …
+en: The file plays and frames can be read.
+de: Die Datei läuft und Einzelbilder lassen sich lesen.
+en: The file plays, but no frame could be read for recognition.
+de: Die Datei läuft, aber für die Erkennung ließ sich kein Einzelbild lesen.
+en: The player could not open this file.
+de: Der Player konnte diese Datei nicht öffnen.
+en: Report copied
+de: Bericht kopiert
+en: Copy report
+de: Bericht kopieren
+en: Choose a model
+de: Modell auswählen
+en: Choose from the provider's models
+de: Aus den Modellen des Anbieters wählen
+en: Could not load the models
+de: Modelle konnten nicht geladen werden
+en: Loading models…
+de: Modelle werden geladen …
+en: The provider listed no models
+de: Der Anbieter hat keine Modelle aufgelistet
+en: Recognise with AI
+de: Mit KI erkennen
+en: Recognise {0} unmatched or unsure files with AI
+de: {0} nicht erkannte oder unsichere Dateien mit KI erkennen
+en: AI settings
+de: KI-Einstellungen
+en: Best guess: {0} ({1} %)
+de: Beste Vermutung: {0} ({1} %)
+en: Dismiss
+de: Ausblenden
+en: Files without a match wait; recognition goes on without AI.
+de: Dateien ohne Treffer warten; die Erkennung läuft ohne KI weiter.
+en: Frame {0}/{1} – AI is checking…
+de: Bild {0}/{1} – KI prüft …
+en: Frame {0}/{1} – AI is finding the episode…
+de: Bild {0}/{1} – KI sucht die Folge …
+en: Open help
+de: Hilfe öffnen
+en: Reading the file…
+de: Datei wird gelesen …
+en: Searching TMDB…
+de: TMDB wird durchsucht …
+en: The AI sign-in or key was refused. Sign in again or check the key.
+de: Die KI-Anmeldung oder der Schlüssel wurde abgelehnt. Melde dich erneut an oder prüfe den Schlüssel.
+en: This account cannot use the AI (no eligible subscription).
+de: Dieses Konto kann die KI nicht nutzen (kein berechtigtes Abo).
+en: The AI model was not found. Pick a model from the list in the AI settings.
+de: Das KI-Modell wurde nicht gefunden. Wähle in den KI-Einstellungen ein Modell aus der Liste.
+en: The AI is rate limited. Try again in a few minutes.
+de: Die KI drosselt Anfragen. Versuche es in ein paar Minuten erneut.
+en: The AI usage limit is reached.
+de: Das KI-Nutzungslimit ist erreicht.
+en: The AI model does not accept images or this request.
+de: Das KI-Modell akzeptiert keine Bilder oder diese Anfrage nicht.
+en: The AI service is unavailable right now.
+de: Der KI-Dienst ist gerade nicht erreichbar.
+en: The AI request failed.
+de: Die KI-Anfrage ist fehlgeschlagen.
+en: Names and metadata
+de: Namen und Metadaten
+en: Rename files automatically
+de: Dateien automatisch umbenennen
+en: After a file is identified (automatically or by you). Never overwrites; undo is possible.
+de: Sobald eine Datei erkannt ist (automatisch oder von dir). Überschreibt nie etwas; Rückgängig ist möglich.
+en: Sort into "Movies" and "Series" folders
+de: In Ordner „Movies“ und „Series“ einsortieren
+en: Example
+de: Beispiel
+en: Write .nfo for Kodi / Jellyfin
+de: .nfo für Kodi / Jellyfin schreiben
+en: TMDB and IMDb ids, title, year, plot; an existing .nfo of another program stays untouched.
+de: TMDB- und IMDb-IDs, Titel, Jahr, Handlung; eine vorhandene .nfo eines anderen Programms bleibt unangetastet.
+en: Write MKV tags (mkvpropedit)
+de: MKV-Tags schreiben (mkvpropedit)
+en: Title and ids inside .mkv files, without remuxing. Needs MKVToolNix.
+de: Titel und IDs in .mkv-Dateien, ohne Remux. Benötigt MKVToolNix.
+en: Apply to all identified files now
+de: Jetzt auf alle erkannten Dateien anwenden
+en: {0} files queued
+de: {0} Dateien eingereiht
+en: Old name restored
+de: Alter Name wiederhergestellt
+en: Could not restore the old name (file in use, moved, or the old name is taken)
+de: Alter Name konnte nicht wiederhergestellt werden (Datei in Benutzung, verschoben oder der alte Name ist vergeben)
+en: Undo the {0} renames of the last run
+de: Die {0} Umbenennungen des letzten Laufs rückgängig machen
+en: {0} old names restored
+de: {0} alte Namen wiederhergestellt
+en: .nfo file
+de: .nfo-Datei
+en: Undo rename (back to "{0}")
+de: Rückgängig: Umbenennung (zurück zu „{0}“)
+en: Fixes in 4.8.1
+de: Korrekturen in 4.8.1
+en: On the PC every common video type plays and is recognised (MKV, MP4, AVI, WebM, TS/M2TS, MPG/VOB, WMV, FLV, OGV, 3GP, RMVB and more); ffmpeg is found also when installed with WinGet; "Test file" shows what works. The AI frame recognition now really starts, also for files with meaningless names, shows its progress and the best guess, and explains provider errors. Minimising, restoring and resizing the window work again, also from full screen.
+de: Am PC wird jetzt jeder gängige Videotyp abgespielt und erkannt (MKV, MP4, AVI, WebM, TS/M2TS, MPG/VOB, WMV, FLV, OGV, 3GP, RMVB und mehr); ffmpeg wird auch gefunden, wenn es mit WinGet installiert wurde; „Datei testen“ zeigt, was funktioniert. Die KI-Bilderkennung startet jetzt wirklich, auch bei Dateien mit nichtssagenden Namen, zeigt ihren Fortschritt und die beste Vermutung und erklärt Fehler des Anbieters. Minimieren, Wiederherstellen und Skalieren des Fensters funktionieren wieder, auch aus dem Vollbild.
+en: New in 4.8.1: names and metadata
+de: Neu in 4.8.1: Namen und Metadaten
+en: Once a file is identified (from 90 % on, or by you), AZonne renames it to "Title (Year)" or "Show (Year) - S02E03 - Episode title", with subtitles and other files of the same name, optionally sorted into Movies and Series folders, and writes a .nfo for Kodi and Jellyfin. Nothing is overwritten, playing files wait, and every rename can be undone, one file or the whole last run. Files with a .nfo are recognised at once.
+de: Sobald eine Datei erkannt ist (ab 90 % oder von dir), benennt AZonne sie in „Titel (Jahr)“ bzw. „Serie (Jahr) - S02E03 - Episodentitel“ um, samt Untertiteln und anderen gleichnamigen Dateien, auf Wunsch einsortiert in die Ordner Movies und Series, und schreibt eine .nfo für Kodi und Jellyfin. Nichts wird überschrieben, laufende Dateien warten, und jede Umbenennung lässt sich rückgängig machen, einzeln oder der ganze letzte Lauf. Dateien mit einer .nfo werden sofort erkannt.

@@ -3,6 +3,11 @@
 import '/constants/api_constants.dart';
 
 class Endpoints {
+  /// 4.6.1: outside English, details come with their translations so an
+  /// untranslated overview/tagline/name falls back to English per field.
+  static String _translations(String l) =>
+      l.toLowerCase().startsWith('en') ? '' : '&append_to_response=translations';
+
   static String discoverMoviesUrl(int page, String l) {
     return '$TMDB_API_BASE_URL'
         '/discover/movie?api_key='
@@ -108,8 +113,7 @@ class Endpoints {
     DateTime today, {
     bool includeAdult = false,
   }) {
-    String date(DateTime value) =>
-        '${value.year.toString().padLeft(4, '0')}-'
+    String date(DateTime value) => '${value.year.toString().padLeft(4, '0')}-'
         '${value.month.toString().padLeft(2, '0')}-'
         '${value.day.toString().padLeft(2, '0')}';
     final start = DateTime.utc(today.year, today.month, today.day);
@@ -121,7 +125,7 @@ class Endpoints {
   }
 
   static String movieDetailsUrl(int movieId, String l) {
-    return '$TMDB_API_BASE_URL/movie/$movieId?api_key=$TMDB_API_KEY&language=$l';
+    return '$TMDB_API_BASE_URL/movie/$movieId?api_key=$TMDB_API_KEY&language=$l${_translations(l)}';
   }
 
   static String movieGenresUrl(String l) {
@@ -295,7 +299,7 @@ class Endpoints {
   }
 
   static String tvDetailsUrl(int id, String l) {
-    return '$TMDB_API_BASE_URL/tv/$id?api_key=$TMDB_API_KEY&language=$l';
+    return '$TMDB_API_BASE_URL/tv/$id?api_key=$TMDB_API_KEY&language=$l${_translations(l)}';
   }
 
   static String getTVImages(int id) {
@@ -346,18 +350,18 @@ class Endpoints {
 
   static String getSeasonDetails(int id, int seasonNum, String l) {
     return '$TMDB_API_BASE_URL'
-        '/tv/$id/season/$seasonNum?api_key=$TMDB_API_KEY&language=$l';
+        '/tv/$id/season/$seasonNum?api_key=$TMDB_API_KEY&language=$l${_translations(l)}';
   }
 
   static String getCollectionDetails(int id, String l) {
     return '$TMDB_API_BASE_URL'
-        '/collection/$id?api_key=$TMDB_API_KEY&language=$l';
+        '/collection/$id?api_key=$TMDB_API_KEY&language=$l${_translations(l)}';
   }
 
   static String getEpisodeDetails(
       int id, int seasonNumber, int episodeNumber, String l) {
     return '$TMDB_API_BASE_URL'
-        '/tv/$id/season/$seasonNumber/episode/$episodeNumber?api_key=$TMDB_API_KEY&language=$l';
+        '/tv/$id/season/$seasonNumber/episode/$episodeNumber?api_key=$TMDB_API_KEY&language=$l${_translations(l)}';
   }
 
   static String getEpisodeCredits(

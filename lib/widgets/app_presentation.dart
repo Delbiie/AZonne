@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import '../desktop/platform.dart';
 
 import '../provider/settings_provider.dart';
 import '../services/device_presentation_service.dart';
@@ -32,8 +33,9 @@ class _AppPresentationState extends State<AppPresentation> {
   }
 
   void _onAppModeChanged() {
-    final presentation =
-        widget.settings.appMode.resolve(widget.detectedPresentation);
+    final presentation = (isDesktop
+        ? DevicePresentation.handheld
+        : widget.settings.appMode.resolve(widget.detectedPresentation));
     if (presentation == _presentation) return;
 
     widget.navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -44,8 +46,9 @@ class _AppPresentationState extends State<AppPresentation> {
   @override
   void initState() {
     super.initState();
-    _presentation =
-        widget.settings.appMode.resolve(widget.detectedPresentation);
+    _presentation = (isDesktop
+        ? DevicePresentation.handheld
+        : widget.settings.appMode.resolve(widget.detectedPresentation));
     _syncService();
     widget.settings.addListener(_onAppModeChanged);
   }

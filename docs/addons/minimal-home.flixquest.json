@@ -1,0 +1,23 @@
+{
+  "flixquest": 1,
+  "id": "pro.flixquest.layout.minimal",
+  "name": "Minimal Home",
+  "version": "1.0.0",
+  "author": "AZonne",
+  "description": "Hero, Continue Watching, My List and your add-on rows. Nothing else.",
+  "layout": {
+    "home": [
+      "hero",
+      "continue_watching",
+      "my_list",
+      "addon_rows"
+    ],
+    "strict": true,
+    "hide": [
+      "ads"
+    ],
+    "hideFeatures": [
+      "live_tv_chip"
+    ]
+  }
+}

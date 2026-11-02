@@ -7,6 +7,10 @@ class RegularVideoLinks {
   Map<String, String>? headers;
   String? sizeToken;
 
+  /// Audio languages the server names for this link ("de", "German",
+  /// "Deutsch", ...), as sent; empty when it says nothing.
+  List<String> audioLanguages = const <String>[];
+
   RegularVideoLinks({
     this.url,
     this.quality = 'unknown quality',
@@ -15,6 +19,7 @@ class RegularVideoLinks {
     this.isDash,
     this.headers,
     this.sizeToken,
+    this.audioLanguages = const <String>[],
   });
 
   RegularVideoLinks.fromJson(Map<String, dynamic> json) {
@@ -28,6 +33,7 @@ class RegularVideoLinks {
     isM3U8 = json['isM3U8'];
     isDash = json['isDASH'];
     sizeToken = json['sizeToken']?.toString();
+    audioLanguages = audioLanguagesFromJson(json);
     final rawHeaders = json['headers'];
     if (rawHeaders is Map) {
       headers = {
@@ -37,6 +43,38 @@ class RegularVideoLinks {
       };
     }
   }
+}
+
+/// The audio languages a scraper link names: `audio`/`audioLanguages`/
+/// `languages` (list or "de,en"), `lang`/`language`/`audioLang`.
+List<String> audioLanguagesFromJson(Map<String, dynamic> json) {
+  final out = <String>[];
+  for (final k in const <String>[
+    'audioLanguages',
+    'audio_languages',
+    'audioLangs',
+    'languages',
+    'audioLang',
+    'audioLanguage',
+    'lang',
+    'language',
+  ]) {
+    final v = json[k];
+    if (v is List) {
+      for (final e in v) {
+        if (e is String && e.trim().isNotEmpty) out.add(e.trim());
+        if (e is Map) {
+          final l = e['language'] ?? e['lang'] ?? e['code'] ?? e['label'];
+          if (l is String && l.trim().isNotEmpty) out.add(l.trim());
+        }
+      }
+    } else if (v is String && v.trim().isNotEmpty) {
+      out.addAll(v.split(RegExp(r'[,/|+]')).map((e) => e.trim()).where(
+            (e) => e.isNotEmpty,
+          ));
+    }
+  }
+  return out;
 }
 
 /// The normalized result returned by every in-app stream provider.
@@ -49,8 +87,13 @@ class ProviderLoadResult {
     this.subtitleLinks,
     this.success = false,
     this.errorMessage,
+    this.audioLanguages = const <String>[],
   });
 
+  /// Audio languages in the stream as the provider found them (HLS
+  /// `#EXT-X-MEDIA:TYPE=AUDIO` LANGUAGE/NAME, scraper tags); empty when
+  /// unknown.
+  final List<String> audioLanguages;
   final List<RegularVideoLinks>? videoLinks;
   final List<RegularSubtitleLinks>? subtitleLinks;
   final bool success;

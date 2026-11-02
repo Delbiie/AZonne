@@ -1,0 +1,4 @@
+en: Fixes in 4.7.6
+de: Korrekturen in 4.7.6
+en: Torrents now load the start of the video first, so a fast swarm starts playing within seconds instead of sitting at 0 %; the buffering progress counts every byte that arrives, and less is buffered first when the download is much faster than the video.
+de: Torrents laden jetzt zuerst den Anfang des Videos, sodass ein schneller Schwarm in Sekunden abspielt, statt bei 0 % zu hängen; der Pufferfortschritt zählt jedes ankommende Byte, und bei einem Download weit schneller als das Video wird weniger vorgepuffert.

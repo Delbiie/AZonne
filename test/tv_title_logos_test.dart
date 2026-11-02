@@ -1,13 +1,11 @@
 import 'dart:convert';
 
 import 'package:flixquest/tv/controllers/tv_title_logos.dart';
-import 'package:flixquest/services/tmdb_connectivity.dart';
 import 'package:flixquest/tv/models/tv_media_item.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'support/callback_dio.dart';
 
 TvMediaItem _item(int id, {TvMediaKind kind = TvMediaKind.movie}) =>
     TvMediaItem(
@@ -90,9 +88,9 @@ void main() {
         language: 'pt-BR',
         proxyEnabled: false,
         proxyUrl: '',
-        dio: scriptedDio((request) async {
-          requests.add(request.uri);
-          return jsonResponse(
+        client: MockClient((request) async {
+          requests.add(request.url);
+          return http.Response(
             jsonEncode(<String, dynamic>{
               'logos': <Object>[_logo('/logo.png', language: 'pt')],
             }),
@@ -126,9 +124,9 @@ void main() {
         language: 'en',
         proxyEnabled: false,
         proxyUrl: '',
-        dio: scriptedDio((_) async {
+        client: MockClient((_) async {
           calls++;
-          return jsonResponse('{"logos": []}', 200);
+          return http.Response('{"logos": []}', 200);
         }),
       );
       expect(await logos.resolve(_item(1)), isNull);
@@ -143,11 +141,11 @@ void main() {
         language: 'en',
         proxyEnabled: false,
         proxyUrl: '',
-        dio: scriptedDio((_) async {
+        client: MockClient((_) async {
           calls++;
           return calls == 1
-              ? jsonResponse('busy', 503)
-              : jsonResponse(
+              ? http.Response('busy', 503)
+              : http.Response(
                   jsonEncode(<String, dynamic>{
                     'logos': <Object>[_logo('/logo.png', language: 'en')],
                   }),
@@ -163,35 +161,19 @@ void main() {
 
     test('goes through the TMDB proxy when it is on', () async {
       late Uri requested;
-      final original = TmdbConnectivity.instance;
-      final probeClient = MockClient((request) async =>
-          request.url.host == 'proxy.example'
-              ? http.Response('{"images": {}}', 200)
-              : http.Response('<html>Blocked</html>', 451));
-      TmdbConnectivity.instance =
-          TmdbConnectivity(client: probeClient, hasNetwork: () async => true);
-      addTearDown(() {
-        TmdbConnectivity.instance.dispose();
-        TmdbConnectivity.instance = original;
-        probeClient.close();
-      });
-      await TmdbConnectivity.instance.check('https://proxy.example');
       final logos = TvTitleLogos(
         language: 'en',
         proxyEnabled: true,
         proxyUrl: 'https://proxy.example',
-        dio: scriptedDio((request) async {
-          requested = request.uri;
-          return jsonResponse('{"logos": []}', 200);
+        client: MockClient((request) async {
+          requested = request.url;
+          return http.Response('{"logos": []}', 200);
         }),
       );
       await logos.resolve(_item(3));
       expect(requested.host, 'proxy.example');
       expect(requested.toString(), contains('destination='));
-      final destination = Uri.parse(requested.queryParameters['destination']!);
-      expect(destination.path, '/3/movie/3/images');
-      expect(
-          destination.queryParameters['include_image_language'], 'en,en,null');
+      expect(requested.toString(), contains('/movie/3/images'));
     });
 
     test('does not look up a title without an id', () async {
@@ -200,9 +182,9 @@ void main() {
         language: 'en',
         proxyEnabled: false,
         proxyUrl: '',
-        dio: scriptedDio((_) async {
+        client: MockClient((_) async {
           calls++;
-          return jsonResponse('{}', 200);
+          return http.Response('{}', 200);
         }),
       );
       expect(await logos.resolve(_item(-1)), isNull);

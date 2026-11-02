@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flixquest/widgets/adsterra_playback_gate.dart';
-import 'package:flixquest/data/ads/content_ads.dart';
 import 'package:flixquest/widgets/playback_action.dart';
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -9,11 +7,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../constants/app_constants.dart';
-import '../../../models/adsterra_playback_ads_config.dart';
 import '../../../models/movie_stream_metadata.dart';
 import '../../../ui_components/app_ui_components.dart';
 import '../../movie/movie_video_loader.dart';
 import 'player_sheet_ui.dart';
+
+import '../../../l10n/number_format.dart';
+import '../../../design/toast.dart';
 
 class PlayerMovieRecommendations {
   Future<void> loadRecommendedMovie({
@@ -49,7 +49,6 @@ class PlayerMovieRecommendations {
             : null,
         isAdult: false, // This info is not in recommendations
         elapsed: 0, // New movie, no elapsed time
-        genreIds: recommendedMovie.genreIds,
       );
 
       // Pop current player, then push new video loader
@@ -60,30 +59,19 @@ class PlayerMovieRecommendations {
         await Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-                television: useTvPlayer,
-                content: AdContent(
-                    series: false,
-                    id: recommendedMovie.movieId,
-                    genreIds: recommendedMovie.genreIds),
-                builder: (context) => MovieVideoLoader(
-                      download: false,
-                      useTvPlayer: useTvPlayer,
-                      metadata: newMetadata,
-                      adStage: PlaybackAdStage.movieSwitch,
-                    )),
+            builder: (context) => MovieVideoLoader(
+              download: false,
+              useTvPlayer: useTvPlayer,
+              metadata: newMetadata,
+            ),
           ),
         );
       }
     } catch (e) {
       debugPrint('Failed to load movie: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                tr('failed_load_movie', namedArgs: {'error': e.toString()})),
-          ),
-        );
+        showToast(context,
+            tr('failed_load_movie', namedArgs: {'error': e.toString()}));
       }
     }
   }
@@ -418,7 +406,7 @@ class PlayerMovieRecommendations {
       values.add(movie.releaseDate!.split('-').first);
     }
     if (movie.voteAverage != null && movie.voteAverage! > 0) {
-      values.add('★ ${movie.voteAverage!.toStringAsFixed(1)}');
+      values.add('★ ${movie.voteAverage!.toLocalFixed(1)}');
     }
     return values.join('  •  ');
   }

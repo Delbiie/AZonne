@@ -1,0 +1,48 @@
+en: No playable video file in this torrent – trying the next one
+de: Keine abspielbare Videodatei in diesem Torrent – die nächste Quelle wird versucht
+en: {0} needs about {1} s to buffer – starting {2} now
+de: {0} braucht etwa {1} s zum Puffern – {2} startet jetzt
+en: waiting for data
+de: wartet auf Daten
+en: about {0} s
+de: noch etwa {0} s
+en: about {0} min
+de: noch etwa {0} min
+en: Buffering {0}% of {1} needed
+de: Puffert {0} % von benötigten {1}
+en: Buffer
+de: Puffer
+en: Several audio languages, not named
+de: Mehrere Tonsprachen, nicht angegeben
+en: Audio language unknown
+de: Tonsprache unbekannt
+en: No peers found in {0} s.
+de: In {0} s keine Peers gefunden.
+en: Finding peers… {0} peers, {1} s
+de: Suche Peers… {0} Peers, {1} s
+en: Gaining speed… {0} peers, {1}, {2} s
+de: Geschwindigkeit steigt… {0} Peers, {1}, {2} s
+en: Languages at a glance
+de: Sprachen auf einen Blick
+en: Flags show the audio languages of every source. Torrentio is asked for your language, names like [ger eng], German.DL or Multi-Sub are read correctly, and once a file has played its real audio tracks count.
+de: Flaggen zeigen die Tonsprachen jeder Quelle. Torrentio wird nach deiner Sprache gefragt, Namen wie [ger eng], German.DL oder Multi-Sub werden richtig gelesen, und nach dem ersten Abspielen zählen die echten Tonspuren der Datei.
+en: Patience with torrents
+de: Geduld mit Torrents
+en: Before a torrent plays, its live peers and speed are checked. It gets a generous warm-up (about 35 s, longer while speed or peers are still rising) and only counts as without peers after 60 s.
+de: Vor dem Abspielen werden Peers und Geschwindigkeit eines Torrents live geprüft. Er bekommt eine großzügige Anlaufzeit (etwa 35 s, länger, solange Geschwindigkeit oder Peers noch steigen) und gilt erst nach 60 s als ohne Peers.
+en: Playback without buffering
+de: Wiedergabe ohne Puffern
+en: From the measured speed and the video bitrate the app works out how much to load first so the video plays to the end without stopping, also from a Continue Watching spot; progress, time left, peers and speed are shown.
+de: Aus der gemessenen Geschwindigkeit und der Bitrate des Videos berechnet die App, wie viel sie vorab lädt, damit das Video ohne Anhalten bis zum Ende läuft, auch ab einer Stelle aus Weiterschauen; Fortschritt, Restzeit, Peers und Geschwindigkeit werden angezeigt.
+en: Fast start
+de: Schnellstart
+en: If the best torrent needs long, a lighter source in the same language starts at once while the best one keeps loading, then playback moves over at the same spot and in the same audio language (English only to your language).
+de: Braucht der beste Torrent lange, startet sofort eine leichtere Quelle in derselben Sprache, während der beste weiterlädt; dann wechselt die Wiedergabe an derselben Stelle und in derselben Tonsprache (Englisch nur zu deiner Sprache).
+en: Only real video files
+de: Nur echte Videodateien
+en: Torrents with only samples, archives or programs are skipped before anything is downloaded, and in season packs the right episode is picked.
+de: Torrents mit nur Samples, Archiven oder Programmen werden übersprungen, bevor etwas geladen wird, und in Staffelpaketen wird die richtige Folge gewählt.
+en: Fixes in 4.7.5
+de: Korrekturen in 4.7.5
+en: On the PC a failed switch to the better source keeps the current one playing, and the HDR window, external player and copied link use the source that is playing; prepared next torrents are removed when you leave.
+de: Auf dem PC läuft die aktuelle Quelle weiter, wenn der Wechsel zur besseren scheitert, und HDR-Fenster, externer Player und kopierter Link nutzen die laufende Quelle; vorbereitete nächste Torrents werden beim Verlassen entfernt.

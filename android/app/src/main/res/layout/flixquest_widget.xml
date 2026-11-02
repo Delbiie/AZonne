@@ -91,17 +91,17 @@
 
             <ImageView
                 android:id="@+id/widget_title"
-                style="@style/FlixQuestWidgetText"
+                style="@style/AZonneWidgetText"
                 android:layout_marginTop="6dp" />
 
             <ImageView
                 android:id="@+id/widget_subtitle"
-                style="@style/FlixQuestWidgetText"
+                style="@style/AZonneWidgetText"
                 android:layout_marginTop="5dp" />
 
             <ImageView
                 android:id="@+id/widget_meta"
-                style="@style/FlixQuestWidgetText"
+                style="@style/AZonneWidgetText"
                 android:layout_marginTop="4dp" />
         </LinearLayout>
     </LinearLayout>

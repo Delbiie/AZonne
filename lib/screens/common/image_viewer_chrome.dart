@@ -80,11 +80,11 @@ class ImageViewerChrome extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
                             fontFamily: AppType.semiBold,
                             fontSize: 16,
-                            shadows: [
+                            shadows: const [
                               Shadow(color: Colors.black54, blurRadius: 8),
                             ],
                           ),
@@ -138,11 +138,11 @@ class ImageViewerCounter extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
             fontFamily: AppType.semiBold,
             fontSize: 14,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),

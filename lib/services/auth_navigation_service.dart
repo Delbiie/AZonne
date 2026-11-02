@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'auth_session_controller.dart';
-import 'in_app_messaging_service.dart';
+import 'app_navigator.dart';
 
 /// Keeps authentication screens from remaining above the app shell after a
 /// successful sign in or account creation.
@@ -26,11 +26,11 @@ class AuthNavigationService {
     // Capture the root navigator before yielding because the session rebuild
     // can replace the widget that supplied [context].
     final nearestNavigator = Navigator.maybeOf(context);
-    final rootNavigator = InAppMessagingService.navigatorKey.currentState ??
+    final rootNavigator = AppNavigator.navigatorKey.currentState ??
         Navigator.maybeOf(context, rootNavigator: true);
 
-    // SessionViewModel owns the account gate; update the navigation adapter
-    // synchronously before the auth route is popped.
+    // Update the root gate synchronously instead of waiting for Firebase's
+    // platform stream, which can arrive after the auth route has been popped.
     AuthSessionController.instance.setAuthenticatedUserId(userId);
 
     // Give UserState a frame to build the authenticated shell before revealing

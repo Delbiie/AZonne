@@ -21,6 +21,7 @@ import 'package:flixquest/services/app_session_state_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixquest/mobile/widgets/media_art.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -231,7 +232,15 @@ void main() {
 
     await tester.tap(find.text('series').first);
     await tester.pumpAndSettle();
-    expect(find.text('Dune: Prophecy'), findsNothing); // poster, no caption
+    // No caption under the poster: the name shows only on its empty
+    // artwork panel (4.6.0), not as a list row.
+    expect(
+        find.text('Dune: Prophecy'),
+        findsNWidgets(tester
+            .widgetList(find.descendant(
+                of: find.byType(MediaArtFallback),
+                matching: find.text('Dune: Prophecy')))
+            .length));
     final kinds = tester
         .widgetList<PosterCard>(find.byType(PosterCard))
         .map((card) => card.item.kind)

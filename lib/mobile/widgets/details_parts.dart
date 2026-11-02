@@ -1,4 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
+import 'decode_size.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -12,7 +15,6 @@ import '../../models/credits.dart';
 import '../../models/movie.dart';
 import '../../models/videos.dart';
 import '../../screens/person/cast_detail.dart';
-import '../../services/video_launcher.dart';
 import 'media_art.dart';
 import 'pill_button.dart';
 import 'poster_card.dart';
@@ -58,22 +60,47 @@ class DetailsAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.round = false,
+    this.busy = false,
     super.key,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool busy;
+
+  /// The icon in an outlined circle (Prime Video and Disney+ styles).
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final color = onPressed == null ? palette.mutedText : palette.foreground;
+    if (isDesktop) {
+      final tv = DesktopExperience.of(context).isTv;
+      return OutlinedButton.icon(
+        onPressed: busy ? null : onPressed,
+        icon: busy
+            ? SizedBox.square(
+                dimension: tv ? 25 : 19,
+                child: CircularProgressIndicator(strokeWidth: 2, color: color))
+            : Icon(icon, size: tv ? 25 : 19),
+        label: Text(label, style: TextStyle(fontSize: tv ? 19 : 13)),
+        style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            minimumSize: Size(tv ? 120 : 80, tv ? 56 : 40),
+            side: BorderSide(color: palette.hairline),
+            padding: EdgeInsets.symmetric(horizontal: tv ? 18 : 12),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(round ? 24 : 8))),
+      );
+    }
     return Semantics(
       button: true,
-      enabled: onPressed != null,
+      enabled: onPressed != null && !busy,
       child: InkWell(
-        onTap: onPressed,
+        onTap: busy ? null : onPressed,
         borderRadius: BorderRadius.circular(AppRadii.button),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
@@ -85,7 +112,20 @@ class DetailsAction extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(icon, size: 24, color: color),
+                if (round)
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: palette.idleFillFaint,
+                      border: Border.all(
+                          color: color.withValues(alpha: .55), width: 1.5),
+                    ),
+                    child: Icon(icon, size: 22, color: color),
+                  )
+                else
+                  Icon(icon, size: 24, color: color),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -115,79 +155,86 @@ class CastRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final gutter = AppSpace.gutter(context);
-    final people = cast.take(16).toList(growable: false);
-    return SizedBox(
-      height: _face + 58,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: gutter),
-        itemCount: people.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpace.md),
-        itemBuilder: (context, index) {
-          final person = people[index];
-          final url = tmdbImageUrl(context, person.profilePath, size: 'w185/');
-          return SizedBox(
-            width: _face + 12,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => CastDetailPage(
-                    cast: person,
-                    heroId: 'details_${person.id}${person.creditId}',
-                  ),
-                ),
-              ),
-              child: Column(
-                children: <Widget>[
-                  ClipOval(
-                    child: Container(
-                      width: _face,
-                      height: _face,
-                      color: palette.raisedSurface,
-                      child: url == null
-                          ? Icon(PhosphorIcons.user(), color: palette.mutedText)
-                          : CachedNetworkImage(
-                              imageUrl: url,
-                              fit: BoxFit.cover,
-                              memCacheWidth: (_face *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .round(),
-                              errorWidget: (_, __, ___) => Icon(
-                                PhosphorIcons.user(),
-                                color: palette.mutedText,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    person.name ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppType.metadata.copyWith(color: palette.foreground),
-                  ),
-                  Text(
-                    // A season's cast names its roles instead.
-                    person.character ??
-                        person.roles?.firstOrNull?.character ??
-                        '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppType.metadata.copyWith(
-                      color: palette.mutedText,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final face = tv ? 104.0 : _face;
+    final people =
+        cast.take(isDesktop && !tv ? 12 : 16).toList(growable: false);
+    Widget personCard(BuildContext context, int index) {
+      final person = people[index];
+      final url = tmdbImageUrl(context, person.profilePath, size: 'w185/');
+      return SizedBox(
+        width: face + 12,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => CastDetailPage(
+                cast: person,
+                heroId: 'details_${person.id}${person.creditId}',
               ),
             ),
-          );
-        },
-      ),
-    );
+          ),
+          child: Column(
+            children: <Widget>[
+              ClipOval(
+                child: Container(
+                  width: face,
+                  height: face,
+                  color: palette.raisedSurface,
+                  child: url == null
+                      ? Icon(PhosphorIcons.user(), color: palette.mutedText)
+                      : CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          memCacheWidth:
+                              (face * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
+                          errorWidget: (_, __, ___) => Icon(
+                            PhosphorIcons.user(),
+                            color: palette.mutedText,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                person.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppType.metadata.copyWith(
+                    color: palette.foreground, fontSize: tv ? 19 : 13),
+              ),
+              Text(
+                // A season's cast names its roles instead.
+                person.character ?? person.roles?.firstOrNull?.character ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppType.metadata.copyWith(
+                  color: palette.mutedText,
+                  fontSize: tv ? 16 : 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (isDesktop && !tv) {
+      return Wrap(spacing: 16, runSpacing: 20, children: [
+        for (var i = 0; i < people.length; i++) personCard(context, i)
+      ]);
+    }
+    return SizedBox(
+        height: face + (tv ? 90 : 58),
+        child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: isDesktop ? 0 : gutter),
+            itemCount: people.length,
+            separatorBuilder: (_, __) => const SizedBox(width: AppSpace.md),
+            itemBuilder: personCard));
   }
 }
 
@@ -215,19 +262,19 @@ class CastRowSkeleton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     for (var i = 0; i < 6; i++)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
+                      const Padding(
+                        padding: EdgeInsetsDirectional.only(
                           end: AppSpace.md + 12,
                         ),
                         child: Column(
                           children: <Widget>[
-                            const SkeletonBlock(
+                            SkeletonBlock(
                               width: CastRow._face,
                               height: CastRow._face,
                               circle: true,
                             ),
-                            const SizedBox(height: AppSpace.sm),
-                            const SkeletonBlock.line(width: 60, height: 10),
+                            SizedBox(height: AppSpace.sm),
+                            SkeletonBlock.line(width: 60, height: 10),
                           ],
                         ),
                       ),
@@ -343,6 +390,7 @@ class InfoTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     return Column(
       children: <Widget>[
         for (final (index, (label, value)) in rows.indexed) ...<Widget>[
@@ -354,17 +402,34 @@ class InfoTable extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   flex: 2,
-                  child: Text(
-                    label,
-                    style: AppType.body.copyWith(color: palette.mutedText),
-                  ),
+                  // One long word ("Erscheinungsdatum") shrinks to fit
+                  // rather than breaking inside the word.
+                  child: label.contains(' ')
+                      ? Text(
+                          label,
+                          style: AppType.body.copyWith(
+                              color: palette.mutedText,
+                              fontSize: tv ? 20 : null),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: AppType.body.copyWith(
+                                color: palette.mutedText,
+                                fontSize: tv ? 20 : null),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   flex: 3,
                   child: Text(
                     value,
-                    style: AppType.body.copyWith(color: palette.foreground),
+                    style: AppType.body.copyWith(
+                        color: palette.foreground, fontSize: tv ? 20 : null),
                   ),
                 ),
               ],
@@ -399,11 +464,12 @@ class VideoTile extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  ColoredBox(color: MediaArt.darkPlaceholder),
+                  const ColoredBox(color: MediaArt.darkPlaceholder),
                   if (key.isNotEmpty)
                     CachedNetworkImage(
                       imageUrl: '$YOUTUBE_THUMBNAIL_URL$key/hqdefault.jpg',
                       fit: BoxFit.cover,
+                      memCacheWidth: decodeScreenWidth(context, .8),
                       errorWidget: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   Center(
@@ -439,7 +505,10 @@ class VideoTile extends StatelessWidget {
 }
 
 /// Opens [video] in YouTube.
-Future<bool> openVideo(Results video) => openYouTubeVideo(video);
+Future<void> openVideo(Results video) => launchUrl(
+      Uri.parse('$YOUTUBE_BASE_URL${video.videoLink}'),
+      mode: LaunchMode.externalApplication,
+    );
 
 /// A wide card over artwork, with a label: a gallery or a collection.
 class ArtworkCard extends StatelessWidget {
@@ -480,6 +549,7 @@ class ArtworkCard extends StatelessWidget {
                 CachedNetworkImage(
                   imageUrl: url,
                   fit: BoxFit.cover,
+                  memCacheWidth: decodeScreenWidth(context, .8),
                   errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
               const DecoratedBox(

@@ -49,20 +49,20 @@
                     android:tint="#FFF57C00" />
 
                 <TextView
-                    style="@style/FlixQuestWidgetPreviewText.Kicker"
+                    style="@style/AZonneWidgetPreviewText.Kicker"
                     android:text="MY LIST  ·  12 SAVED" />
             </LinearLayout>
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Title"
+                style="@style/AZonneWidgetPreviewText.Title"
                 android:text="The last title you saved" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Subtitle"
+                style="@style/AZonneWidgetPreviewText.Subtitle"
                 android:text="7 movies  ·  5 TV shows" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Meta"
+                style="@style/AZonneWidgetPreviewText.Meta"
                 android:text="Movie  ·  2024" />
         </LinearLayout>
     </LinearLayout>

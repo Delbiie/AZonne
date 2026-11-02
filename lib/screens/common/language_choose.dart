@@ -1,3 +1,4 @@
+import '../../l10n/live_language.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +17,11 @@ List<AppLanguages> appLanguageChoices() => <AppLanguages>[
         languageFlag: 'assets/images/country_flags/united-kingdom.png',
         languageName: tr('english'),
         languageCode: 'en',
+      ),
+      AppLanguages(
+        languageFlag: 'assets/images/country_flags/germany.png',
+        languageName: 'Deutsch',
+        languageCode: 'de',
       ),
       AppLanguages(
         languageFlag: 'assets/images/country_flags/united-arab-emirates.png',
@@ -64,11 +70,8 @@ class AppLanguageChoose extends StatelessWidget {
                       label: language.languageName,
                       leading: LanguageFlag(language.languageFlag),
                       selected: settings.appLanguage == language.languageCode,
-                      onTap: () {
-                        settings.appLanguage = language.languageCode;
-                        EasyLocalization.of(context)!
-                            .setLocale(Locale(language.languageCode));
-                      },
+                      onTap: () => switchAppLanguage(
+                          context, settings, language.languageCode),
                     ),
                 ],
               ),

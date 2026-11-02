@@ -244,7 +244,6 @@ Widget _app(
               source: source ?? _Source(),
               history: history,
               showTitleLogos: false,
-              adBuilder: (_) => const Text('AD_SLOT'),
               now: () => _now,
             ),
           ),
@@ -308,7 +307,6 @@ void main() {
       lessThan(tester.getTopLeft(find.text('starring_line')).dy),
     );
     expect(find.text('trailer'), findsOneWidget);
-    await _reach(tester, find.text('AD_SLOT'));
 
     // More Like This: both lists, each title once.
     await _reach(tester, _poster(103));
@@ -325,11 +323,12 @@ void main() {
     await _reach(tester, find.text('IMDb'));
   });
 
-  testWidgets('no Play or Download when the remote flags are off',
+  // 4.6.1 S2: Play is never hidden remotely; only Download follows its flag.
+  testWidgets('Play stays and Download goes when the remote flags are off',
       (tester) async {
     await tester.pumpWidget(_app(_movie, canPlay: false, canDownload: false));
     await tester.pumpAndSettle();
-    expect(find.text('play'), findsNothing);
+    expect(find.text('play'), findsOneWidget);
     expect(find.text('download_action'), findsNothing);
     // The rest of the page is still there.
     expect(find.text('my_list'), findsOneWidget);
@@ -443,7 +442,8 @@ void main() {
     final source = _Source()..failSeries = true;
     await tester.pumpWidget(_app(_series, source: source));
     await tester.pumpAndSettle();
-    expect(find.text('play_episode'), findsNothing);
+    // 4.6.1 S2: Play stays even when the seasons can't be loaded.
+    expect(find.text('play_episode'), findsOneWidget);
     await _reach(tester, find.text('episodes_load_failed'));
     source.failSeries = false;
     await tester.ensureVisible(find.text('retry'));
@@ -563,7 +563,6 @@ void main() {
         }
 
         expect(atStart(find.byType(DetailsPlayButton)), isTrue);
-        expect(atStart(find.text('AD_SLOT')), isTrue);
         expect(atStart(find.text('episodes')), isFalse);
         expect(atStart(find.byType(FilterChips)), isFalse);
         expect(tester.takeException(), isNull);

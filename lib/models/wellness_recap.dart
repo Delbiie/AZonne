@@ -1,3 +1,4 @@
+import '../l10n/tx.dart';
 import 'package:intl/intl.dart';
 
 import 'wellness.dart';
@@ -24,8 +25,8 @@ class WellnessRecapPeriod {
     final start = DateTime(now.year, now.month, now.day);
     return WellnessRecapPeriod(
       id: 'day-${DateFormat('yyyy-MM-dd').format(start)}',
-      label: 'Today',
-      captionLabel: 'Today’s recap',
+      label: tx('Today'),
+      captionLabel: tx('Today’s recap'),
       kind: WellnessRecapPeriodKind.day,
       startLocal: start,
       endLocal: start.add(const Duration(days: 1)),
@@ -37,8 +38,8 @@ class WellnessRecapPeriod {
     final start = today.subtract(Duration(days: today.weekday - 1));
     return WellnessRecapPeriod(
       id: 'week-${DateFormat('yyyy-MM-dd').format(start)}',
-      label: 'This week',
-      captionLabel: 'This week’s recap',
+      label: tx('This week'),
+      captionLabel: tx('This week’s recap'),
       kind: WellnessRecapPeriodKind.week,
       startLocal: start,
       endLocal: start.add(const Duration(days: 7)),

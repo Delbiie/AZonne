@@ -72,32 +72,34 @@ class WellnessMediaSplit {
   bool get isEmpty => totalMs == 0;
 
   WellnessMediaSplit operator +(WellnessMediaSplit other) => WellnessMediaSplit(
-        movieMs: movieMs + other.movieMs,
-        episodeMs: episodeMs + other.episodeMs,
-        liveMs: liveMs + other.liveMs,
-      );
+    movieMs: movieMs + other.movieMs,
+    episodeMs: episodeMs + other.episodeMs,
+    liveMs: liveMs + other.liveMs,
+  );
 
   WellnessMediaSplit addMs(WellnessMediaType type, int ms) => switch (type) {
-        WellnessMediaType.movie => WellnessMediaSplit(
-            movieMs: movieMs + ms,
-            episodeMs: episodeMs,
-            liveMs: liveMs,
-          ),
-        WellnessMediaType.episode => WellnessMediaSplit(
-            movieMs: movieMs,
-            episodeMs: episodeMs + ms,
-            liveMs: liveMs,
-          ),
-        WellnessMediaType.live => WellnessMediaSplit(
-            movieMs: movieMs,
-            episodeMs: episodeMs,
-            liveMs: liveMs + ms,
-          ),
-      };
+    WellnessMediaType.movie => WellnessMediaSplit(
+      movieMs: movieMs + ms,
+      episodeMs: episodeMs,
+      liveMs: liveMs,
+    ),
+    WellnessMediaType.episode => WellnessMediaSplit(
+      movieMs: movieMs,
+      episodeMs: episodeMs + ms,
+      liveMs: liveMs,
+    ),
+    WellnessMediaType.live => WellnessMediaSplit(
+      movieMs: movieMs,
+      episodeMs: episodeMs,
+      liveMs: liveMs + ms,
+    ),
+  };
 }
 
 class WellnessRankedValue {
-  const WellnessRankedValue(this.label, this.value);
+  const WellnessRankedValue(this.label, this.value, {this.session});
+
+  final WellnessViewingSession? session;
 
   final String label;
   final int value;
@@ -218,9 +220,9 @@ class WellnessInsights {
   int get networkBytesPerHour => networkMeasuredMs <= 0
       ? 0
       : (networkBytes *
-              const Duration(hours: 1).inMilliseconds /
-              networkMeasuredMs)
-          .round();
+                const Duration(hours: 1).inMilliseconds /
+                networkMeasuredMs)
+            .round();
   int get sessionCount => viewingSessionCount;
   int get completedTitles => completedMovies + completedEpisodes;
   int get averageActiveDayMs =>
@@ -239,8 +241,8 @@ class WellnessInsights {
 
   /// Watch time per weekday, Monday first.
   List<int> get weekdayTotalsMs => List<int>.unmodifiable(
-        hourOfWeekMs.map((day) => day.fold<int>(0, (a, b) => a + b)),
-      );
+    hourOfWeekMs.map((day) => day.fold<int>(0, (a, b) => a + b)),
+  );
 
   int get weekendWatchedMs {
     final totals = weekdayTotalsMs;
@@ -373,13 +375,16 @@ class WellnessInsights {
   }
 
   List<DateTime> _activeDaysSorted() {
-    final days = dailyWatchedMs.entries
-        .where((entry) => entry.value > 0)
-        .map(
-            (entry) => DateTime(entry.key.year, entry.key.month, entry.key.day))
-        .toSet()
-        .toList()
-      ..sort();
+    final days =
+        dailyWatchedMs.entries
+            .where((entry) => entry.value > 0)
+            .map(
+              (entry) =>
+                  DateTime(entry.key.year, entry.key.month, entry.key.day),
+            )
+            .toSet()
+            .toList()
+          ..sort();
     return days;
   }
 
@@ -387,11 +392,16 @@ class WellnessInsights {
     Iterable<WellnessViewingSession> allSessions, {
     required WellnessPeriod period,
   }) {
-    final sessions = allSessions
-        .where((session) =>
-            !session.isDeleted && session.qualifies && period.overlaps(session))
-        .toList(growable: false)
-      ..sort((a, b) => b.startedAtUtc.compareTo(a.startedAtUtc));
+    final sessions =
+        allSessions
+            .where(
+              (session) =>
+                  !session.isDeleted &&
+                  session.qualifies &&
+                  period.overlaps(session),
+            )
+            .toList(growable: false)
+          ..sort((a, b) => b.startedAtUtc.compareTo(a.startedAtUtc));
 
     final intervals = <_PlaybackInterval>[];
     var fallbackWatchedMs = 0;
@@ -405,13 +415,14 @@ class WellnessInsights {
       (_) => List<int>.filled(24, 0),
     );
     final seriesEpisodeKeys = <String, Set<String>>{};
-    final seriesLabels = <String, String>{};
+    final seriesSessions = <String, WellnessViewingSession>{};
     final startedTitleKeys = <String>{};
     final completedMovieKeys = <String>{};
     final completedEpisodeKeys = <String>{};
     final seriesKeys = <String>{};
     final completionCounts = <String, int>{};
     final titleMs = <String, int>{};
+    final titleSessions = <String, WellnessViewingSession>{};
     final genreMs = <String, int>{};
     final languageMs = <String, int>{};
     final countryMs = <String, int>{};
@@ -440,8 +451,11 @@ class WellnessInsights {
     for (final session in sessions) {
       final clippedMs = _clippedSessionWatchedMs(session, period);
       if (clippedMs <= 0) continue;
-      sourceMs.update(session.source, (value) => value + clippedMs,
-          ifAbsent: () => clippedMs);
+      sourceMs.update(
+        session.source,
+        (value) => value + clippedMs,
+        ifAbsent: () => clippedMs,
+      );
       if (session.deviceId.trim().isNotEmpty) devices.add(session.deviceId);
       final sessionBytes = session.networkBytes;
       if (sessionBytes != null) {
@@ -461,8 +475,7 @@ class WellnessInsights {
           seriesEpisodeKeys
               .putIfAbsent(session.uniqueSeriesKey, () => <String>{})
               .add(session.uniqueTitleKey);
-          seriesLabels.putIfAbsent(
-              session.uniqueSeriesKey, () => session.title);
+          seriesSessions.putIfAbsent(session.uniqueSeriesKey, () => session);
           if (session.completed) {
             completedEpisodeKeys.add(session.uniqueTitleKey);
           }
@@ -478,30 +491,52 @@ class WellnessInsights {
       }
       if (session.mediaType != WellnessMediaType.live) {
         startedTitleKeys.add(session.uniqueTitleKey);
-        titleMs.update(session.title, (value) => value + clippedMs,
-            ifAbsent: () => clippedMs);
+        final titleKey = session.mediaType == WellnessMediaType.episode
+            ? session.uniqueSeriesKey
+            : session.uniqueTitleKey;
+        titleSessions.putIfAbsent(titleKey, () => session);
+        titleMs.update(
+          titleKey,
+          (value) => value + clippedMs,
+          ifAbsent: () => clippedMs,
+        );
         for (final genre in session.genres) {
-          genreMs.update(genre, (value) => value + clippedMs,
-              ifAbsent: () => clippedMs);
+          genreMs.update(
+            genre,
+            (value) => value + clippedMs,
+            ifAbsent: () => clippedMs,
+          );
         }
         for (final language in session.languages) {
-          languageMs.update(language, (value) => value + clippedMs,
-              ifAbsent: () => clippedMs);
+          languageMs.update(
+            language,
+            (value) => value + clippedMs,
+            ifAbsent: () => clippedMs,
+          );
         }
         for (final country in session.countries) {
-          countryMs.update(country, (value) => value + clippedMs,
-              ifAbsent: () => clippedMs);
+          countryMs.update(
+            country,
+            (value) => value + clippedMs,
+            ifAbsent: () => clippedMs,
+          );
         }
         final year = session.releaseYear;
         if (year != null && year > 1800) {
           final decade = '${year ~/ 10 * 10}s';
-          decadeMs.update(decade, (value) => value + clippedMs,
-              ifAbsent: () => clippedMs);
+          decadeMs.update(
+            decade,
+            (value) => value + clippedMs,
+            ifAbsent: () => clippedMs,
+          );
         }
         final provider = session.provider?.trim();
         if (provider != null && provider.isNotEmpty) {
-          providerMs.update(provider, (value) => value + clippedMs,
-              ifAbsent: () => clippedMs);
+          providerMs.update(
+            provider,
+            (value) => value + clippedMs,
+            ifAbsent: () => clippedMs,
+          );
         }
       }
 
@@ -552,7 +587,7 @@ class WellnessInsights {
     };
     final seriesEpisodeCounts = <String, int>{
       for (final entry in seriesEpisodeKeys.entries)
-        seriesLabels[entry.key] ?? entry.key: entry.value.length,
+        entry.key: entry.value.length,
     };
     final periodDays = _periodDayCount(period, daily.keys);
     return WellnessInsights(
@@ -571,7 +606,7 @@ class WellnessInsights {
       hourOfWeekMs: List<List<int>>.unmodifiable(
         hourGrid.map(List<int>.unmodifiable),
       ),
-      topTitles: _ranked(titleMs),
+      topTitles: _rankedMedia(titleMs, titleSessions),
       topGenres: _ranked(genreMs),
       topLanguages: _ranked(languageMs),
       topCountries: _ranked(countryMs),
@@ -580,7 +615,7 @@ class WellnessInsights {
       viewingSessionCount: grouped.$1,
       longestSessionMs: grouped.$2,
       dailyMediaMs: Map<DateTime, WellnessMediaSplit>.unmodifiable(dailyByType),
-      topSeriesEpisodes: _ranked(seriesEpisodeCounts),
+      topSeriesEpisodes: _rankedMedia(seriesEpisodeCounts, seriesSessions),
       titlesStarted: startedTitleKeys.length,
       sampledTitles: startedTitleKeys.difference(completedTitleKeys).length,
       periodDays: periodDays,
@@ -595,12 +630,12 @@ class WellnessInsights {
   }
 
   static WellnessInsights empty() => WellnessInsights.fromSessions(
-        const <WellnessViewingSession>[],
-        period: WellnessPeriod(
-          startUtc: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-          endUtc: DateTime.fromMillisecondsSinceEpoch(1, isUtc: true),
-        ),
-      );
+    const <WellnessViewingSession>[],
+    period: WellnessPeriod(
+      startUtc: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      endUtc: DateTime.fromMillisecondsSinceEpoch(1, isUtc: true),
+    ),
+  );
 }
 
 /// Days the period covers for consistency metrics: the calendar span, cut off
@@ -659,8 +694,9 @@ void _addFallbackToCalendar(
   List<List<int>> hourGrid,
   Map<DateTime, WellnessMediaSplit> dailyByType,
 ) {
-  final local = session.startedAtUtc
-      .add(Duration(minutes: session.timezoneOffsetMinutes));
+  final local = session.startedAtUtc.add(
+    Duration(minutes: session.timezoneOffsetMinutes),
+  );
   final day = DateTime(local.year, local.month, local.day);
   daily.update(day, (value) => value + watchedMs, ifAbsent: () => watchedMs);
   hourGrid[local.weekday - 1][local.hour] += watchedMs;
@@ -723,10 +759,11 @@ int _unionDurationMs(List<_Interval> intervals) {
 }
 
 List<WellnessRankedValue> _ranked(Map<String, int> values) {
-  final ranked = values.entries
-      .map((entry) => WellnessRankedValue(entry.key, entry.value))
-      .toList(growable: false)
-    ..sort((a, b) => b.value.compareTo(a.value));
+  final ranked =
+      values.entries
+          .map((entry) => WellnessRankedValue(entry.key, entry.value))
+          .toList(growable: false)
+        ..sort((a, b) => b.value.compareTo(a.value));
   return List<WellnessRankedValue>.unmodifiable(ranked);
 }
 
@@ -749,12 +786,12 @@ int _titleAwarePlaybackDurationMs(List<_PlaybackInterval> intervals) {
   if (intervals.isEmpty) return 0;
   final events = <DateTime, List<_PlaybackEvent>>{};
   for (final interval in intervals) {
-    events.putIfAbsent(interval.start, () => <_PlaybackEvent>[]).add(
-          _PlaybackEvent(interval.titleKey, 1),
-        );
-    events.putIfAbsent(interval.end, () => <_PlaybackEvent>[]).add(
-          _PlaybackEvent(interval.titleKey, -1),
-        );
+    events
+        .putIfAbsent(interval.start, () => <_PlaybackEvent>[])
+        .add(_PlaybackEvent(interval.titleKey, 1));
+    events
+        .putIfAbsent(interval.end, () => <_PlaybackEvent>[])
+        .add(_PlaybackEvent(interval.titleKey, -1));
   }
   final points = events.keys.toList()..sort();
   final active = <String, int>{};
@@ -834,4 +871,23 @@ class _PlaybackEvent {
   }
   closeGroup();
   return (count, longestMs);
+}
+
+List<WellnessRankedValue> _rankedMedia(
+  Map<String, int> values,
+  Map<String, WellnessViewingSession> sessions,
+) {
+  final entries = values.entries.toList()
+    ..sort((a, b) {
+      final order = b.value.compareTo(a.value);
+      return order == 0 ? a.key.compareTo(b.key) : order;
+    });
+  return [
+    for (final e in entries)
+      WellnessRankedValue(
+        sessions[e.key]?.title ?? e.key,
+        e.value,
+        session: sessions[e.key],
+      ),
+  ];
 }

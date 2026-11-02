@@ -1,0 +1,104 @@
+en: Trending movies
+de: Angesagte Filme
+en: Trending series
+de: Angesagte Serien
+en: Top rated movies
+de: Bestbewertete Filme
+en: Top rated series
+de: Bestbewertete Serien
+en: Movies by genre
+de: Filme nach Genre
+en: Series by genre
+de: Serien nach Genre
+en: TMDB movies
+de: TMDB-Filme
+en: TMDB series
+de: TMDB-Serien
+en: Popular anime series
+de: Beliebte Anime-Serien
+en: Anime films
+de: Anime-Filme
+en: Top rated anime
+de: Bestbewertete Anime
+en: K-dramas
+de: K-Dramen
+en: Korean films
+de: Koreanische Filme
+en: Bollywood
+de: Bollywood
+en: Japanese films
+de: Japanische Filme
+en: C-dramas
+de: C-Dramen
+en: Thai films
+de: Thailändische Filme
+en: Spanish-language films
+de: Spanischsprachige Filme
+en: French films
+de: Französische Filme
+en: German series
+de: Deutsche Serien
+en: Italian films
+de: Italienische Filme
+en: Turkish series
+de: Türkische Serien
+en: Brazilian films
+de: Brasilianische Filme
+en: Trending anime
+de: Angesagte Anime
+en: Most popular anime
+de: Beliebteste Anime
+en: Public-domain classics
+de: Gemeinfreie Klassiker
+en: Newly added to the Archive
+de: Neu im Archive
+en: Open Movies
+de: Open Movies
+en: News
+de: Nachrichten
+en: Documentary
+de: Dokumentationen
+en: Kids
+de: Kinder
+en: Music
+de: Musik
+en: Classic
+de: Klassiker
+en: Free-to-air TV
+de: Free-TV
+en: What the world is watching this week, from TMDB.
+de: Was die Welt diese Woche schaut, von TMDB.
+en: Popular movies and series by genre, from TMDB.
+de: Beliebte Filme und Serien nach Genre, von TMDB.
+en: Search every movie and series on TMDB.
+de: Durchsuch alle Filme und Serien auf TMDB.
+en: Japanese animation, series and films, from TMDB.
+de: Japanische Animation, Serien und Filme, von TMDB.
+en: K-dramas, Bollywood, Japanese, Chinese and Thai titles, from TMDB.
+de: K-Dramen, Bollywood sowie japanische, chinesische und thailändische Titel, von TMDB.
+en: Spanish, French, German, Italian, Turkish and Brazilian titles, from TMDB.
+de: Spanische, französische, deutsche, italienische, türkische und brasilianische Titel, von TMDB.
+en: Details, IMDb ids, episodes and trailers for any title, from TMDB.
+de: Details, IMDb-IDs, Folgen und Trailer für jeden Titel, von TMDB.
+en: The Wikipedia summary and article link for movies and series.
+de: Die Wikipedia-Zusammenfassung und der Artikel-Link zu Filmen und Serien.
+en: Free, public live channels: news, documentaries, movies, kids and music, from the iptv-org lists. Geo-blocked and part-time channels are left out.
+de: Kostenlose, öffentliche Live-Sender: Nachrichten, Dokus, Filme, Kinder und Musik aus den iptv-org-Listen. Geoblockierte und zeitweise Sender sind ausgelassen.
+en: Free-to-air broadcasters from around the world (the Free-TV/IPTV list), by country.
+de: Frei empfangbare Sender aus aller Welt (die Free-TV/IPTV-Liste), nach Land.
+en: Public-domain feature films from archive.org, streamed directly.
+de: Gemeinfreie Spielfilme von archive.org, direkt gestreamt.
+en: Peer-to-peer copies of public-domain films from archive.org, with the Archive as a web seed.
+de: Peer-to-Peer-Kopien gemeinfreier Filme von archive.org, mit dem Archive als Web-Seed.
+en: Subtitles shipped with public-domain films on archive.org and with the Blender open movies.
+de: Untertitel, die bei gemeinfreien Filmen auf archive.org und bei den offenen Blender-Filmen dabei sind.
+en: Sintel, Big Buck Bunny, Tears of Steel and more: free, CC-licensed films, streamed directly.
+de: Sintel, Big Buck Bunny, Tears of Steel und mehr: freie, CC-lizenzierte Filme, direkt gestreamt.
+en: Legal, well-seeded torrents of the Blender open movies.
+de: Legale, gut geseedete Torrents der offenen Blender-Filme.
+en: Subtitles in every language from OpenSubtitles.org, no account needed.
+de: Untertitel in allen Sprachen von OpenSubtitles.org, ohne Konto.
+en: Must be ticked
+de: Muss angehakt sein
+en: Must be a number
+de: Muss eine Zahl sein

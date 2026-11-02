@@ -2,7 +2,6 @@ import 'package:better_player_plus/better_player.dart';
 import 'package:clipboard/clipboard.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -12,27 +11,44 @@ import '../design/app_tokens.dart';
 import '../mobile/widgets/page_kit.dart';
 import '../screens/common/player/player_sheet_ui.dart';
 import '../services/globle_method.dart';
+import 'package:flixquest/widgets/app_version_builder.dart';
 
+/// A streaming service the catalog can filter by. Shown as text and a
+/// monogram, never with the service's logo.
 class AppStreamingService {
-  const AppStreamingService(this.imagePath, this.name, this.providerId);
+  const AppStreamingService(this.name, this.providerId);
 
-  final String imagePath;
   final String name;
   final int providerId;
+
+  /// "N", "PV", "D+", "A+" …: initials of the name's words, keeping a "+".
+  String get monogram {
+    final base = name.replaceAll(' Kids', '');
+    final plus = base.endsWith('+');
+    final words = base
+        .replaceAll('+', '')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final letters = words.length == 1
+        ? words.first.substring(0, 1)
+        : words.take(2).map((w) => w.substring(0, 1)).join();
+    return '${letters.toUpperCase()}${plus ? '+' : ''}';
+  }
 }
 
 const appStreamingServices = <AppStreamingService>[
-  AppStreamingService('assets/images/netflix.png', 'Netflix', 8),
-  AppStreamingService('assets/images/amazon_prime.png', 'Prime Video', 9),
-  AppStreamingService('assets/images/disney_plus.png', 'Disney+', 337),
-  AppStreamingService('assets/images/hulu.png', 'Hulu', 15),
-  AppStreamingService('assets/images/hbo_max.png', 'Max', 384),
-  AppStreamingService('assets/images/apple_tv.png', 'Apple TV+', 350),
-  AppStreamingService('assets/images/peacock.png', 'Peacock', 387),
-  AppStreamingService('assets/images/itunes.png', 'iTunes', 2),
-  AppStreamingService('assets/images/youtube.png', 'YouTube', 188),
-  AppStreamingService('assets/images/paramount.png', 'Paramount+', 531),
-  AppStreamingService('assets/images/netflix.png', 'Netflix Kids', 175),
+  AppStreamingService('Netflix', 8),
+  AppStreamingService('Prime Video', 9),
+  AppStreamingService('Disney+', 337),
+  AppStreamingService('Hulu', 15),
+  AppStreamingService('Max', 384),
+  AppStreamingService('Apple TV+', 350),
+  AppStreamingService('Peacock', 387),
+  AppStreamingService('iTunes', 2),
+  AppStreamingService('YouTube', 188),
+  AppStreamingService('Paramount+', 531),
+  AppStreamingService('Netflix Kids', 175),
 ];
 
 /// Why a title can't play: a muted icon and the title, what went wrong in
@@ -130,30 +146,11 @@ class ReportErrorWidget extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.sm),
             ],
-            if (!hideButton)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await launchUrl(
-                      Uri.parse('https://t.me/flixquestgroup'),
-                      mode: LaunchMode.externalApplication,
-                    );
-                  },
-                  icon: Icon(PhosphorIcons.telegramLogo()),
-                  label: Text(
-                    tr('report_telegram'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
             const SizedBox(height: AppSpace.lg),
             Center(
-              child: FutureBuilder<PackageInfo>(
-                future: PackageInfo.fromPlatform(),
-                builder: (context, snapshot) {
-                  final version = snapshot.data?.version ?? currentAppVersion;
+              child: AppVersionBuilder(
+                builder: (context, installed) {
+                  final version = installed ?? currentAppVersion;
                   return Text(
                     'v$version',
                     style: AppType.metadata.copyWith(color: palette.mutedText),

@@ -3,6 +3,7 @@ import 'package:flixquest/mobile/widgets/poster_card.dart';
 import 'package:flixquest/mobile/widgets/poster_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixquest/mobile/widgets/media_art.dart';
 
 MediaItem _item(int id) => MediaItem(
       kind: MediaKind.movie,
@@ -30,7 +31,13 @@ void main() {
     );
 
     expect(find.byType(PosterCard), findsNWidgets(5));
-    expect(find.text('Movie 0'), findsNothing);
+    // No caption under the poster; with no artwork (as here) the name is
+    // printed on the empty panel itself, inside the poster (4.6.0).
+    expect(find.text('Movie 0'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(MediaArtFallback), matching: find.text('Movie 0')),
+        findsOneWidget);
     expect(find.text('7.6'), findsNothing);
   });
 }

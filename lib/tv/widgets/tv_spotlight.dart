@@ -1,3 +1,4 @@
+import '../../ratings/rating_strip.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -16,6 +17,7 @@ import '../app/tv_design.dart';
 import '../models/tv_media_item.dart';
 import '../../design/title_logo.dart';
 
+import '../../l10n/number_format.dart';
 export '../../design/title_logo.dart';
 
 /// Full-bleed artwork for the item in the spotlight.
@@ -126,7 +128,7 @@ class _TvBackdropState extends State<TvBackdrop> {
                 palette.scrim(0.2),
                 palette.scrim(0),
               ],
-              stops: <double>[0, 0.32, 0.62, 0.85],
+              stops: const <double>[0, 0.32, 0.62, 0.85],
             ),
           ),
         ),
@@ -142,7 +144,7 @@ class _TvBackdropState extends State<TvBackdrop> {
                 palette.scrim(0.85),
                 palette.page,
               ],
-              stops: <double>[0, 0.42, 0.76, 1],
+              stops: const <double>[0, 0.42, 0.76, 1],
             ),
           ),
         ),
@@ -174,7 +176,7 @@ class TvSpotlightData {
         if (item.year case final year?) year,
         isMovie ? tr('movie') : tr('series'),
         if (item.rating case final rating? when rating > 0)
-          '★ ${rating.toStringAsFixed(1)}',
+          '★ ${rating.toLocalFixed(1)}',
         if (item.progressLabel case final label?) label,
       ],
       overview: item.overview,
@@ -284,16 +286,24 @@ class TvSpotlightInfo extends StatelessWidget {
         _buildTitle(context),
         if (data.facts.isNotEmpty) ...<Widget>[
           const SizedBox(height: 8),
-          Text(
-            data.facts.join('   '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: palette.secondaryText,
-              fontFamily: 'FigtreeSB',
-              fontSize: 14,
-              height: 1.1,
-            ),
+          Row(
+            children: <Widget>[
+              if (data.item case final item?)
+                RatingStrip(item: item, gapAfter: 12),
+              Flexible(
+                child: Text(
+                  data.facts.join('   '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.secondaryText,
+                    fontFamily: 'FigtreeSB',
+                    fontSize: 14,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
         if (data.overview.isNotEmpty) ...<Widget>[

@@ -17,12 +17,9 @@ import 'package:flixquest/provider/app_dependency_provider.dart';
 import 'package:flixquest/provider/bookmark_provider.dart';
 import 'package:flixquest/provider/recently_watched_provider.dart';
 import 'package:flixquest/provider/settings_provider.dart';
-import 'package:flixquest/screens/common/update_screen.dart';
-import 'package:flixquest/widgets/hosted_ads_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -219,7 +216,6 @@ Future<List<Widget>> _rows(
 
 String _describe(Widget row) => switch (row) {
       HeroCarousel() => 'hero',
-      HomeAdSlot() => 'ad',
       HomeOptionalRow() => 'update',
       CategorySection() => 'category',
       ContinueRow(:final title) => title,
@@ -232,8 +228,7 @@ String _describe(Widget row) => switch (row) {
 void main() {
   setUp(_setUp);
 
-  testWidgets('All: the rows in order, three ads spread down the page',
-      (tester) async {
+  testWidgets('All: the rows in order, with no ads', (tester) async {
     final feed = await HomeFeedController(_FakeSource()).load(HomeFilter.all);
     final rows = await _rows(
       tester,
@@ -243,16 +238,14 @@ void main() {
       myList: _series([150]),
     );
     // Every chart comes as a pair, movies then series; only the viewer's
-    // own rows hold both. One ad sits under the hero, two further down.
+    // own rows hold both. AZonne carries no ad rows.
     expect(rows.map(_describe), <String>[
       'hero',
-      'ad',
       'continue_watching',
       'top_10_movies_today',
       'top_10_series_today',
       'trending_movies_week',
       'trending_series_week',
-      'ad',
       'my_list',
       'new_movies',
       'new_episodes',
@@ -263,22 +256,7 @@ void main() {
       'top_rated_movies',
       'top_rated_series',
       'upcoming_movies',
-      'ad',
     ]);
-    // Each slot carries its own ad-tag id, and the tab's own prefix.
-    expect(
-      rows.whereType<HomeAdSlot>().map((slot) => slot.placement),
-      <String>['home_all_hero', 'home_all_trending', 'home_all_genres'],
-    );
-    // The mid-feed slot is the medium rectangle.
-    expect(
-      rows.whereType<HomeAdSlot>().map((slot) => slot.variant),
-      <HostedBannerVariant>[
-        HostedBannerVariant.standard,
-        HostedBannerVariant.tall,
-        HostedBannerVariant.standard,
-      ],
-    );
     // And no catalogue row mixes the two.
     for (final row in rows.whereType<PosterRow>()) {
       if (row.title == 'my_list') continue;
@@ -364,50 +342,6 @@ void main() {
     expect(source.loads, loads);
   });
 
-  testWidgets('update notice stays below filters and above the hero',
-      (tester) async {
-    PackageInfo.setMockInitialValues(
-      appName: 'FlixQuest',
-      packageName: 'com.test.fq',
-      version: '4.0.0',
-      buildNumber: '1',
-      buildSignature: '',
-    );
-    final dependencies = AppDependencyProvider()
-      ..setUpdateConfiguration(
-        forced: false,
-        latestVersion: '4.2.0',
-        latestBuild: 2,
-        minimumBuild: 0,
-        downloadUrl: 'https://example.com/update.apk',
-        changeLog: '',
-      );
-    await tester.pumpWidget(
-      _app(
-        dependencies: dependencies,
-        child: HomeScreen(
-          source: _FakeSource(),
-          findTint: null,
-          showTitleLogos: false,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UpdateBottom), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.byType(UpdateBottom)).dy,
-      lessThan(tester.getTopLeft(find.byType(HeroCarousel)).dy),
-    );
-    expect(
-      find.descendant(
-        of: find.byType(UpdateBottom),
-        matching: find.byType(IconButton),
-      ),
-      findsNothing,
-    );
-  });
-
   testWidgets('the featured title stays put across a refresh', (tester) async {
     await tester.pumpWidget(
       _app(
@@ -425,7 +359,7 @@ void main() {
     final hero = heroes().first;
     expect(hero.continuing, isTrue);
     expect(hero.item.id, 90);
-    // Then FlixQuest's spotlight: this week's trending.
+    // Then AZonne's spotlight: this week's trending.
     expect(heroes().length, greaterThan(1));
 
     await tester.fling(
@@ -435,6 +369,49 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(heroes().first.item.stableId, hero.item.stableId);
+  });
+
+  testWidgets('the hero holds still while it has gamepad focus',
+      (tester) async {
+    await tester.pumpWidget(
+      _app(
+        child: HomeScreen(
+          source: _FakeSource(),
+          findTint: null,
+          showTitleLogos: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final carousel = find.byType(HeroCarousel);
+    expect(tester.widget<HeroCarousel>(carousel).heroes.length,
+        greaterThan(1));
+    Key? showing() => tester
+        .widgetList<HeroCard>(
+            find.descendant(of: carousel, matching: find.byType(HeroCard)))
+        .last
+        .key;
+
+    // Focused: a turn would swap the card out from under the focus and
+    // drop it somewhere else on the page.
+    final first = showing();
+    final node = FocusManager.instance.rootScope.traversalDescendants
+        .firstWhere((n) =>
+            n.context?.findAncestorWidgetOfExactType<HeroCarousel>() != null);
+    node.requestFocus();
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(showing(), first);
+    expect(node.hasFocus, isTrue);
+
+    // Once focus moves on, it turns again.
+    node.unfocus();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(showing(), isNot(first));
   });
 
   testWidgets('when nothing loads, a quiet message and Retry', (tester) async {
@@ -483,7 +460,7 @@ void main() {
           .map((text) => text.data);
       expect(accentTexts, isEmpty);
       expect(find.text('CONTINUE_WATCHING'), findsOneWidget);
-      expect(find.text('FLIXQUEST'), findsOneWidget);
+      expect(find.text('AZONNE'), findsOneWidget);
       final accentIcons = tester
           .widgetList<Icon>(find.byType(Icon))
           .where((icon) => icon.color == accent);

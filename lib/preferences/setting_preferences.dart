@@ -49,6 +49,16 @@ class SettingsPreferences {
     return sharedPrefsSingleton.getString(IMAGE_QUALITY_STATUS) ?? 'w500/';
   }
 
+  static const RPDB_POSTERS_STATUS = 'rpdbPostersStatus';
+
+  setRpdbPosters(bool value) async {
+    sharedPrefsSingleton.setBool(RPDB_POSTERS_STATUS, value);
+  }
+
+  Future<bool> getRpdbPosters() async {
+    return sharedPrefsSingleton.getBool(RPDB_POSTERS_STATUS) ?? true;
+  }
+
   static const MATERIAL3_MODE_STATUS = 'materialStatus';
 
   setMaterial3Mode(bool value) async {
@@ -76,25 +86,6 @@ class SettingsPreferences {
 
   Future<int> getSeekDuraion() async {
     return sharedPrefsSingleton.getInt(SEEK_PREFERENCE) ?? 10;
-  }
-
-  // 0 turns holding that edge of the player off.
-  static const FAST_HOLD_SPEED = 'fast_hold_speed';
-  setFastHoldSpeed(double speed) async {
-    sharedPrefsSingleton.setDouble(FAST_HOLD_SPEED, speed);
-  }
-
-  Future<double> getFastHoldSpeed() async {
-    return sharedPrefsSingleton.getDouble(FAST_HOLD_SPEED) ?? 2;
-  }
-
-  static const SLOW_HOLD_SPEED = 'slow_hold_speed';
-  setSlowHoldSpeed(double speed) async {
-    sharedPrefsSingleton.setDouble(SLOW_HOLD_SPEED, speed);
-  }
-
-  Future<double> getSlowHoldSpeed() async {
-    return sharedPrefsSingleton.getDouble(SLOW_HOLD_SPEED) ?? .5;
   }
 
   // static const MIN_BUFFER_PREFERENCE = 'min_buffer';
@@ -265,8 +256,8 @@ class SettingsPreferences {
 
   static const USE_PROXY = 'use_proxy';
 
-  Future<void> setUseProxy(bool useProxy) async {
-    await sharedPrefsSingleton.setBool(USE_PROXY, useProxy);
+  setUseProxy(bool useProxy) {
+    sharedPrefsSingleton.setBool(USE_PROXY, useProxy);
   }
 
   Future<bool> getUseProxy() async {
@@ -310,15 +301,6 @@ class SettingsPreferences {
   Future<bool> getPlayerAmbientGlowEnabled() async {
     return sharedPrefsSingleton.getBool(PLAYER_AMBIENT_GLOW_ENABLED) ?? false;
   }
-
-  static const STREAMING_DND = 'do_not_disturb_while_streaming';
-
-  Future<void> setStreamingDnd(bool value) async {
-    await sharedPrefsSingleton.setBool(STREAMING_DND, value);
-  }
-
-  Future<bool> getStreamingDnd() async =>
-      sharedPrefsSingleton.getBool(STREAMING_DND) ?? false;
 
   static const AUTO_PIP_ON_LEAVE = 'auto_pip_on_leave';
 

@@ -1,0 +1,60 @@
+en: Episodes
+de: Folgen
+en: Could not load add-on details.
+de: Die Add-on-Details konnten nicht geladen werden.
+en: No episodes available.
+de: Keine Folgen verfügbar.
+en: Cast
+de: Besetzung
+en: Director
+de: Regie
+en: Writer
+de: Drehbuch
+en: Runtime
+de: Laufzeit
+en: Country
+de: Land
+en: Trailer
+de: Trailer
+en: See all
+de: Alle anzeigen
+en: Could not load add-on streams. Please try again.
+de: Add-on-Streams konnten nicht geladen werden. Bitte erneut versuchen.
+en: No add-ons installed. Add some in Add-ons.
+de: Keine Add-ons installiert. Öffne den Reiter Add-ons, um welche hinzuzufügen.
+en: None of your add-ons serves streams for this title. Find stream add-ons under Add-ons › Discover.
+de: Keines deiner Add-ons liefert Streams für diesen Titel. Stream-Add-ons findest du unter Add-ons › Entdecken.
+en: AZonne modifications © 2026 Winston.\nUpstream software © 2018–2026 Beamlak Aschalew. GNU GPL v3.
+de: AZonne-Anpassungen © 2026 Winston.\nUrsprüngliche Software © 2018–2026 Beamlak Aschalew. GNU GPL v3.
+en: AZonne for Windows
+de: AZonne für Windows
+en: Compact desktop browsing and a full-screen TV experience, with local mode and theme preferences, controller navigation and an on-screen keyboard.
+de: Kompakte Desktop-Ansicht und TV-Vollbild mit lokalen Ansichts- und Design-Einstellungen, Controller-Steuerung und Bildschirmtastatur.
+en: Independent accounts
+de: Eigene Benutzerkonten
+en: AZonne accounts keep viewer profiles, devices, viewing history, add-ons and personal preferences together. Guest use remains local. Email and Google sign-in depend on the configured authentication providers.
+de: AZonne-Konten verbinden Profile, Geräte, Wiedergabeverlauf, Add-ons und persönliche Einstellungen. Gastdaten bleiben lokal. E-Mail- und Google-Anmeldung benötigen eingerichtete Anmeldedienste.
+en: Compact title details
+de: Kompakte Detailansichten
+en: Movie, series, season and episode pages keep navigation, playback and information close together. Statistics use clean posters and episode images without rating overlays.
+de: Bei Filmen, Serien, Staffeln und Folgen liegen Navigation, Wiedergabe und Informationen nah beieinander. Die Statistik zeigt Poster und Episodenbilder ohne eingeblendete Bewertungen.
+en: AZonne has its own Windows name, icons and portable launcher. Existing local data can be imported without replacing the original installation.
+de: AZonne hat einen eigenen Windows-Namen, eigene Symbole und einen portablen Launcher. Vorhandene lokale Daten lassen sich übernehmen, ohne die ursprüngliche Installation zu ersetzen.
+en: AZonne is an independent Windows adaptation of the open-source project by Beamlak Aschalew. It is maintained by Winston and is not endorsed by the original developers. Please report AZonne-specific issues to its maintainer.
+de: AZonne ist eine unabhängige Windows-Anpassung des quelloffenen Projekts von Beamlak Aschalew. Winston betreut die Anpassung; sie ist kein Angebot der ursprünglichen Entwickler. Melde AZonne-spezifische Probleme bitte an den Betreuer.
+en: Upstream source code
+de: Ursprünglicher Quellcode
+
+en: Use this design
+de: Dieses Design verwenden
+en: Active design
+de: Aktives Design
+
+en: AZonne classic: compact desktop grids, large TV rows, portrait artwork and a clear sidebar.
+de: AZonne klassisch: kompakte Desktop-Raster, große TV-Reihen, Hochformat-Poster und eine übersichtliche Seitenleiste.
+
+en: Cinematic artwork, Up Next first, theatrical posters and quiet glass surfaces, adapted for desktop and TV.
+de: Kinoreife Bilder, „Als Nächstes“ zuerst, Filmplakate und ruhige Glasflächen, angepasst an Desktop und TV.
+
+en: Deep navy surfaces, collection hubs, glowing poster cards and a sidebar that expands on TV focus.
+de: Tiefblaue Flächen, Sammlungs-Kacheln, leuchtende Posterkarten und eine Seitenleiste, die sich beim TV-Fokus öffnet.

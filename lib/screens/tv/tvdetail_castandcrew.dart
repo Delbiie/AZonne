@@ -36,8 +36,12 @@ class _TVDetailCastAndCrewState extends State<TVDetailCastAndCrew> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    _credits = _load();
+  }
+
+  Future<Credits> _load() {
     final settings = context.read<SettingsProvider>();
-    _credits = fetchCredits(
+    return fetchCredits(
       Endpoints.getFullTVCreditsUrl(widget.id, settings.appLanguage),
       settings.enableProxy,
       context.read<AppDependencyProvider>().tmdbProxy,
@@ -46,5 +50,5 @@ class _TVDetailCastAndCrewState extends State<TVDetailCastAndCrew> {
 
   @override
   Widget build(BuildContext context) =>
-      CreditsScreen(title: widget.title, credits: _credits);
+      CreditsScreen(title: widget.title, credits: _credits, reload: _load);
 }

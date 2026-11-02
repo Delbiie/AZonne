@@ -1,16 +1,15 @@
+import '../../l10n/content_language.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flixquest/design/design_cards.dart';
 import 'package:flutter/material.dart';
 
 import '../../catalog/catalog_controller.dart';
-import '../../data/ads/content_ads.dart';
 import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../design/skeleton.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/pill_button.dart';
-import '../widgets/poster_card.dart';
 import '../widgets/poster_grid.dart';
 import '../widgets/media_rows.dart';
 
@@ -136,13 +135,15 @@ class _CollectionGrid extends StatefulWidget {
   State<_CollectionGrid> createState() => _CollectionGridState();
 }
 
-class _CollectionGridState extends State<_CollectionGrid> {
+class _CollectionGridState extends State<_CollectionGrid>
+    with FollowsContentLanguage {
   final List<MediaItem> _items = <MediaItem>[];
   final Set<String> _seen = <String>{};
   int _nextPage = 1;
   bool _loading = false;
   bool _ended = false;
   bool _failed = false;
+  int _round = 0;
 
   @override
   void initState() {
@@ -150,24 +151,40 @@ class _CollectionGridState extends State<_CollectionGrid> {
     _loadMore();
   }
 
+  /// 4.7.0 item L: the grid starts over in the new app language.
+  @override
+  void onContentLanguageChanged() {
+    setState(() {
+      _round++;
+      _items.clear();
+      _seen.clear();
+      _nextPage = 1;
+      _loading = false;
+      _ended = false;
+      _failed = false;
+    });
+    _loadMore();
+  }
+
   Future<void> _loadMore() async {
     if (_loading || _ended) return;
+    final round = _round;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
       final page = await widget.collection.loadPage(_nextPage);
-      if (!mounted) return;
+      if (!mounted || round != _round) return;
       setState(() {
         _nextPage++;
         if (page.isEmpty) _ended = true;
         _items.addAll(page.where((item) => _seen.add(item.stableId)));
       });
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && round == _round) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && round == _round) setState(() => _loading = false);
     }
   }
 
@@ -182,14 +199,8 @@ class _CollectionGridState extends State<_CollectionGrid> {
     return false;
   }
 
-  /// A Kids or Family genre's titles show no ads, nor do the ones they open
-  /// from the grid's sheets.
   @override
-  Widget build(BuildContext context) => widget.collection.adFree
-      ? ContentAdScope(adFree: true, child: Builder(builder: _grid))
-      : _grid(context);
-
-  Widget _grid(BuildContext context) {
+  Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final gutter = widget.gutter;
     final columns = posterGridColumns(context);
@@ -197,12 +208,6 @@ class _CollectionGridState extends State<_CollectionGrid> {
       onNotification: _onScroll,
       child: CustomScrollView(
         slivers: <Widget>[
-          if (widget.collection.adPlacement case final placement?)
-            SliverToBoxAdapter(
-              child: RemoteHostedAdsBanner(
-                placement: placement,
-              ),
-            ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, 0),
             sliver: SliverGrid.builder(
@@ -214,8 +219,9 @@ class _CollectionGridState extends State<_CollectionGrid> {
               itemBuilder: (context, index) => index >= _items.length
                   ? const SkeletonBlock()
                   : LayoutBuilder(
-                      builder: (context, constraints) => PosterCard(
-                        item: _items[index],
+                      builder: (context, constraints) => DesignCards.card(
+                        context,
+                        _items[index],
                         width: constraints.maxWidth,
                         badge: recencyBadge(_items[index]),
                       ),

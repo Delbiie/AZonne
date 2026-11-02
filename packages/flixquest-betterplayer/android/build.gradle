@@ -1,0 +1,100 @@
+group 'uz.shs.better_player_plus'
+version '1.0-SNAPSHOT'
+
+buildscript {
+    ext.media3Version = "1.8.0"
+    ext.lifecycleVersion = "2.9.4"
+    ext.annotationVersion = "1.9.1"
+    ext.workVersion = "2.10.5"
+    ext.coreVersion = "1.15.0"
+    ext.gradleVersion = "8.7.3"
+    ext.kotlinVersion = "1.9.25"
+
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.3'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion"
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace 'uz.shs.better_player_plus'
+    compileSdkVersion 35
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = '11'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        minSdkVersion 21
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+        // The FFmpeg extension's decoders are native code built for phones;
+        // a host (Linux x86_64) build of the same media3 ffmpeg_jni.cc can be
+        // pointed to with FQ_HOST_FFMPEG_JNI_DIR so the Robolectric playback
+        // tests decode AC-3/E-AC-3/DTS through FfmpegAudioRenderer too.
+        unitTests.all {
+            def dir = System.getenv("FQ_HOST_FFMPEG_JNI_DIR")
+            if (dir) systemProperty 'java.library.path', dir
+        }
+    }
+
+    dependencies {
+        implementation "androidx.media:media:1.7.1"
+        
+        // Media3 (new ExoPlayer) dependencies
+        implementation "androidx.media3:media3-ui:$media3Version"
+        implementation "androidx.media3:media3-session:$media3Version"
+        implementation "androidx.media3:media3-exoplayer:$media3Version"
+        implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+        implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+        implementation "androidx.media3:media3-datasource-cronet:$media3Version"
+        implementation "androidx.media3:media3-exoplayer-smoothstreaming:$media3Version"
+        implementation "androidx.media3:media3-cast:$media3Version"
+        // FFmpeg audio decoders (AC-3, E-AC-3, DTS, TrueHD, …) for phones
+        // without them: Jellyfin's prebuilt media3 extension, same media3.
+        implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1"
+        
+        implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion"
+        implementation "androidx.lifecycle:lifecycle-common:$lifecycleVersion"
+        implementation "androidx.lifecycle:lifecycle-common-java8:$lifecycleVersion"
+        implementation "androidx.annotation:annotation:$annotationVersion"
+        implementation "androidx.work:work-runtime:$workVersion"
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlinVersion"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    // Real ExoPlayer playback of real files in unit tests (multi-audio MKV/MP4/HLS).
+    testImplementation "androidx.media3:media3-test-utils:$media3Version"
+    testImplementation "androidx.media3:media3-test-utils-robolectric:$media3Version"
+    testImplementation "androidx.test:core:1.6.1"
+    testImplementation "androidx.test.ext:junit:1.2.1"
+}

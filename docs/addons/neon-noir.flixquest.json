@@ -1,0 +1,22 @@
+{
+  "flixquest": 1,
+  "id": "pro.flixquest.theme.neon-noir",
+  "name": "Neon Noir",
+  "version": "1.0.0",
+  "author": "AZonne",
+  "description": "Near-black with a magenta glow, bordered posters and titles.",
+  "theme": {
+    "mode": "dark",
+    "accent": "#FF2E88",
+    "background": "#07070B",
+    "surface": "#14141C",
+    "text": "#F5F5FA",
+    "fontFamily": "sans-serif-condensed",
+    "cardStyle": {
+      "radius": 4,
+      "border": "#55FF2E88",
+      "borderWidth": 1,
+      "showTitles": true
+    }
+  }
+}

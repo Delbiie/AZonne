@@ -1,8 +1,16 @@
+import '../../l10n/content_language.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/desktop_experience.dart';
+import '../../ratings/rating_strip.dart';
+import '../../l10n/tx.dart';
+import 'package:flixquest/design/design_cards.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
+import '../../addons/addon_runtime.dart';
+import '../../addons/ui/addon_widgets.dart';
 import '../../widgets/playback_action.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
@@ -11,9 +19,9 @@ import '../../catalog/catalog_controller.dart';
 import '../../catalog/media_item.dart';
 import '../../catalog/media_search.dart';
 import '../../constants/app_constants.dart';
+import '../../design/app_design.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
-import '../../design/flix_ai_mark.dart';
 import '../../design/skeleton.dart';
 import '../../models/genres.dart';
 import '../../models/person.dart';
@@ -25,16 +33,15 @@ import '../app/mobile_tabs.dart';
 import '../collections.dart';
 import '../playback.dart';
 import 'discover_screen.dart';
-import 'flix_ai_screen.dart';
 import '../widgets/category_section.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/media_art.dart';
 import '../widgets/page_kit.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/poster_card.dart';
-import '../widgets/poster_grid.dart' show posterGridColumns;
 import '../widgets/section_header.dart';
 import '../widgets/title_sheet.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 /// Which kinds of result Search shows.
 enum SearchFilter { all, movies, series, people }
@@ -72,7 +79,8 @@ class SearchScreen extends StatefulWidget {
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends State<SearchScreen>
+    with FollowsContentLanguage {
   final TextEditingController _query = TextEditingController();
   final FocusNode _field = FocusNode(debugLabel: 'Search field');
   late final SettingsPreferences _preferences =
@@ -199,7 +207,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _search(String query) async {
     final generation = ++_generation;
-    context.read<SettingsProvider>().analytics.trackSearch(query);
     final source = widget.source ??
         TmdbSearchSource(
           settings: context.read<SettingsProvider>(),
@@ -211,6 +218,21 @@ class _SearchScreenState extends State<SearchScreen> {
       _results = results;
       _searching = false;
     });
+  }
+
+  /// 4.7.0 item L: suggestions and the results on show are asked for again
+  /// in the new app language.
+  @override
+  void onContentLanguageChanged() {
+    setState(() {
+      _suggestions = widget.loadSuggestions?.call() ??
+          const CatalogController().loadSearchSuggestions(
+            settings: context.read<SettingsProvider>(),
+            dependencies: context.read<AppDependencyProvider>(),
+          );
+    });
+    final query = _text;
+    if (_results != null && MediaSearch.searchable(query)) _search(query);
   }
 
   /// Puts [query] in the field and searches for it, as tapping a recent
@@ -283,6 +305,10 @@ class _SearchScreenState extends State<SearchScreen> {
     } else {
       content = _resultSlivers(context, results);
     }
+    final addonSlivers = <Widget>[
+      if (typed && addonStore.searchCatalogs().isNotEmpty)
+        SliverToBoxAdapter(child: AddonSearchSection(query: _text)),
+    ];
 
     return ColoredBox(
       color: palette.page,
@@ -295,6 +321,11 @@ class _SearchScreenState extends State<SearchScreen> {
             delegate: _SearchHeaderDelegate(
               topInset: media.padding.top,
               palette: palette,
+              largeTitle: switch (AppDesign.of(context).kind) {
+                DesignKind.apple => tr('search'),
+                DesignKind.prime => tx('Find'),
+                _ => null,
+              },
               chips: showResults && !results.isEmpty ? _chips() : null,
               field: Padding(
                 padding: EdgeInsets.symmetric(
@@ -303,7 +334,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: SearchPill(
                   controller: _query,
                   focusNode: _field,
-                  hint: tr('search_hint'),
+                  hint: _hint(context),
                   searching: _searching,
                   onChanged: _onChanged,
                   onSubmitted: _onSubmitted,
@@ -312,61 +343,8 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ),
-          if (!typed)
-            SliverToBoxAdapter(
-                child: Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: AppSpace.gutter(context), vertical: AppSpace.sm),
-              child: Material(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(AppRadii.hero),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                          settings: const RouteSettings(name: '/flix-ai'),
-                          builder: (_) => const FlixAiScreen())),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: <Widget>[
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                            color: palette.idleFill, shape: BoxShape.circle),
-                        alignment: Alignment.center,
-                        child: FlixAiMark(
-                            height: 22, color: palette.foreground),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('FlixAI',
-                                  style: AppType.cardTitle.copyWith(
-                                      fontSize: 15,
-                                      color: palette.foreground)),
-                              const SizedBox(height: 2),
-                              Text(tr('flix_ai_search_cta'),
-                                  style: AppType.metadata.copyWith(
-                                      fontSize: 13,
-                                      color: palette.mutedText)),
-                            ]),
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      Icon(
-                          Directionality.of(context) == TextDirection.rtl
-                              ? PhosphorIcons.caretLeft()
-                              : PhosphorIcons.caretRight(),
-                          size: 16,
-                          color: palette.mutedText),
-                    ]),
-                  ),
-                ),
-              ),
-            )),
           ...content,
+          ...addonSlivers,
           SliverToBoxAdapter(
             child: SizedBox(height: media.padding.bottom + AppSpace.xxl),
           ),
@@ -374,6 +352,15 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     );
   }
+
+  /// The field's prompt in the design's words.
+  String _hint(BuildContext context) => switch (AppDesign.of(context).kind) {
+        DesignKind.netflix => tx('Search shows, movies, add-ons…'),
+        DesignKind.prime => tx('Actors, titles, genres…'),
+        DesignKind.apple => tx('Shows, Movies, People and More'),
+        DesignKind.disney => tx('Search by title, character, or genre'),
+        DesignKind.classic => tr('search_hint'),
+      };
 
   List<FilterChipSpec> _chips() => <FilterChipSpec>[
         for (final (filter, label) in <(SearchFilter, String)>[
@@ -391,58 +378,96 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // Before anything is typed.
 
-  List<Widget> _startSlivers(BuildContext context) => <Widget>[
-        if (_recents.isNotEmpty)
-          SliverToBoxAdapter(
-            child: _RecentSearches(
-              searches: _recents,
-              onSearch: (query) {
-                _fill(query);
-                _remember(query);
-              },
-              onRemove: _forget,
-              onClear: _forgetAll,
-            ),
+  /// What Search shows before anything is typed, in the design's order:
+  /// the app's recents, the filtered browser, top searches and genres; the
+  /// Netflix style's one list of recommendations; the Prime Video, Apple TV
+  /// and Disney+ styles' category tiles first.
+  List<Widget> _startSlivers(BuildContext context) {
+    final kind = AppDesign.of(context).kind;
+    final recents = <Widget>[
+      if (_recents.isNotEmpty)
+        SliverToBoxAdapter(
+          child: _RecentSearches(
+            searches: _recents,
+            onSearch: (query) {
+              _fill(query);
+              _remember(query);
+            },
+            onRemove: _forget,
+            onClear: _forgetAll,
           ),
+        ),
+    ];
+    if (kind == DesignKind.classic) {
+      return <Widget>[
+        ...recents,
         SliverToBoxAdapter(child: _BrowseWithFilters(onTap: _openFilters)),
         ..._suggestionSlivers(context, withGenres: true),
       ];
+    }
+    return <Widget>[
+      ...recents,
+      ..._suggestionSlivers(
+        context,
+        withGenres: kind != DesignKind.netflix,
+        genresFirst: true,
+      ),
+      SliverToBoxAdapter(child: _BrowseWithFilters(onTap: _openFilters)),
+    ];
+  }
 
   List<Widget> _suggestionSlivers(
     BuildContext context, {
     required bool withGenres,
-  }) =>
-      <Widget>[
-        SliverToBoxAdapter(
-          child: FutureBuilder<SearchSuggestions>(
-            future: _suggestions,
-            builder: (context, snapshot) {
-              final suggestions = snapshot.data ?? SearchSuggestions.empty;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (suggestions.topSearches.isNotEmpty)
-                    _TopSearches(items: suggestions.topSearches),
-                  if (withGenres) ...<Widget>[
-                    if (suggestions.movieGenres.isNotEmpty)
-                      _GenreTiles(
-                        title: tr('movie_genres'),
-                        kind: MediaKind.movie,
-                        genres: suggestions.movieGenres,
-                      ),
-                    if (suggestions.seriesGenres.isNotEmpty)
-                      _GenreTiles(
-                        title: tr('series_genres'),
-                        kind: MediaKind.series,
-                        genres: suggestions.seriesGenres,
-                      ),
-                  ],
-                ],
-              );
-            },
-          ),
+    bool genresFirst = false,
+  }) {
+    final kind = AppDesign.of(context).kind;
+    final topTitle = switch (kind) {
+      DesignKind.netflix => tx('Recommended TV shows & movies'),
+      DesignKind.apple => tx('Top searches'),
+      _ => tr('top_searches'),
+    };
+    return <Widget>[
+      SliverToBoxAdapter(
+        child: SettledFutureBuilder<SearchSuggestions>(
+          future: _suggestions,
+          builder: (context, snapshot) {
+            final suggestions = snapshot.data ?? SearchSuggestions.empty;
+            final top = <Widget>[
+              if (suggestions.topSearches.isNotEmpty)
+                _TopSearches(items: suggestions.topSearches, title: topTitle),
+            ];
+            final genres = <Widget>[
+              if (withGenres) ...<Widget>[
+                if (suggestions.movieGenres.isNotEmpty)
+                  _GenreTiles(
+                    title: kind == DesignKind.apple
+                        ? tx('Browse movies')
+                        : tr('movie_genres'),
+                    kind: MediaKind.movie,
+                    genres: suggestions.movieGenres,
+                  ),
+                if (suggestions.seriesGenres.isNotEmpty)
+                  _GenreTiles(
+                    title: kind == DesignKind.apple
+                        ? tx('Browse TV shows')
+                        : tr('series_genres'),
+                    kind: MediaKind.series,
+                    genres: suggestions.seriesGenres,
+                  ),
+              ],
+            ];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: genresFirst
+                  ? <Widget>[...genres, ...top]
+                  : <Widget>[...top, ...genres],
+            );
+          },
         ),
-      ];
+      ),
+    ];
+  }
 
   // Nothing found.
 
@@ -451,7 +476,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final gutter = AppSpace.gutter(context);
     return <Widget>[
       SliverToBoxAdapter(
-        child: FutureBuilder<SearchSuggestions>(
+        child: SettledFutureBuilder<SearchSuggestions>(
           future: _suggestions,
           builder: (context, snapshot) {
             final suggestions = snapshot.data ?? SearchSuggestions.empty;
@@ -518,7 +543,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<Widget> _resultSlivers(BuildContext context, SearchResults results) {
     final gutter = AppSpace.gutter(context);
-    final columns = posterGridColumns(context);
     bool shows(SearchFilter filter) =>
         _filter == SearchFilter.all || _filter == filter;
     final top = results.topResult;
@@ -526,16 +550,12 @@ class _SearchScreenState extends State<SearchScreen> {
     Widget grid(List<MediaItem> items) => SliverPadding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.rowGap),
           sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: PosterCard.aspectRatio,
-            ),
+            gridDelegate: DesignCards.gridDelegate(context),
             itemCount: items.length,
             itemBuilder: (context, index) => LayoutBuilder(
-              builder: (context, constraints) => PosterCard(
-                item: items[index],
+              builder: (context, constraints) => DesignCards.card(
+                context,
+                items[index],
                 width: constraints.maxWidth,
                 onTap: () => _open(items[index]),
               ),
@@ -602,8 +622,13 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.palette,
     required this.field,
     this.chips,
+    this.largeTitle,
   });
 
+  /// A large page title over the field (the Apple TV and Prime Video
+  /// styles' "Search" and "Find").
+  final String? largeTitle;
+  static const _titleRow = 48.0;
   final double topInset;
   final AppPalette palette;
   final Widget field;
@@ -613,7 +638,11 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
   static const _chipRow = FilterChips.height + 12;
 
   @override
-  double get maxExtent => topInset + _fieldRow + (chips == null ? 0 : _chipRow);
+  double get maxExtent =>
+      topInset +
+      (largeTitle == null ? 0 : _titleRow) +
+      _fieldRow +
+      (chips == null ? 0 : _chipRow);
 
   @override
   double get minExtent => maxExtent;
@@ -631,6 +660,23 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
         padding: EdgeInsets.only(top: topInset),
         child: Column(
           children: <Widget>[
+            if (largeTitle != null)
+              SizedBox(
+                height: _titleRow,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: AppSpace.gutter(context)),
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomStart,
+                    child: Text(
+                      largeTitle!,
+                      maxLines: 1,
+                      style:
+                          AppType.pageTitle.copyWith(color: palette.foreground),
+                    ),
+                  ),
+                ),
+              ),
             SizedBox(height: _fieldRow, child: Center(child: field)),
             if (chips != null)
               Padding(
@@ -733,6 +779,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     return Material(
       color: palette.idleFill,
       borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -741,18 +788,20 @@ class _Pill extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: EdgeInsets.symmetric(
+              horizontal: tv ? 20 : 14, vertical: tv ? 16 : 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(icon, size: 15, color: palette.mutedText),
+              Icon(icon, size: tv ? 24 : 15, color: palette.mutedText),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.body.copyWith(color: palette.foreground),
+                  style: AppType.body.copyWith(
+                      color: palette.foreground, fontSize: tv ? 22 : null),
                 ),
               ),
             ],
@@ -830,78 +879,90 @@ class _BrowseWithFilters extends StatelessWidget {
 /// Today's most watched as a list, each saying whether it's a movie or a
 /// series; tap for details, the play mark to start it.
 class _TopSearches extends StatelessWidget {
-  const _TopSearches({required this.items});
+  const _TopSearches({required this.items, required this.title});
 
   final List<MediaItem> items;
-
-  /// How many columns the list takes: one on phones, two or three across a
-  /// tablet's page so a row's play mark stays near its title.
-  static int columnsFor(BuildContext context) {
-    if (!AppBreakpoints.isTablet(context)) return 1;
-    final width = MediaQuery.sizeOf(context).width;
-    return width >= AppBreakpoints.wide
-        ? 3
-        : width >= AppBreakpoints.tablet
-            ? 2
-            : 1;
-  }
+  final String title;
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final gutter = AppSpace.gutter(context);
-    final columns = columnsFor(context);
+    final canPlay = MobilePlayback.canPlay(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SectionHeader(title: tr('top_searches')),
-          if (columns == 1)
-            for (final item in items) _row(context, item, gutter)
-          else
-            for (var start = 0; start < items.length; start += columns)
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: gutter - 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    for (var i = start; i < start + columns; i++)
-                      Expanded(
-                        child: i < items.length
-                            ? _row(context, items[i], 4)
-                            : const SizedBox(),
-                      ),
-                  ],
-                ),
-              ),
+          SectionHeader(title: title),
+          for (final row in _rows(context, items))
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (final (i, item) in row.indexed) ...<Widget>[
+                  if (i > 0) const SizedBox(width: AppSpace.lg),
+                  Expanded(
+                      child: item == null
+                          ? const SizedBox.shrink()
+                          : _entry(context, item, gutter, palette, canPlay)),
+                ],
+              ],
+            ),
         ],
       ),
     );
   }
 
-  /// One title: its still, what it is, and the play mark; [inset] in from
-  /// either side.
-  Widget _row(BuildContext context, MediaItem item, double inset) {
-    final palette = AppPalette.of(context);
-    final canPlay = MobilePlayback.canPlay(context);
+  /// On wide windows the list flows into columns (one per ~560 px) instead
+  /// of stretching each row across a 1440p or ultrawide screen.
+  static List<List<MediaItem?>> _rows(
+      BuildContext context, List<MediaItem> items) {
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final width = MediaQuery.sizeOf(context).width;
+    final columns =
+        tv ? (width / 800).floor().clamp(1, 2) : searchColumnsFor(width);
+    return <List<MediaItem?>>[
+      for (var start = 0; start < items.length; start += columns)
+        <MediaItem?>[
+          for (var i = start; i < start + columns; i++)
+            i < items.length ? items[i] : null,
+        ],
+    ];
+  }
+
+  Widget _entry(BuildContext context, MediaItem item, double gutter,
+      AppPalette palette, bool canPlay) {
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     return InkWell(
       onTap: () => MobilePlayback.openDetails(context, item),
       onLongPress: () => showTitleSheet(context, item),
+      onSecondaryTap: () => showTitleSheet(context, item),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: inset, vertical: 5),
+        padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 5),
         child: Row(
           children: <Widget>[
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadii.card),
               child: SizedBox(
-                width: 128,
-                height: 72,
-                child: MediaArt(
-                  item: item,
-                  path: item.backdropPath ?? item.posterPath,
-                  width: 128,
-                  size: item.backdropPath == null ? null : ArtSize.still,
-                  placeholder: MediaArt.darkPlaceholder,
+                width: tv ? 200 : 128,
+                height: tv ? 112.5 : 72,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    MediaArt(
+                      item: item,
+                      path: item.backdropPath ?? item.posterPath,
+                      width: tv ? 200 : 128,
+                      size: item.backdropPath == null ? null : ArtSize.still,
+                      placeholder: MediaArt.darkPlaceholder,
+                    ),
+                    if (item.backdropPath != null)
+                      PositionedDirectional(
+                        bottom: 4,
+                        end: 4,
+                        child: RatingStrip(item: item, dense: true, max: 1),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -915,6 +976,7 @@ class _TopSearches extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.cardTitle.copyWith(
+                      fontSize: tv ? 23 : null,
                       color: palette.foreground,
                     ),
                   ),
@@ -922,6 +984,7 @@ class _TopSearches extends StatelessWidget {
                   Text(
                     mediaFacts(item),
                     style: AppType.metadata.copyWith(
+                      fontSize: tv ? 18 : null,
                       color: palette.mutedText,
                     ),
                   ),
@@ -968,9 +1031,11 @@ class _GenreTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
     final gutter = AppSpace.gutter(context);
     final width = MediaQuery.sizeOf(context).width;
     final columns = width >= AppBreakpoints.tablet ? 4 : 2;
+    final design = AppDesign.of(context).kind;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
       child: Column(
@@ -989,36 +1054,47 @@ class _GenreTiles extends StatelessWidget {
                   runSpacing: spacing,
                   children: <Widget>[
                     for (final genre in genres)
-                      SizedBox(
-                        width: tile,
-                        height: 52,
-                        child: Material(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(AppRadii.card),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () =>
-                                openGenreCollection(context, kind, genre),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Text(
-                                  genre.genreName ?? '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppType.cardTitle.copyWith(
-                                    fontSize: 15,
-                                    color: palette.foreground,
+                      if (design != DesignKind.classic)
+                        _CategoryTile(
+                          key: ValueKey<String>(
+                              'genre-tile-${kind.name}-${genre.genreID}'),
+                          width: tile,
+                          label: genre.genreName ?? '',
+                          seed: genre.genreID ?? 0,
+                          onTap: () =>
+                              openGenreCollection(context, kind, genre),
+                        )
+                      else
+                        SizedBox(
+                          width: tile,
+                          height: tv ? 80 : 52,
+                          child: Material(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(AppRadii.card),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () =>
+                                  openGenreCollection(context, kind, genre),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    genre.genreName ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.cardTitle.copyWith(
+                                      fontSize: tv ? 22 : 15,
+                                      color: palette.foreground,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
                   ],
                 );
               },
@@ -1115,7 +1191,7 @@ class _ResultsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final gutter = AppSpace.gutter(context);
     final width = MediaQuery.sizeOf(context).width;
-    final columns = posterGridColumns(context);
+    final columns = width >= AppBreakpoints.tablet ? 5 : 3;
     final poster = (width - gutter * 2 - 10 * (columns - 1)) / columns;
     return SkeletonPulse(
       child: Padding(
@@ -1125,10 +1201,9 @@ class _ResultsSkeleton extends StatelessWidget {
           children: <Widget>[
             const SkeletonBlock.line(width: 110, height: 16),
             const SizedBox(height: AppSpace.md),
-            SizedBox(
-              width: double.infinity,
-              height: FeatureCard.heightFor(context),
-              child: SkeletonBlock(width: width),
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: SkeletonBlock(width: width, radius: AppRadii.hero),
             ),
             const SizedBox(height: AppSpace.rowGap),
             const SkeletonBlock.line(width: 80, height: 16),
@@ -1150,3 +1225,118 @@ class _ResultsSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// A category as a coloured tile: the Apple TV style's rounded tiles with
+/// the name at the bottom, the Disney+ style's glowing collection tiles
+/// with the name centred, the Prime Video style's flat blocks.
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    required this.width,
+    required this.label,
+    required this.seed,
+    required this.onTap,
+    super.key,
+  });
+
+  final double width;
+  final String label;
+  final int seed;
+  final VoidCallback onTap;
+
+  static const _apple = <(Color, Color)>[
+    (Color(0xFF5E5CE6), Color(0xFF2C2A8C)),
+    (Color(0xFFFF6B4A), Color(0xFF8C2A1A)),
+    (Color(0xFF30B0C7), Color(0xFF125766)),
+    (Color(0xFFBF5AF2), Color(0xFF5B1F7A)),
+    (Color(0xFF34C759), Color(0xFF145E28)),
+    (Color(0xFFFF9F0A), Color(0xFF8A4E00)),
+  ];
+  static const _disney = <(Color, Color)>[
+    (Color(0xFF1F80E0), Color(0xFF0A2A5C)),
+    (Color(0xFF3A3F9E), Color(0xFF151845)),
+    (Color(0xFF0E7C86), Color(0xFF05343A)),
+    (Color(0xFF7B2FBE), Color(0xFF2E0E4D)),
+  ];
+  static const _prime = <(Color, Color)>[
+    (Color(0xFF232F3E), Color(0xFF1B2530)),
+    (Color(0xFF00405D), Color(0xFF002A3D)),
+    (Color(0xFF25313F), Color(0xFF1A232D)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = AppDesign.of(context).kind;
+    final colors = switch (kind) {
+      DesignKind.apple => _apple,
+      DesignKind.disney => _disney,
+      _ => _prime,
+    };
+    final (a, b) = colors[seed.abs() % colors.length];
+    final tv = isDesktop && DesktopExperience.of(context).isTv;
+    final height = switch (kind) {
+      DesignKind.apple => 92.0,
+      DesignKind.disney => width * 9 / 16,
+      _ => tv ? 80.0 : 60.0,
+    };
+    final radius = switch (kind) {
+      DesignKind.apple => 12.0,
+      DesignKind.disney => 8.0,
+      _ => 6.0,
+    };
+    return SizedBox(
+      width: width,
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[a, b],
+          ),
+          border: kind == DesignKind.disney
+              ? Border.all(color: const Color(0x33FFFFFF))
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Align(
+                alignment: switch (kind) {
+                  DesignKind.apple => AlignmentDirectional.bottomStart,
+                  DesignKind.disney => AlignmentDirectional.center,
+                  _ => AlignmentDirectional.centerStart,
+                },
+                child: Text(
+                  kind == DesignKind.disney ? label.toUpperCase() : label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: kind == DesignKind.disney
+                      ? TextAlign.center
+                      : TextAlign.start,
+                  style: AppType.cardTitle.copyWith(
+                    fontFamily: AppType.bold,
+                    fontSize: tv ? 22 : (kind == DesignKind.apple ? 17 : 15),
+                    letterSpacing: kind == DesignKind.disney ? 1.1 : null,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Columns of the search list: one below [AppBreakpoints.wide], then one per
+/// ~560 px, up to four on an ultrawide window.
+@visibleForTesting
+int searchColumnsFor(double width) =>
+    width < AppBreakpoints.wide ? 1 : (width / 560).floor().clamp(1, 4);

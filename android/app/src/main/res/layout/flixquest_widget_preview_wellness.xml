@@ -40,20 +40,20 @@
                     android:tint="#FFF57C00" />
 
                 <TextView
-                    style="@style/FlixQuestWidgetPreviewText.Kicker"
+                    style="@style/AZonneWidgetPreviewText.Kicker"
                     android:text="THIS WEEK" />
             </LinearLayout>
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Title"
+                style="@style/AZonneWidgetPreviewText.Title"
                 android:text="4h 12m watched" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Subtitle"
+                style="@style/AZonneWidgetPreviewText.Subtitle"
                 android:text="5 of 7 days active" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Meta"
+                style="@style/AZonneWidgetPreviewText.Meta"
                 android:text="3 titles finished  ·  Top genre: Sci-Fi" />
         </LinearLayout>
     </LinearLayout>

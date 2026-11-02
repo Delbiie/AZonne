@@ -1,3 +1,4 @@
+import '../../mobile/widgets/media_art.dart' show rpdbPosterUrl;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../models/tv_media_item.dart';
 import '../../design/media_badge.dart';
 import '../../design/outline_mark.dart';
 
+import '../../l10n/number_format.dart';
 export '../../design/media_badge.dart';
 
 class TvMediaCard extends StatelessWidget {
@@ -60,6 +62,32 @@ class TvMediaCard extends StatelessWidget {
             context,
           )}${settings.imageQuality}$path';
 
+    // RPDB posters (with their ratings) wherever a portrait poster shows.
+    final rpdbUrl = settings.rpdbPosters &&
+            item.id > 0 &&
+            path != null &&
+            path == item.posterPath
+        ? rpdbPosterUrl(item)
+        : null;
+    Widget tmdbImage() => CachedNetworkImage(
+          cacheManager: cacheProp(),
+          imageUrl: imageUrl!,
+          // Decode close to the rendered size to avoid retaining
+          // multi-megapixel TMDB frames for small TV cards.
+          memCacheWidth:
+              (width * MediaQuery.devicePixelRatioOf(context)).round(),
+          memCacheHeight: (width /
+                  artworkAspectRatio *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round(),
+          fit: BoxFit.cover,
+          placeholder: (_, __) => ColoredBox(
+            color: AppLoadingColors.of(context).cachedImagePlaceholder,
+          ),
+          errorWidget: (_, __, ___) =>
+              _ImageFallback(item: item, showTitle: artworkOnly),
+        );
+
     final artwork = AspectRatio(
       aspectRatio: artworkAspectRatio,
       child: ClipRRect(
@@ -70,24 +98,21 @@ class TvMediaCard extends StatelessWidget {
             if (imageUrl == null)
               _ImageFallback(item: item, showTitle: artworkOnly)
             else
-              CachedNetworkImage(
-                cacheManager: cacheProp(),
-                imageUrl: imageUrl,
-                // Decode close to the rendered size to avoid retaining
-                // multi-megapixel TMDB frames for small TV cards.
-                memCacheWidth:
-                    (width * MediaQuery.devicePixelRatioOf(context)).round(),
-                memCacheHeight: (width /
-                        artworkAspectRatio *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                fit: BoxFit.cover,
-                placeholder: (_, __) => ColoredBox(
-                  color: AppLoadingColors.of(context).cachedImagePlaceholder,
-                ),
-                errorWidget: (_, __, ___) =>
-                    _ImageFallback(item: item, showTitle: artworkOnly),
-              ),
+              rpdbUrl == null
+                  ? tmdbImage()
+                  : CachedNetworkImage(
+                      cacheManager: cacheProp(),
+                      imageUrl: rpdbUrl,
+                      memCacheWidth:
+                          (width * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      fit: BoxFit.cover,
+                      placeholder: (_, __) => ColoredBox(
+                        color:
+                            AppLoadingColors.of(context).cachedImagePlaceholder,
+                      ),
+                      errorWidget: (_, __, ___) => tmdbImage(),
+                    ),
             if (!artworkOnly)
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -154,7 +179,7 @@ class TvMediaCard extends StatelessWidget {
                 <String>[
                   if (item.year != null) item.year!,
                   if (item.rating case final rating?)
-                    '★ ${rating.toStringAsFixed(1)}'
+                    '★ ${rating.toLocalFixed(1)}'
                   else
                     item.kind == TvMediaKind.movie ? tr('movie') : tr('series'),
                 ].join('  •  '),

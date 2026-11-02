@@ -1,5 +1,4 @@
-import '../../presentation/session/auth_runtime.dart';
-import '../../presentation/session/session_gate.dart';
+import '../../desktop/platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -12,10 +11,7 @@ import '../../tv/screens/tv_landing_screen.dart';
 import '../common/landing_screen.dart';
 
 class UserState extends StatefulWidget {
-  const UserState({
-    required this.devicePresentation,
-    super.key,
-  });
+  const UserState({required this.devicePresentation, super.key});
 
   final DevicePresentation devicePresentation;
 
@@ -28,18 +24,19 @@ class _UserStateState extends State<UserState> {
   Widget build(BuildContext context) {
     // Mandatory updates are gated above the navigator: MobileUpdateGate on
     // phones, TvUpdateGate on TV.
-    AuthSessionController.instance.initialize();
-    Widget shell(BuildContext context, bool isAuthenticated) {
-      final previewTvHome =
-          widget.devicePresentation == DevicePresentation.television &&
-              TvDebugOptions.previewHomeShell;
-      return presentationShellFor(
-        devicePresentation: widget.devicePresentation,
-        isAuthenticated: isAuthenticated || previewTvHome,
-      );
-    }
-
-    return SessionGate(session: AuthRuntime.session, builder: shell);
+    final authSession = AuthSessionController.instance..initialize();
+    return AuthStateRouter(
+      userIdListenable: authSession.userId,
+      builder: (context, isAuthenticated) {
+        final previewTvHome =
+            widget.devicePresentation == DevicePresentation.television &&
+            TvDebugOptions.previewHomeShell;
+        return presentationShellFor(
+          devicePresentation: widget.devicePresentation,
+          isAuthenticated: isDesktop || isAuthenticated || previewTvHome,
+        );
+      },
+    );
   }
 }
 
@@ -72,7 +69,7 @@ Widget presentationShellFor({
   return switch ((devicePresentation, isAuthenticated)) {
     (DevicePresentation.television, true) => const TvHomeShell(),
     (DevicePresentation.television, false) => const TvLandingScreen(),
-    (DevicePresentation.handheld, true) => const FlixQuestHomePage(),
+    (DevicePresentation.handheld, true) => const AZonneHomePage(),
     (DevicePresentation.handheld, false) => const LandingScreen(),
   };
 }

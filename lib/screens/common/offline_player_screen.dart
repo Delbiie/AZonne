@@ -1,10 +1,14 @@
+import '../../desktop/player/desktop_adapters.dart';
+import '../../desktop/platform.dart';
 import 'dart:async';
-import '../../data/sync/library_scope.dart';
+import 'player/player_design.dart';
+import '../../l10n/tx.dart';
 
 import 'package:better_player_plus/better_player_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../design/design_theme.dart';
+import '../../functions/player_fullscreen.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 
@@ -21,8 +25,9 @@ import '../../provider/wellness_provider.dart';
 import 'player/player_feedback_ui.dart';
 import 'player/player_strings.dart';
 import 'player/player_external_subtitles.dart';
+import '../../design/toast.dart';
 
-/// The lightweight offline variant of FlixQuest's Better Player. It keeps the
+/// The lightweight offline variant of AZonne's Better Player. It keeps the
 /// same player actions as streaming playback while treating the downloaded
 /// quality as a fixed, one-item quality selection.
 class OfflinePlayerScreen extends StatefulWidget {
@@ -34,7 +39,10 @@ class OfflinePlayerScreen extends StatefulWidget {
   final OfflineDownload download;
 
   @override
-  State<OfflinePlayerScreen> createState() => _OfflinePlayerScreenState();
+  State<OfflinePlayerScreen> createState() =>
+      // The PC build swaps in the media_kit player state; fixed per build.
+      // ignore: no_logic_in_create_state
+      isDesktop ? desktopOfflinePlayerState() : _OfflinePlayerScreenState();
 }
 
 class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
@@ -55,7 +63,6 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
     _wellnessTracker = WellnessPlaybackTracker(
       id: _wellnessSessionId,
       createdAt: now,
-      libraryGeneration: LibraryScope.generation,
     );
   }
 
@@ -64,18 +71,14 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
-    final accent = Theme.of(context).primaryColor;
+    final accent = designPlayerAccent(Theme.of(context).primaryColor);
     final settings = context.read<SettingsProvider>();
     final controls = BetterPlayerControlsConfiguration(
-      gestureConfiguration: BetterPlayerGestureConfiguration(
+      gestureConfiguration: const BetterPlayerGestureConfiguration(
         enableVolumeSwipe: true,
         enableBrightnessSwipe: true,
         enableSeekSwipe: true,
         enableDoubleTapSeek: true,
-        fastHoldSpeed:
-            settings.fastHoldSpeed > 0 ? settings.fastHoldSpeed : null,
-        slowHoldSpeed:
-            settings.slowHoldSpeed > 0 ? settings.slowHoldSpeed : null,
         volumeSwipeSensitivity: 0.5,
         brightnessSwipeSensitivity: 0.5,
         seekSwipeSensitivity: 1.0,
@@ -99,7 +102,8 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       backgroundColor: Colors.black,
       progressBarBackgroundColor: Colors.white24,
       progressBarHandleColor: accent,
-      controlBarColor: Colors.black.withValues(alpha: .48),
+      controlBarColor: designControlBar(),
+      controlsStyle: designControlsStyle(),
       muteIcon: PhosphorIcons.speakerSimpleSlash(),
       unMuteIcon: PhosphorIcons.speakerHigh(),
       pauseIcon: PhosphorIcons.pause(PhosphorIconsStyle.fill),
@@ -126,8 +130,10 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       ],
       controlBarHeight: 56,
     );
+    unawaited(PlayerFullscreen.enter());
     _controller = BetterPlayerController(
       BetterPlayerConfiguration(
+        fullScreenByDefault: true,
         autoDetectFullscreenDeviceOrientation: true,
         autoDetectFullscreenAspectRatio: true,
         autoPlay: true,
@@ -170,7 +176,7 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
                   type: BetterPlayerSubtitlesSourceType.file,
                   urls: [savedSubtitle],
                   name: widget.download.offlineSubtitleName ??
-                      'Downloaded subtitle',
+                      tx('Downloaded subtitle'),
                   selectedByDefault: true,
                 ),
               ]
@@ -222,7 +228,7 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       progressEndMs: value?.position.inMilliseconds ?? 0,
       completed: _completed,
       posterPath: widget.download.posterUrl,
-      provider: 'Downloaded',
+      provider: tx('Downloaded'),
       syncImmediately: syncImmediately,
     );
   }
@@ -231,19 +237,14 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
     final quality = widget.download.quality.trim().isEmpty
         ? 'Auto'
         : widget.download.quality.trim();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Already downloaded at $quality.')),
-    );
+    showToast(context, tx('Already downloaded at {0}.', [quality]));
   }
 
   void _showExternalSubtitles() {
     final id = widget.download.contentId;
     if (id == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'Subtitle search is unavailable for this older download.')),
-      );
+      showToast(context,
+          tx('Subtitle search is unavailable for this older download.'));
       return;
     }
     final isMovie = widget.download.mediaType == 'movie';
@@ -293,12 +294,7 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       unawaited(_persistWellnessSession(syncImmediately: true));
       _controller.dispose();
     }
-    SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    unawaited(PlayerFullscreen.exit());
     super.dispose();
   }
 

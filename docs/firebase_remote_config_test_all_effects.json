@@ -8,8 +8,8 @@
   "themes": [
     {
       "id": "flixquest_midnight",
-      "display_name": "FlixQuest Midnight",
-      "description": "The default FlixQuest dark celebration theme with falling snow.",
+      "display_name": "AZonne Midnight",
+      "description": "The default AZonne dark celebration theme with falling snow.",
       "enabled": true,
       "user_selectable": true,
       "priority": 1000,
@@ -233,7 +233,7 @@
     },
     {
       "id": "flixquest_anniversary",
-      "display_name": "FlixQuest Anniversary",
+      "display_name": "AZonne Anniversary",
       "description": "A custom campaign configured entirely through Firebase Remote Config.",
       "enabled": true,
       "user_selectable": true,

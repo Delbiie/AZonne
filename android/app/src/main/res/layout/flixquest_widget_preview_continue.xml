@@ -49,20 +49,20 @@
                     android:tint="#FFF57C00" />
 
                 <TextView
-                    style="@style/FlixQuestWidgetPreviewText.Kicker"
+                    style="@style/AZonneWidgetPreviewText.Kicker"
                     android:text="CONTINUE WATCHING" />
             </LinearLayout>
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Title"
+                style="@style/AZonneWidgetPreviewText.Title"
                 android:text="Right where you left off" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Subtitle"
+                style="@style/AZonneWidgetPreviewText.Subtitle"
                 android:text="S2 E4  ·  The episode title" />
 
             <TextView
-                style="@style/FlixQuestWidgetPreviewText.Meta"
+                style="@style/AZonneWidgetPreviewText.Meta"
                 android:text="18m left" />
         </LinearLayout>
     </LinearLayout>

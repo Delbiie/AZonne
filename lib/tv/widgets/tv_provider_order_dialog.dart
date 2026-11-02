@@ -153,7 +153,7 @@ class _TvProviderOrderContentState extends State<TvProviderOrderContent> {
         const SizedBox(height: 18),
         if (_loading)
           Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(tr('tv_loading_sources')),
           ),
         if (_discoveryFailed) ...<Widget>[

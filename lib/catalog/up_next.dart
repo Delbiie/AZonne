@@ -1,4 +1,5 @@
-import '../core/storage/kv_store.dart';
+import '../cloud/profile_storage.dart';
+import '../cloud/sync_preferences.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,18 +51,18 @@ class UpNext {
   String get label => 'S$season:E$episode';
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'seriesId': seriesId,
-        'seriesName': seriesName,
-        'finishedSeason': finishedSeason,
-        'finishedEpisode': finishedEpisode,
-        'season': season,
-        'episode': episode,
-        'episodeId': episodeId,
-        'episodeName': episodeName,
-        'posterPath': posterPath,
-        'backdropPath': backdropPath,
-        'watchedAt': watchedAt.toIso8601String(),
-      };
+    'seriesId': seriesId,
+    'seriesName': seriesName,
+    'finishedSeason': finishedSeason,
+    'finishedEpisode': finishedEpisode,
+    'season': season,
+    'episode': episode,
+    'episodeId': episodeId,
+    'episodeName': episodeName,
+    'posterPath': posterPath,
+    'backdropPath': backdropPath,
+    'watchedAt': watchedAt.toIso8601String(),
+  };
 
   static UpNext? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -132,22 +133,24 @@ class UpNext {
     } else {
       // Without the season's episodes, its count says whether there's more;
       // knowing nothing at all, assume there is.
-      final current =
-          allSeasons.where((known) => known.seasonNumber == season).firstOrNull;
+      final current = allSeasons
+          .where((known) => known.seasonNumber == season)
+          .firstOrNull;
       if (current == null || current.episodeCount > number) {
         return make(season, number + 1);
       }
     }
     // This season ends here: on to the first of the next one with episodes.
-    final later = allSeasons
-        .where(
-          (next) =>
-              next.seasonNumber > season &&
-              next.seasonNumber > 0 &&
-              next.episodeCount > 0,
-        )
-        .toList()
-      ..sort((a, b) => a.seasonNumber.compareTo(b.seasonNumber));
+    final later =
+        allSeasons
+            .where(
+              (next) =>
+                  next.seasonNumber > season &&
+                  next.seasonNumber > 0 &&
+                  next.episodeCount > 0,
+            )
+            .toList()
+          ..sort((a, b) => a.seasonNumber.compareTo(b.seasonNumber));
     if (later.isNotEmpty) return make(later.first.seasonNumber, 1);
     return null;
   }
@@ -155,16 +158,21 @@ class UpNext {
 
 /// Where [UpNext]s are kept between launches: on this device only.
 class UpNextStore {
-  UpNextStore(this._preferences, {this.storageKey = key, this.kvStore});
-  final String storageKey;
-  final KvStore? kvStore;
+  UpNextStore(SharedPreferences preferences)
+    : _preferences = preferences is SyncedPreferences
+          ? preferences.scoped()
+          : preferences,
+      _storageKey = preferences is SyncedPreferences
+          ? key
+          : ProfileStorage.preferenceKey(key);
+  final String _storageKey;
 
   static const key = 'up_next.v1';
 
   final SharedPreferences _preferences;
 
   Map<int, UpNext> load() {
-    final raw = kvStore == null ? _preferences.getString(storageKey) : kvStore!.getString(storageKey);
+    final raw = _preferences.getString(_storageKey);
     if (raw == null) return <int, UpNext>{};
     try {
       final decoded = jsonDecode(raw);
@@ -178,10 +186,10 @@ class UpNextStore {
     }
   }
 
-  Future<void> save(Map<int, UpNext> entries) {
-    final raw = jsonEncode(entries.values.map((entry) => entry.toJson()).toList());
-    return kvStore == null ? _preferences.setString(storageKey, raw) : kvStore!.setString(storageKey, raw);
-  }
+  Future<void> save(Map<int, UpNext> entries) => _preferences.setString(
+    _storageKey,
+    jsonEncode(entries.values.map((entry) => entry.toJson()).toList()),
+  );
 }
 
 /// The series' next episodes, as recently watched keeps them: one per
@@ -189,7 +197,7 @@ class UpNextStore {
 /// is one.
 class UpNextBook {
   UpNextBook({this.store, this.limit = 50})
-      : _entries = store?.load() ?? <int, UpNext>{};
+    : _entries = store?.load() ?? <int, UpNext>{};
 
   final UpNextStore? store;
   final int limit;

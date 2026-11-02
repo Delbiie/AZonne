@@ -10,13 +10,14 @@ export 'wellness_chart_palette.dart' show WellnessChartPalette;
 
 /// Compact duration for axis ticks and direct labels: "0", "45m", "2h",
 /// "2h 20m".
-String wellnessCompactDuration(int milliseconds) {
+String wellnessCompactDuration(int milliseconds, {bool compactHours = true}) {
   if (milliseconds <= 0) return '0';
+  if (milliseconds < 60000) return '<1m';
   final minutes = (milliseconds / 60000).round();
   if (minutes < 60) return '${minutes}m';
   final hours = minutes ~/ 60;
   final remainder = minutes % 60;
-  if (hours >= 10 || remainder == 0) return '${hours}h';
+  if ((compactHours && hours >= 10) || remainder == 0) return '${hours}h';
   return '${hours}h ${remainder}m';
 }
 
@@ -130,7 +131,8 @@ class _WellnessBarChartState extends State<WellnessBarChart>
       context,
       surface: widget.surfaceColor,
     );
-    final maxValue = widget.data.fold<int>(0, (best, d) => math.max(best, d.value));
+    final maxValue =
+        widget.data.fold<int>(0, (best, d) => math.max(best, d.value));
     final selected = widget.selectedIndex;
     final peak = _peakIndex();
     final semantics = widget.semanticsLabel ??
@@ -204,7 +206,8 @@ class _BarMetrics {
   factory _BarMetrics.of(Size size, int count) => _BarMetrics(
         plotLeft: gutterWidth,
         plotWidth: math.max(1, size.width - gutterWidth),
-        plotHeight: math.max(1, size.height - labelBandHeight - valueBandHeight),
+        plotHeight:
+            math.max(1, size.height - labelBandHeight - valueBandHeight),
         count: count,
       );
 
@@ -415,8 +418,7 @@ class _BarChartPainter extends CustomPainter {
         (lastIndex - lastIndex ~/ stride * stride) * metrics.slot >= widest + 8;
     for (var index = 0; index < data.length; index++) {
       final isSelected = index == selected;
-      final onStride =
-          index % stride == 0 || (index == lastIndex && lastFits);
+      final onStride = index % stride == 0 || (index == lastIndex && lastFits);
       if (!onStride && !isSelected) continue;
       // The selected label is drawn off-stride, so a neighbour that would land
       // under it yields: the label the reader pointed at is the one to keep.
@@ -889,8 +891,7 @@ class _HeatmapMetrics {
   final double width;
   final double rowHeight;
 
-  double get cellWidth =>
-      math.max(1, (width - WellnessHeatmap._gutter) / 24);
+  double get cellWidth => math.max(1, (width - WellnessHeatmap._gutter) / 24);
 
   Rect cellRect(int day, int hour) => Rect.fromLTWH(
         WellnessHeatmap._gutter + hour * cellWidth,
@@ -942,8 +943,7 @@ class _HeatmapPainter extends CustomPainter {
         if (rect.width <= 0 || rect.height <= 0) continue;
         fill.color = maxValue <= 0
             ? palette.emptyCell
-            : palette.rampStep(value / maxValue,
-                steps: WellnessHeatmap._bins);
+            : palette.rampStep(value / maxValue, steps: WellnessHeatmap._bins);
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect, const Radius.circular(2)),
           fill,

@@ -4,20 +4,46 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 const String TMDB_API_BASE_URL = 'https://api.themoviedb.org/3';
 String? _remoteTmdbApiKey;
+String? _userTmdbApiKey;
 
 /// The TMDB API key used across all metadata and search endpoints.
 ///
-/// Initially falls back to `dotenv.env['TMDB_API_KEY']` (from the local `.env`).
-/// If a non-empty key is fetched from Firebase Remote Config (`tmdb_api_key`),
-/// it overrides this value at runtime.
+/// Precedence: a key the user entered in Settings, then the key last fetched
+/// from Remote Config (`tmdb_api_key`, cached across launches by
+/// `TmdbKeyStore`), then `dotenv.env['TMDB_API_KEY']` from the bundled `.env`.
 String get TMDB_API_KEY =>
-    _remoteTmdbApiKey ?? dotenv.env['TMDB_API_KEY'] ?? '';
+    normalizeTmdbKey(_userTmdbApiKey) ??
+    normalizeTmdbKey(_remoteTmdbApiKey) ??
+    normalizeTmdbKey(dotenv.env['TMDB_API_KEY']) ??
+    '';
 
-set TMDB_API_KEY(String value) {
-  final trimmed = value.trim();
-  _remoteTmdbApiKey = trimmed.isNotEmpty ? trimmed : null;
+/// Empty quoted .env values can remain as literal quote characters in dotenv.
+/// Such placeholders must not mask the private installation's valid key.
+String? normalizeTmdbKey(String? value) {
+  var key = value?.trim() ?? '';
+  while (key.length >= 2 &&
+      ((key.startsWith('"') && key.endsWith('"')) ||
+          (key.startsWith("'") && key.endsWith("'")))) {
+    key = key.substring(1, key.length - 1).trim();
+  }
+  return key.isEmpty ? null : key;
 }
-String mixpanelKey = dotenv.env['MIXPANEL_API_KEY']!;
+
+/// Sets the remotely provided key; blank clears it.
+set TMDB_API_KEY(String value) {
+  _remoteTmdbApiKey = normalizeTmdbKey(value);
+}
+
+/// The user's own TMDB key, or null to use the remote/bundled one.
+String? get userTmdbApiKey => _userTmdbApiKey;
+set userTmdbApiKey(String? value) {
+  _userTmdbApiKey = normalizeTmdbKey(value);
+}
+
+/// RatingPosterDB free-tier key (public, rate-limited, 'poster-default' only).
+/// Replace with your own key from ratingposterdb.com for higher limits.
+const RPDB_API_KEY = 't0-free-rpdb';
+const RPDB_BASE_URL = 'https://api.ratingposterdb.com/';
 const TMDB_BASE_IMAGE_URL = 'https://image.tmdb.org/t/p/';
 const String EMBED_BASE_MOVIE_URL =
     'https://www.2embed.to/embed/tmdb/movie?id=';

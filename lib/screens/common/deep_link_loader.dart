@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../mobile/widgets/decode_size.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -170,7 +171,7 @@ class _DeepLinkLoaderState extends State<DeepLinkLoader> {
                   const SizedBox(height: AppSpace.md),
                   const SkeletonBlock.line(width: 150),
                   const SizedBox(height: AppSpace.lg),
-                  const SkeletonBlock(height: 48, radius: AppRadii.button),
+                  SkeletonBlock(height: 48, radius: AppRadii.button),
                   const SizedBox(height: AppSpace.lg),
                   const SkeletonBlock.line(height: 13),
                   const SizedBox(height: AppSpace.sm),
@@ -196,7 +197,8 @@ class _DeepLinkLoaderState extends State<DeepLinkLoader> {
     return EmptyState(
       icon: missing ? PhosphorIcons.filmSlate() : PhosphorIcons.cloudSlash(),
       title: missing ? tr('link_unavailable') : tr('error_occured'),
-      message: missing ? tr('link_unavailable_message') : tr('check_connection'),
+      message:
+          missing ? tr('link_unavailable_message') : tr('check_connection'),
       actionLabel: missing ? null : tr('retry'),
       actionIcon: PhosphorIcons.arrowClockwise(),
       onAction: missing ? null : _retry,
@@ -223,6 +225,7 @@ class _Artwork extends StatelessWidget {
             cacheManager: cacheProp(),
             imageUrl: url,
             fit: BoxFit.cover,
+            memCacheWidth: decodeScreenWidth(context),
             alignment: Alignment.topCenter,
             placeholder: (_, __) => const SkeletonBlock(radius: 0),
             errorWidget: (_, __, ___) => const ArtPlaceholder(),

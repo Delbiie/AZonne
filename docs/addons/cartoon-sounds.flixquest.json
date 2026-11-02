@@ -1,0 +1,14 @@
+{
+  "flixquest": 1,
+  "id": "pro.flixquest.sounds.cartoon",
+  "name": "Cartoon",
+  "version": "1.0.0",
+  "author": "AZonne",
+  "description": "Playful sounds streamed from Google's public sound library.",
+  "sounds": {
+    "intro": "https://actions.google.com/sounds/v1/cartoon/magic_chime.ogg",
+    "tap": "https://actions.google.com/sounds/v1/cartoon/pop.ogg",
+    "navigate": "https://actions.google.com/sounds/v1/foley/swoosh.ogg",
+    "volume": 0.4
+  }
+}

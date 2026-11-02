@@ -96,6 +96,9 @@ Future<T?> showPlayerSheet<T>({
     useSafeArea: true,
     isScrollControlled: true,
     isDismissible: isDismissible,
+    // PlayerSheetScaffold draws its own handle; a design's sheet theme
+    // (Apple TV style) must not add a second one above it.
+    showDragHandle: false,
     backgroundColor: colors.panel,
     barrierColor: Colors.black54,
     constraints: const BoxConstraints(maxWidth: 720),

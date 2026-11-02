@@ -862,7 +862,7 @@ class Styles {
     } else if (ambientColor != null) {
       baseTheme = _applyAmbientColor(baseTheme, ambientColor);
     }
-    final themed = _applyFlixQuestUI(
+    final themed = _applyAZonneUI(
       baseTheme,
       compactCorners: compactCorners,
       surfaceOverride:
@@ -934,7 +934,7 @@ Color _readableOn(Color color) =>
         ? Colors.white
         : const Color(0xDE000000);
 
-ThemeData _applyFlixQuestUI(
+ThemeData _applyAZonneUI(
   ThemeData base, {
   Color? surfaceOverride,
   bool compactCorners = false,
@@ -1182,11 +1182,14 @@ ThemeData _applyFlixQuestUI(
       selectedColor: ink,
       secondarySelectedColor: ink,
       checkmarkColor: onInk,
-      labelStyle: WidgetStateTextStyle.resolveWith(
-        (states) => TextStyle(
-          color: states.contains(WidgetState.selected) ? onInk : ink,
-          fontFamily: 'FigtreeSB',
+      // RawChip only resolves the label *colour* per state; a
+      // WidgetStateTextStyle loses its font there (labels fell back to the
+      // platform font). A plain style with a state colour keeps FigtreeSB.
+      labelStyle: TextStyle(
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? onInk : ink,
         ),
+        fontFamily: 'FigtreeSB',
       ),
       secondaryLabelStyle: TextStyle(color: onInk, fontFamily: 'FigtreeSB'),
       side: BorderSide.none,

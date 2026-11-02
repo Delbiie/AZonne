@@ -1,3 +1,7 @@
+import '../../gamepad/pad_tap.dart';
+import '../../desktop/platform.dart';
+import '../../desktop/experience/details_layout.dart';
+import '../../l10n/content_language.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -5,7 +9,6 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../catalog/details_controller.dart';
-import '../../data/ads/content_ads.dart';
 import '../../catalog/details_play.dart';
 import '../../catalog/media_item.dart';
 import '../../catalog/season_source.dart';
@@ -31,8 +34,9 @@ import '../widgets/media_art.dart';
 import '../widgets/page_kit.dart' show ReadableWidth;
 import '../widgets/section_header.dart';
 import 'credits_screen.dart';
-import '../../widgets/hosted_ads_banner.dart' show HostedBannerVariant;
-import 'home_screen.dart' show HomeAdSlot;
+
+import '../../l10n/number_format.dart';
+import 'package:flixquest/perf/settled_future.dart';
 
 /// An episode's page: its still, its name and facts, Play (or Resume) and
 /// Download, the synopsis and who made it, the rest of its season to move
@@ -45,7 +49,6 @@ class EpisodeScreen extends StatefulWidget {
     this.seasons,
     this.source,
     this.history,
-    this.adBuilder,
     this.now,
     super.key,
   });
@@ -65,7 +68,6 @@ class EpisodeScreen extends StatefulWidget {
 
   /// What the viewer has watched; the recently watched store by default.
   final WatchHistory? history;
-  final WidgetBuilder? adBuilder;
   final DateTime Function()? now;
 
   @override
@@ -73,7 +75,7 @@ class EpisodeScreen extends StatefulWidget {
 }
 
 class _EpisodeScreenState extends State<EpisodeScreen>
-    with CollapsingHeader<EpisodeScreen> {
+    with CollapsingHeader<EpisodeScreen>, FollowsContentLanguage {
   late SeasonSource _source;
   late EpisodeList _episode = widget.episode;
   late Future<TVDetails> _series;
@@ -135,10 +137,28 @@ class _EpisodeScreenState extends State<EpisodeScreen>
       _credits = _source.episodeCredits(_seriesId, season, number)..ignore();
       _images = _source.episodeImages(_seriesId, season, number)..ignore();
     }
-    context.read<SettingsProvider>().analytics.trackEpisodeDetailView(
-          tvName: widget.series.title,
-          episodeName: _episode.name,
-        );
+  }
+
+  /// 4.7.0 item L: the series, the season's episodes and this episode are
+  /// asked for again in the new app language; the episode handed in (and
+  /// its overview) came in the old one.
+  @override
+  void onContentLanguageChanged() {
+    if (!_started) return;
+    final season = _seasonNumber;
+    setState(() {
+      _series = _source.series(_seriesId)..ignore();
+      _genres = _source.genres(_seriesId)..ignore();
+      if (season != null) {
+        _season = _source.episodes(_seriesId, season)..ignore();
+      }
+      _loadEpisode();
+    });
+    final asked = _number;
+    _details.then((fresh) {
+      if (!mounted || _number != asked) return;
+      setState(() => _episode = fresh);
+    }, onError: (Object _) {});
   }
 
   /// Moves to another episode of the season in place.
@@ -210,10 +230,6 @@ class _EpisodeScreenState extends State<EpisodeScreen>
   }
 
   Future<void> _share() async {
-    context.read<SettingsProvider>().analytics.trackShare(
-          shareType: 'Episode',
-          mediaName: '${widget.series.title} ${_label ?? ''}'.trim(),
-        );
     final url = MediaLink.episodeUrl(
       _seriesId,
       _seasonNumber ?? 0,
@@ -225,7 +241,7 @@ class _EpisodeScreenState extends State<EpisodeScreen>
         namedArgs: <String, String>{
           'et': _episode.name ?? '',
           'title': widget.series.title,
-          'rating': (_episode.voteAverage ?? 0).toStringAsFixed(1),
+          'rating': (_episode.voteAverage ?? 0).toLocalFixed(1),
           'url': '$url',
         },
       ),
@@ -239,51 +255,33 @@ class _EpisodeScreenState extends State<EpisodeScreen>
     return season == null || number == null ? null : 'S$season:E$number';
   }
 
-  /// A Kids or Family series' pages show no ads.
   @override
-  Widget build(BuildContext context) => ContentAdGate(
-        content: AdContent.of(widget.series),
-        child: Builder(builder: _page),
-      );
-
-  Widget _page(BuildContext context) {
+  Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final history = _history(context);
     final title = (_episode.name ?? '').trim().isEmpty
         ? (_label ?? widget.series.title)
         : _episode.name!.trim();
-    final ad = widget.adBuilder?.call(context) ??
-        HomeAdSlot(
-          placement: 'episode_detail',
-          variant: HostedBannerVariant.tall,
-        );
-    if (AppBreakpoints.isTablet(context) &&
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.wide) {
-      // A wide tablet: the episode beside the rest of its season.
+    if (isDesktop) {
       return Scaffold(
         backgroundColor: palette.page,
-        body: DetailsSplit(
-          controller: scroll,
-          artwork: (width) => MediaArt(
-            key: ValueKey<int?>(_number),
-            item: widget.series,
-            path: _episode.stillPath,
-            width: width,
-            size: ArtSize.still,
-            alignment: Alignment.topCenter,
-          ),
-          start: <Widget>[_summary(context, title, history), ad],
-          end: <Widget>[
-            SliverToBoxAdapter(child: _seasonRow(context, history)),
-            SliverToBoxAdapter(child: _cast(context, title)),
-            SliverToBoxAdapter(child: _stills(context, title)),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: AppSpace.xxxl + MediaQuery.paddingOf(context).bottom,
-              ),
-            ),
-          ],
-        ),
+        body: DesktopDetailsLayout(
+            title: '${widget.series.title} · $title',
+            controller: scroll,
+            slivers: [
+              SliverToBoxAdapter(
+                  child: DesktopDetailsHero(
+                artwork: MediaArt(
+                    item: widget.series,
+                    path: _episode.stillPath,
+                    width: MediaQuery.sizeOf(context).width,
+                    size: ArtSize.still),
+                summary: _summary(context, title, history),
+              )),
+              SliverToBoxAdapter(child: _seasonRow(context, history)),
+              SliverToBoxAdapter(child: _cast(context, title)),
+              SliverToBoxAdapter(child: _stills(context, title)),
+            ]),
       );
     }
     return Scaffold(
@@ -305,7 +303,6 @@ class _EpisodeScreenState extends State<EpisodeScreen>
           ),
           SliverToBoxAdapter(
               child: ReadableWidth(child: _summary(context, title, history))),
-          SliverToBoxAdapter(child: ad),
           SliverToBoxAdapter(
               child: ReadableWidth(child: _seasonRow(context, history))),
           SliverToBoxAdapter(
@@ -355,7 +352,7 @@ class _EpisodeScreenState extends State<EpisodeScreen>
                 .copyWith(color: palette.foreground),
           ),
           const SizedBox(height: AppSpace.sm),
-          FutureBuilder<EpisodeList>(
+          SettledFutureBuilder<EpisodeList>(
             future: _details,
             builder: (context, snapshot) {
               final runtime = snapshot.data?.runtime ?? _episode.runtime;
@@ -395,7 +392,7 @@ class _EpisodeScreenState extends State<EpisodeScreen>
             Semantics(
               button: true,
               onTapHint: _overviewOpen ? tr('read_less') : tr('read_more'),
-              child: GestureDetector(
+              child: PadGestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() => _overviewOpen = !_overviewOpen),
                 child: AnimatedSize(
@@ -451,7 +448,7 @@ class _EpisodeScreenState extends State<EpisodeScreen>
             ),
           ),
         );
-    return FutureBuilder<Credits>(
+    return SettledFutureBuilder<Credits>(
       future: _credits,
       builder: (context, snapshot) {
         final credits = snapshot.data;
@@ -481,7 +478,7 @@ class _EpisodeScreenState extends State<EpisodeScreen>
     final palette = AppPalette.of(context);
     final gutter = AppSpace.gutter(context);
     final width = posterWidth(context) * 1.6;
-    return FutureBuilder<List<EpisodeList>>(
+    return SettledFutureBuilder<List<EpisodeList>>(
       future: _season,
       builder: (context, snapshot) {
         final episodes = (snapshot.data ?? const <EpisodeList>[])
@@ -619,7 +616,8 @@ class _EpisodeScreenState extends State<EpisodeScreen>
     );
   }
 
-  Widget _cast(BuildContext context, String title) => FutureBuilder<Credits>(
+  Widget _cast(BuildContext context, String title) =>
+      SettledFutureBuilder<Credits>(
         future: _credits,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -651,7 +649,8 @@ class _EpisodeScreenState extends State<EpisodeScreen>
         },
       );
 
-  Widget _stills(BuildContext context, String title) => FutureBuilder<Images>(
+  Widget _stills(BuildContext context, String title) =>
+      SettledFutureBuilder<Images>(
         future: _images,
         builder: (context, snapshot) {
           final stills = (snapshot.data?.still ?? const <Stills>[])

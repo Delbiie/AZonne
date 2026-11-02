@@ -1,3 +1,4 @@
+import '../functions/tmdb_localize.dart';
 import '../api/endpoints.dart';
 import '../functions/network.dart';
 import '../models/credits.dart';
@@ -40,7 +41,8 @@ class TmdbTitleDetailsSource implements TitleDetailsSource {
   final SettingsProvider settings;
   final AppDependencyProvider dependencies;
 
-  String get _language => settings.appLanguage;
+  /// The app-language setting (not the device locale), as TMDB wants it.
+  String get _language => tmdbLanguage(settings.appLanguage);
   bool get _proxied => settings.enableProxy;
   String get _proxy => dependencies.tmdbProxy;
 
@@ -72,7 +74,9 @@ class TmdbTitleDetailsSource implements TitleDetailsSource {
   Future<Credits> credits(MediaItem item) => fetchCredits(
         _isMovie(item)
             ? Endpoints.getCreditsUrl(item.id, _language)
-            : Endpoints.getTVCreditsUrl(item.id, _language),
+            // A series page describes the whole show, not only its newest
+            // season. The model retains each person's roles and crew jobs.
+            : Endpoints.getFullTVCreditsUrl(item.id, _language),
         _proxied,
         _proxy,
       );
@@ -147,7 +151,22 @@ class TmdbTitleDetailsSource implements TitleDetailsSource {
       _proxied,
       _proxy,
     );
-    return details.episodes ?? const <EpisodeList>[];
+    final episodes = details.episodes ?? const <EpisodeList>[];
+    if (isEnglish(_language) || !needsEpisodeFallback(episodes)) {
+      return episodes;
+    }
+    // Untranslated episode names/overviews: English, per episode.
+    try {
+      final english = await fetchTVDetails(
+        Endpoints.getSeasonDetails(seriesId, seasonNumber, 'en-US'),
+        _proxied,
+        _proxy,
+      );
+      return mergeEpisodeFallback(
+          episodes, english.episodes ?? const <EpisodeList>[]);
+    } catch (_) {
+      return episodes;
+    }
   }
 
   @override

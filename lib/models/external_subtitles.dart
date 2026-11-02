@@ -1,4 +1,4 @@
-/// One subtitle track offered by the FlixQuest Scraper API.
+/// One subtitle track offered by the AZonne Scraper API.
 ///
 /// Which upstream provider found the track is deliberately not modelled: the
 /// app asks the API for subtitles and follows the [url] it hands back, so

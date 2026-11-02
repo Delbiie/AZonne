@@ -1,0 +1,260 @@
+en: The setup page is open in your browser. Configure the add-on there, then copy its install link: AZonne picks it up from the clipboard and installs it.
+de: Die Einrichtungsseite ist in deinem Browser geöffnet. Richte das Add-on dort ein und kopiere dann seinen Installationslink: AZonne übernimmt ihn aus der Zwischenablage und installiert es.
+en: Open the page again
+de: Seite erneut öffnen
+en: Saved to {0}
+de: Gespeichert unter {0}
+en: Could not save the image: {0}
+de: Bild konnte nicht gespeichert werden: {0}
+en: Google sign-in is not available on the PC. Signed up with Google? Use "Forgot password" with your Google e-mail to set a password, then sign in here with it; your lists sync as usual.
+de: Die Google-Anmeldung gibt es am PC nicht. Mit Google registriert? Lege über „Passwort vergessen“ mit deiner Google-E-Mail ein Passwort fest und melde dich damit hier an; deine Listen werden wie gewohnt synchronisiert.
+en: Live
+de: Live
+en: Live TV
+de: Live-TV
+en: The downloaded file is missing.
+de: Die heruntergeladene Datei fehlt.
+en: Up next in the queue
+de: Als Nächstes in der Warteschlange
+en: HDR video: press H for the HDR window
+de: HDR-Video: H drücken für das HDR-Fenster
+en: The HDR window could not start; HDR is tone-mapped in the app.
+de: Das HDR-Fenster konnte nicht starten; HDR wird in der App per Tone-Mapping gezeigt.
+en: Volume {0} %
+de: Lautstärke {0} %
+en: Muted
+de: Stumm
+en: Subtitles off
+de: Untertitel aus
+en: No subtitles for this video
+de: Keine Untertitel für dieses Video
+en: Subtitles: {0}
+de: Untertitel: {0}
+en: Only one audio track
+de: Nur eine Tonspur
+en: Audio: {0}
+de: Ton: {0}
+en: Quality: {0}
+de: Qualität: {0}
+en: Speed {0}×
+de: Tempo {0}×
+en: Opened in the external player
+de: Im externen Player geöffnet
+en: No external player found. Set mpv or VLC in Settings › PC.
+de: Kein externer Player gefunden. mpv oder VLC unter Einstellungen › PC festlegen.
+en: Screenshot saved: {0}
+de: Screenshot gespeichert: {0}
+en: Screenshot failed: {0}
+de: Screenshot fehlgeschlagen: {0}
+en: Stream link copied
+de: Stream-Link kopiert
+en: Pause
+de: Pause
+en: Next
+de: Weiter
+en: Up next queue
+de: Warteschlange
+en: Quality
+de: Qualität
+en: Speed
+de: Tempo
+en: Full screen
+de: Vollbild
+en: Mini player, keep browsing
+de: Mini-Player, weiterstöbern
+en: Leave the small window
+de: Kleines Fenster verlassen
+en: Small window, always on top
+de: Kleines Fenster, immer im Vordergrund
+en: HDR window
+de: HDR-Fenster
+en: Screenshot
+de: Screenshot
+en: Open in external player
+de: Im externen Player öffnen
+en: Copy stream link
+de: Stream-Link kopieren
+en: Close player
+de: Player schließen
+en: Playing in the HDR window
+de: Läuft im HDR-Fenster
+en: Esc in the HDR window comes back here. The same keys work there.
+de: Esc im HDR-Fenster kehrt hierher zurück. Dort gelten dieselben Tasten.
+en: Back to the app player
+de: Zurück zum App-Player
+en: Back (Esc)
+de: Zurück (Esc)
+en: Pause (Space)
+de: Pause (Leertaste)
+en: Play (Space)
+de: Abspielen (Leertaste)
+en: Back {0} s (J)
+de: {0} s zurück (J)
+en: Forward {0} s (L)
+de: {0} s vor (L)
+en: Next: {0} (N)
+de: Weiter: {0} (N)
+en: Mute (M)
+de: Stumm (M)
+en: LIVE
+de: LIVE
+en: Language (A)
+de: Sprache (A)
+en: Subtitles (C)
+de: Untertitel (C)
+en: Up next queue (Q)
+de: Warteschlange (Q)
+en: Mini player, keep browsing (I)
+de: Mini-Player, weiterstöbern (I)
+en: Small window, always on top (P)
+de: Kleines Fenster, immer im Vordergrund (P)
+en: Full screen (F)
+de: Vollbild (F)
+en: Back to the full window (P)
+de: Zurück zum großen Fenster (P)
+en: Play/Pause
+de: Abspielen/Pause
+en: Nothing else in the queue.
+de: Sonst nichts in der Warteschlange.
+en: Play next now
+de: Nächsten jetzt abspielen
+en: Off
+de: Aus
+en: Switching to {0}…
+de: Wechsle zu {0} …
+en: Up next in {0} s
+de: Weiter in {0} s
+en: Play next
+de: Als Nächstes abspielen
+en: Move up
+de: Nach oben
+en: Move down
+de: Nach unten
+en: PC
+de: PC
+en: Player, HDR, tray, external player, downloads
+de: Player, HDR, Infobereich, externer Player, Downloads
+en: Download folder
+de: Download-Ordner
+en: External player
+de: Externer Player
+en: Update address
+de: Update-Adresse
+en: AZonne {0} is up to date.
+de: AZonne {0} ist aktuell.
+en: Version {0} is available.
+de: Version {0} ist verfügbar.
+en: Open
+de: Öffnen
+en: Start playback in full screen
+de: Wiedergabe im Vollbild starten
+en: Seek step (J / L)
+de: Sprungweite (J / L)
+en: Hardware decoding
+de: Hardware-Decodierung
+en: Off: decode on the processor (slower)
+de: Aus: Decodierung auf dem Prozessor (langsamer)
+en: Mini player stays on top
+de: Mini-Player bleibt im Vordergrund
+en: Pause when minimised
+de: Beim Minimieren pausieren
+en: HDR output
+de: HDR-Ausgabe
+en: Automatic (when Windows HDR is on)
+de: Automatisch (wenn Windows-HDR an ist)
+en: On
+de: An
+en: Off (tone-map to SDR)
+de: Aus (Tone-Mapping auf SDR)
+en: Tone mapping
+de: Tone-Mapping
+en: Automatic
+de: Automatisch
+en: Scene brightness detection
+de: Szenenhelligkeit messen
+en: Move HDR video to the HDR window
+de: HDR-Video ins HDR-Fenster verschieben
+en: Window and tray
+de: Fenster und Infobereich
+en: Tray icon
+de: Symbol im Infobereich
+en: Applies after a restart
+de: Gilt nach einem Neustart
+en: Closing the window keeps the app in the tray
+de: Schließen des Fensters behält die App im Infobereich
+en: Keyboard shortcuts
+de: Tastenkürzel
+en: E in the player opens the stream there
+de: E im Player öffnet den Stream dort
+en: None
+de: Keiner
+en: Other program
+de: Anderes Programm
+en: Program
+de: Programm
+en: Found automatically
+de: Automatisch gefunden
+en: Use the standard folder
+de: Standardordner verwenden
+en: Open download folder
+de: Download-Ordner öffnen
+en: Updates
+de: Updates
+en: Check for updates at start
+de: Beim Start nach Updates suchen
+en: Only with an address you enter
+de: Nur mit einer Adresse, die du einträgst
+en: Not set
+de: Nicht festgelegt
+en: Check now
+de: Jetzt prüfen
+en: Show AZonne
+de: AZonne anzeigen
+en: Next episode
+de: Nächste Folge
+en: Stop
+de: Stopp
+en: Quit
+de: Beenden
+en: Drop a video file, a .torrent file or a magnet link.
+de: Zieh eine Videodatei, eine .torrent-Datei oder einen Magnet-Link hierher.
+en: Full screen on / off
+de: Vollbild an / aus
+en: Leave full screen
+de: Vollbild verlassen
+en: mouse back button
+de: Maus-Zurück-Taste
+en: Back
+de: Zurück
+en: Play a copied magnet link
+de: Kopierten Magnet-Link abspielen
+en: Media keys
+de: Medientasten
+en: Play / pause, next, stop
+de: Wiedergabe / Pause, Weiter, Stopp
+en: In the player
+de: Im Player
+en: Play / pause
+de: Wiedergabe / Pause
+en: Back / forward (seek step)
+de: Zurück / vor (Sprungweite)
+en: Seek 5 s (Ctrl: 60 s)
+de: 5 s springen (Strg: 60 s)
+en: Volume
+de: Lautstärke
+en: Mute
+de: Stumm
+en: Language (audio and subtitles)
+de: Sprache (Audio und Untertitel)
+en: Next audio track
+de: Nächste Tonspur
+en: Subtitles on / off
+de: Untertitel an / aus
+en: Queue
+de: Warteschlange
+en: Close menu / leave player
+de: Menü schließen / Player verlassen
+en: Drop to play: video file, .torrent or magnet link
+de: Loslassen zum Abspielen: Videodatei, .torrent oder Magnet-Link
+en: Ctrl
+de: Strg

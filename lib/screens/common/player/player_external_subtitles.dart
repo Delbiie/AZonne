@@ -365,9 +365,9 @@ class PlayerExternalSubtitles {
             content: Text(
               tr('added_external_subtitles',
                   namedArgs: {'count': '$successCount'}),
-              style: TextStyle(fontFamily: 'Figtree'),
+              style: const TextStyle(fontFamily: 'Figtree'),
             ),
-            duration: Duration(seconds: 3),
+            duration: const Duration(seconds: 3),
           ),
         );
       } else {
@@ -375,9 +375,9 @@ class PlayerExternalSubtitles {
           SnackBar(
             content: Text(
               tr('all_subtitles_already_added'),
-              style: TextStyle(fontFamily: 'Figtree'),
+              style: const TextStyle(fontFamily: 'Figtree'),
             ),
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }

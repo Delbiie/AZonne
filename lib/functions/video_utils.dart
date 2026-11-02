@@ -259,7 +259,7 @@ class VideoUtils {
           subs.add(
             BetterPlayerSubtitlesSource(
               name: subtitles[i].language!,
-              selectedByDefault: _isDefaultEnglish(subtitles[i].language!),
+              selectedByDefault: false,
               content: subtitles[i].url!.endsWith('srt')
                   ? content
                   : processVttFileTimestamps(content),
@@ -285,6 +285,7 @@ class VideoUtils {
           for (int i = 0; i < subtitles.length; i++) {
             try {
               final content = await getVttContent(subtitles[i].url!);
+              // ignore: unused_local_variable
               final isPreferred = subtitles[i]
                       .language!
                       .toLowerCase()
@@ -294,7 +295,7 @@ class VideoUtils {
               subs.add(
                 BetterPlayerSubtitlesSource(
                   name: subtitles[i].language!,
-                  selectedByDefault: isPreferred,
+                  selectedByDefault: false,
                   content: subtitles[i].url!.endsWith('srt')
                       ? content
                       : processVttFileTimestamps(content),
@@ -318,7 +319,7 @@ class VideoUtils {
                 subs.add(
                   BetterPlayerSubtitlesSource(
                     name: subtitles[i].language!,
-                    selectedByDefault: true,
+                    selectedByDefault: false,
                     content: subtitles[i].url!.endsWith('srt')
                         ? content
                         : processVttFileTimestamps(content),
@@ -339,6 +340,7 @@ class VideoUtils {
   }
 
   /// Check if language should be default English
+  // ignore: unused_element
   static bool _isDefaultEnglish(String language) {
     return language == 'English' ||
         language == 'English - English' ||
