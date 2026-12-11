@@ -176,3 +176,9 @@ de: Wechsle zu {0}-Stream…
 
 en: Wrong episode or season
 de: Falsche Folge oder Staffel
+
+en: Copy manifest JSON
+de: Manifest-JSON kopieren
+
+en: Copied
+de: Kopiert

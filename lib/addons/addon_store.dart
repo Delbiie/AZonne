@@ -117,6 +117,17 @@ class InstalledAddon {
 
   String get vaultKey => 'fqpro_vault_$installedAt';
 
+  /// The add-on JSON exactly as it was served to this install, pretty-printed
+  /// for sharing. For a Stremio add-on that is the manifest returned by the
+  /// *configured* address, so the catalogs, languages and options chosen during
+  /// setup are already baked in - not the generic manifest of the bare add-on.
+  ///
+  /// The configured URL and the setup answers are deliberately left out: they
+  /// can carry API keys or passwords, which must never end up in a shared file.
+  /// "Copy URL" hands out the address for a re-install instead.
+  String get shareManifestJson =>
+      const JsonEncoder.withIndent('  ').convert(json);
+
   InstalledAddon copyWith({String? url, AddonSetup? setup}) => InstalledAddon(
         kind: kind,
         json: json,

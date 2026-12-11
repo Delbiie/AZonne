@@ -206,7 +206,9 @@ Continue Watching under 8 days old plays the same source again, torrents straigh
 Continue saving this video
 Controllers
 Controllers: a PS5 DualSense or PS4 controller over Bluetooth or USB is now read directly on the PC, so buttons, triggers and sticks respond reliably and keep working after sleep, reconnecting or switching windows; held directions speed up, the D-pad no longer gets stuck where a page has nothing to select, and on Android the D-pad and L2 / R2 also work when the phone reports them as axes.
+Copied
 Copy URL
+Copy manifest JSON
 Copy report
 Copy stream link
 Could not delete the file

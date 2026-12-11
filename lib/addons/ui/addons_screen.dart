@@ -482,7 +482,9 @@ class _InstalledView extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             Row(
               children: <Widget>[
-                if (a.url != null && !a.hasSecrets)
+                Expanded(child: _CopyManifestButton(addon: a)),
+                if (a.url != null && !a.hasSecrets) ...<Widget>[
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: PillButton(
                       label: tx('Copy URL'),
@@ -491,8 +493,12 @@ class _InstalledView extends StatelessWidget {
                           Clipboard.setData(ClipboardData(text: a.url!)),
                     ),
                   ),
-                if (a.url != null && !a.hasSecrets)
-                  const SizedBox(width: AppSpace.md),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              children: <Widget>[
                 Expanded(
                   child: PillButton(
                     label: tx('Delete'),
@@ -1311,4 +1317,36 @@ class _SourcesSheetState extends State<_SourcesSheet> {
       ),
     );
   }
+}
+
+/// Copies an add-on's applied manifest to the clipboard. The label confirms
+/// for a moment, because a modal sheet covers where a snack bar would show.
+class _CopyManifestButton extends StatefulWidget {
+  const _CopyManifestButton({required this.addon});
+
+  final InstalledAddon addon;
+
+  @override
+  State<_CopyManifestButton> createState() => _CopyManifestButtonState();
+}
+
+class _CopyManifestButtonState extends State<_CopyManifestButton> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(
+        ClipboardData(text: widget.addon.shareManifestJson));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (mounted) setState(() => _copied = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => PillButton(
+        key: const ValueKey<String>('addon-copy-manifest'),
+        label: _copied ? tx('Copied') : tx('Copy manifest JSON'),
+        icon: _copied ? PhosphorIcons.check() : PhosphorIcons.bracketsCurly(),
+        onPressed: _copy,
+      );
 }
