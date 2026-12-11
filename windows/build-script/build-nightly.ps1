@@ -1,4 +1,4 @@
-# AZonne Nightly: Windows release build + Inno Setup installer.
+﻿# AZonne Nightly: Windows release build + Inno Setup installer.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File windows\build-script\build-nightly.ps1
 $ErrorActionPreference = 'Stop'
 
@@ -17,7 +17,7 @@ if (-not (Test-Path $envFile)) { throw "Missing .env at $envFile" }
 if (-not (Test-Path $nativeDll)) { throw "Missing torrent engine DLL at $nativeDll" }
 
 $buildName = '5.1.0-nightly.20261211'
-$buildNumber = '2050'
+$buildNumber = '2051'
 Write-Host "Building AZonne $buildName+$buildNumber ..." -ForegroundColor Cyan
 & $flutter build windows --release --no-pub --build-name=$buildName --build-number=$buildNumber
 if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed ($LASTEXITCODE)" }
@@ -75,3 +75,4 @@ Write-Host ''
 Write-Host "Installer: $installer" -ForegroundColor Green
 Write-Host ("Size:      {0:N1} MB" -f ($size / 1MB))
 Write-Host "SHA-256:   $hash"
+

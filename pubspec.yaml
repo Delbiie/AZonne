@@ -1,9 +1,9 @@
-name: flixquest
+﻿name: flixquest
 description: A Flutter movie app.
 
 publish_to: "none"
 
-version: 5.1.0-nightly.20261211+2050
+version: 5.1.0-nightly.20261211+2051
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -179,4 +179,5 @@ dependency_overrides:
     path: third_party/firebase_core
   firebase_remote_config:
     path: third_party/firebase_remote_config
+
 

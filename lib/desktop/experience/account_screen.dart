@@ -1,4 +1,6 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../cloud/azonne_account.dart';
 import '../../cloud/sync_coordinator.dart';
 import '../../cloud/guest_import.dart';
@@ -26,6 +28,50 @@ class _AzonneAccountScreenState extends State<AzonneAccountScreen> {
   final account = AzonneAccount.instance;
   bool _busy = false;
   String? _message;
+
+  static const _folderImportedKey = 'azonne.folderSync.imported';
+
+  Future<void> _enableFolderSync() async {
+    if (_busy || !mounted) return;
+    final directory = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Synchronisationsordner wählen',
+    );
+    if (directory == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await account.enableFolderSync(directory);
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_folderImportedKey) != true) {
+        // Bring the history, bookmarks and add-ons this device already has into
+        // the new shared profile, then let the coordinator publish them.
+        await GuestImport.intoCurrentProfile();
+        await prefs.setBool(_folderImportedKey, true);
+      }
+      await AzonneSyncCoordinator.instance.syncNow();
+      if (mounted)
+        setState(() => _message =
+            'Ordner-Synchronisation aktiv. Add-ons und Verlauf werden in „$directory“ abgeglichen.');
+    } catch (e) {
+      if (mounted)
+        setState(() => _message =
+            'Der Ordner konnte nicht eingerichtet werden. Bitte prüfe den Pfad und versuche es erneut.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _stopFolderSync() async {
+    setState(() => _busy = true);
+    try {
+      await account.signOut();
+      if (mounted) setState(() => _message = 'Ordner-Synchronisation beendet.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -193,6 +239,33 @@ class _AzonneAccountScreenState extends State<AzonneAccountScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(tv ? 36 : 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.folder_shared_outlined, size: 48),
+                            const SizedBox(height: 18),
+                            Text(
+                              'Ohne Konto: Cloud-Ordner nutzen',
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Wähle einen Ordner, den Google Drive, OneDrive oder Nextcloud bereits synchronisiert. Add-ons, Merkliste, Verlauf und Einstellungen werden dann über diesen Ordner zwischen deinen Geräten abgeglichen – ohne Anmeldung und ohne Server.',
+                            ),
+                            const SizedBox(height: 24),
+                            FilledButton.icon(
+                              onPressed: _busy ? null : _enableFolderSync,
+                              icon: const Icon(Icons.folder_open),
+                              label: const Text('Ordner wählen und synchronisieren'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ] else ...[
                     ListenableBuilder(
                       listenable: AzonneSyncCoordinator.instance,
@@ -226,9 +299,30 @@ class _AzonneAccountScreenState extends State<AzonneAccountScreen> {
                       subtitle: Text('Aktives Profil: ${account.profileName}'),
                       trailing: TextButton(
                         onPressed: _busy ? null : () => _run(account.signOut),
-                        child: const Text('Abmelden'),
+                        child: Text(account.folderMode ? 'Ordner-Sync beenden' : 'Abmelden'),
                       ),
                     ),
+                    if (account.folderMode)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.folder_shared_outlined),
+                          title: const Text('Synchronisationsordner'),
+                          subtitle: Text(account.folderPath ?? ''),
+                          trailing: Wrap(
+                            spacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: _busy ? null : _enableFolderSync,
+                                child: const Text('Ordner ändern'),
+                              ),
+                              TextButton(
+                                onPressed: _busy ? null : _stopFolderSync,
+                                child: const Text('Beenden'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.move_to_inbox_outlined),

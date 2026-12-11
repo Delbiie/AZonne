@@ -6,9 +6,11 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../desktop/dpapi.dart';
 import 'azonne_config.dart';
+import 'folder_sync.dart';
 import 'rest_auth.dart';
 
 String azonneUuid() {
@@ -64,6 +66,10 @@ class AzonneAccount extends ChangeNotifier {
   int _sessionEpoch = 0;
   Future<void> Function(String? previous, String? next)? onProfileChanging;
   Future<void> Function()? onProfileChanged;
+  FolderSync? _folder;
+  /// Account-free sync through a cloud folder instead of the AZonne server.
+  bool get folderMode => _folder != null;
+  String? get folderPath => _folder?.directory;
   bool get signedIn => _session != null;
   String? get userId => (_session?['user'] as Map?)?['id'] as String?;
   String? get email => (_session?['user'] as Map?)?['email'] as String?;
@@ -102,6 +108,7 @@ class AzonneAccount extends ChangeNotifier {
             'Die gespeicherte Anmeldung konnte nicht geöffnet werden. Bitte erneut anmelden.';
       }
     }
+    await _restoreFolder();
     if (signedIn) {
       try {
         await accessToken();
@@ -137,6 +144,23 @@ class AzonneAccount extends ChangeNotifier {
         'signed_out',
         'Bitte zuerst anmelden.',
       );
+    final folder = _folder;
+    if (folder != null) {
+      dynamic value;
+      try {
+        value = await folder.handle(method, path, query: query, body: body);
+      } on FolderSyncFailure catch (e) {
+        throw AzonneCloudException(e.status, e.code, e.message);
+      }
+      if (authenticated) {
+        ProfileStorage.requireCurrent();
+        if (requestEpoch != _sessionEpoch || requestProfile != activeProfileId) {
+          throw StateError(
+              'Die Anmeldung oder das Zuschauerprofil wurde gewechselt.');
+        }
+      }
+      return value;
+    }
     final uri = Uri.parse('$azonneApiUrl$path').replace(queryParameters: query);
     final request = http.Request(method, uri)
       ..headers.addAll({
@@ -145,9 +169,30 @@ class AzonneAccount extends ChangeNotifier {
         if (token != null) 'Authorization': 'Bearer $token',
       });
     if (body != null) request.body = jsonEncode(body);
-    final response = await http.Response.fromStream(
-      await _http.send(request).timeout(const Duration(seconds: 25)),
-    ).timeout(const Duration(seconds: 25));
+    http.Response response;
+    try {
+      response = await http.Response.fromStream(
+        await _http.send(request).timeout(const Duration(seconds: 25)),
+      ).timeout(const Duration(seconds: 25));
+    } on SocketException {
+      throw const AzonneCloudException(
+        503,
+        'server_unreachable',
+        'Der AZonne-Server ist nicht erreichbar. Nutze stattdessen die Synchronisation über einen Cloud-Ordner (Mein AZonne).',
+      );
+    } on HandshakeException {
+      throw const AzonneCloudException(
+        503,
+        'server_unreachable',
+        'Die sichere Verbindung zum AZonne-Server ist fehlgeschlagen. Nutze stattdessen die Synchronisation über einen Cloud-Ordner (Mein AZonne).',
+      );
+    } on TimeoutException {
+      throw const AzonneCloudException(
+        504,
+        'server_timeout',
+        'Der AZonne-Server antwortet nicht. Nutze stattdessen die Synchronisation über einen Cloud-Ordner (Mein AZonne).',
+      );
+    }
     if (authenticated) {
       ProfileStorage.requireCurrent();
       if (requestEpoch != _sessionEpoch || requestProfile != activeProfileId) {
@@ -182,6 +227,7 @@ class AzonneAccount extends ChangeNotifier {
   }
 
   Future<String?> accessToken() async {
+    if (_folder != null) return _session?['access_token'] as String?;
     if (_session == null) return null;
     final expires = (_session!['expires_at'] as num?)?.toInt() ?? 0;
     if (DateTime.now().millisecondsSinceEpoch ~/ 1000 >= expires - 90) {
@@ -331,6 +377,13 @@ class AzonneAccount extends ChangeNotifier {
 
   /// System browser + loopback + PKCE; no OAuth client secret in the app.
   Future<void> signInWithGoogle({AzonneLoginAttempt? attempt}) async {
+    if (_folder != null) {
+      throw const AzonneCloudException(
+        400,
+        'folder_mode_active',
+        'Die Ordner-Synchronisation ist bereits aktiv. Eine Anmeldung ist dafür nicht nötig.',
+      );
+    }
     attempt?.check();
     final random = Random.secure();
     String nonce() => base64Url
@@ -410,6 +463,80 @@ class AzonneAccount extends ChangeNotifier {
     } finally {
       await server.close(force: true);
     }
+  }
+
+  static const _folderDirectoryKey = 'azonne.folderSync.directory';
+
+  /// Reopens the sync folder chosen in a previous session.
+  Future<void> _restoreFolder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final directory = prefs.getString(_folderDirectoryKey);
+      if (directory == null || directory.isEmpty) return;
+      if (!Directory(directory).existsSync()) {
+        statusMessage =
+            'Der Synchronisationsordner „$directory“ ist nicht erreichbar. Bitte wähle ihn erneut aus.';
+        return;
+      }
+      await _attachFolder(directory);
+    } catch (e) {
+      statusMessage =
+          'Der Synchronisationsordner konnte nicht geöffnet werden. Bitte wähle ihn erneut aus.';
+      debugPrint('[account] folder sync restore failed: $e');
+    }
+  }
+
+  /// Enables account-free sync through a folder that a cloud client already
+  /// keeps in step (Google Drive, OneDrive, Nextcloud, …).
+  Future<void> enableFolderSync(String directory) async {
+    await _attachFolder(directory);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_folderDirectoryKey, directory);
+    sessionId = null;
+    await _save();
+    _publish();
+    await _register();
+    await refreshProfiles();
+    if (profiles.isEmpty) await createProfile('Nutzer 1');
+    await _save();
+    _publish();
+    notifyListeners();
+    await onProfileChanged?.call();
+  }
+
+  Future<void> _attachFolder(String directory) async {
+    final folder = await FolderSync.open(
+      directory,
+      deviceId: deviceId,
+      deviceName: Platform.localHostname,
+    );
+    await folder.ensureDefaultProfile();
+    final info = await folder.accountInfo();
+    _folder = folder;
+    _sessionEpoch++;
+    _session = <String, dynamic>{
+      'access_token': 'folder-sync',
+      'refresh_token': 'folder-sync',
+      'expires_at': DateTime.now()
+              .add(const Duration(days: 3650))
+              .millisecondsSinceEpoch ~/
+          1000,
+      'user': <String, dynamic>{
+        'id': '${info['accountId']}',
+        'email': null,
+      },
+    };
+    profiles = await folder.profiles();
+    activeProfileId = profiles.isEmpty ? null : profiles.first['id'] as String;
+  }
+
+  Future<void> _detachFolder() async {
+    _folder = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_folderDirectoryKey);
+    } catch (_) {}
+    await _clear();
   }
 
   Future<void> _register() async {
@@ -547,6 +674,10 @@ class AzonneAccount extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    if (_folder != null) {
+      await _detachFolder();
+      return;
+    }
     try {
       await request('POST', '/auth/v1/logout', query: {'scope': 'local'});
     } finally {

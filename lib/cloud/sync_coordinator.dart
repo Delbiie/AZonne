@@ -32,14 +32,21 @@ class AzonneSyncCoordinator extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? lastSuccess;
   String? error;
   bool get busy => _running != null;
-  String get description => !AzonneAccount.instance.signedIn
-      ? 'Nur auf diesem Gerät gespeichert'
-      : busy
-          ? 'Daten werden abgeglichen …'
+  String get description => AzonneAccount.instance.folderMode
+      ? busy
+          ? 'Cloud-Ordner wird abgeglichen …'
           : error ??
               (lastSuccess == null
-                  ? 'Abgleich wird vorbereitet'
-                  : 'Alle Daten zuletzt abgeglichen: ${_time(lastSuccess!)}');
+                  ? 'Cloud-Ordner wird vorbereitet'
+                  : 'Cloud-Ordner zuletzt abgeglichen: ${_time(lastSuccess!)}')
+      : !AzonneAccount.instance.signedIn
+          ? 'Nur auf diesem Gerät gespeichert'
+          : busy
+              ? 'Daten werden abgeglichen …'
+              : error ??
+                  (lastSuccess == null
+                      ? 'Abgleich wird vorbereitet'
+                      : 'Alle Daten zuletzt abgeglichen: ${_time(lastSuccess!)}');
   String _time(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
