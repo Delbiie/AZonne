@@ -5,6 +5,7 @@ import '../../models/wellness.dart';
 import '../../provider/wellness_provider.dart';
 import '../../cloud/azonne_account.dart' show azonneUuid;
 import '../../cloud/profile_storage.dart';
+import '../playback_activity.dart';
 import 'viewing_metadata.dart';
 // The PC player: libmpv (media_kit) with AZonne's own controls, made for
 // mouse and keyboard, and the Android player's policies (language rules,
@@ -245,6 +246,7 @@ class DesktopPlayerViewState extends State<DesktopPlayerView>
   @override
   void initState() {
     super.initState();
+    PlaybackActivity.enter();
     _saveForViewer = ProfileStorage.bind(_drainSaves);
     _padReg = GamepadInput.instance.register(
       _onPad,
@@ -1242,6 +1244,9 @@ class DesktopPlayerViewState extends State<DesktopPlayerView>
             languages: metadata.languages,
             countries: metadata.countries,
             syncImmediately: _closing || !_playing,
+            // The wellness screens reload when opened; a mid-film save must
+            // not read the whole table and rebuild their listeners.
+            notify: _closing || !_playing,
           );
         } catch (e) {
           debugPrint(
@@ -1284,6 +1289,7 @@ class DesktopPlayerViewState extends State<DesktopPlayerView>
   @override
   void dispose() {
     _closing = true;
+    PlaybackActivity.leave();
     _viewingTracker.pause();
     unawaited(_save());
     FilesInUse.instance.release(this);

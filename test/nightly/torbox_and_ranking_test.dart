@@ -187,7 +187,10 @@ void main() {
             req.url.queryParameters['hash']!.split(',').toList(growable: false);
         chunks.add(hashes);
         expect(req.url.queryParameters['format'], 'object');
-        expect(req.url.queryParameters['list_files'], 'true');
+        // The file list made the response an order of magnitude larger; the
+        // names only matter when a stream is resolved, not while ranking.
+        expect(req.url.queryParameters.containsKey('list_files'), isFalse);
+        // Reply the way TorBox does when the file list was asked for.
         return _json({
           'success': true,
           'data': {
@@ -236,6 +239,70 @@ void main() {
       expect(hits[_hash]!.cached, isTrue);
       expect(hits[_hash]!.sizeBytes, 4242);
       expect(hits[_hash2]!.cached, isFalse);
+    });
+
+    test('a rate-limited call is retried instead of failing the lookup',
+        () async {
+      var calls = 0;
+      final c = _client((req) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({'success': false, 'detail': 'slow down'}),
+            429,
+            headers: const <String, String>{'content-type': 'application/json'},
+          );
+        }
+        return _json({
+          'success': true,
+          'data': {_hash: true},
+        });
+      });
+      final hits = await c.checkTorrentCache(<String>[_hash]);
+      expect(calls, 2);
+      expect(hits[_hash]!.cached, isTrue);
+    });
+
+    test('a torrent already in the account is reused, not re-added', () async {
+      var createCalls = 0;
+      Future<http.Response> handler(http.Request req) async {
+        final path = req.url.path;
+        if (path.endsWith('/torrents/createtorrent')) {
+          createCalls++;
+          return _json(
+            {'success': false, 'detail': 'TORRENT_ALREADY_EXISTS'},
+            400,
+          );
+        }
+        if (path.endsWith('/torrents/mylist')) {
+          return _json({
+            'success': true,
+            'data': <Map<String, Object?>>[
+              {
+                'id': 77,
+                'hash': _hash,
+                'files': <Map<String, Object?>>[
+                  {
+                    'id': 8,
+                    'short_name': 'Film.2024.1080p.mkv',
+                    'size': 2400000000,
+                  },
+                ],
+              },
+            ],
+          });
+        }
+        if (path.endsWith('/torrents/requestdl')) {
+          return _json({'success': true, 'data': 'https://store.test/dl/reused'});
+        }
+        return _json({'success': false, 'detail': 'unexpected $path'}, 404);
+      }
+
+      final c = _client(handler);
+      final r = await c.resolveTorrent(infoHash: _hash);
+      expect(createCalls, 1);
+      expect(r.url, 'https://store.test/dl/reused');
+      expect(r.fileName, 'Film.2024.1080p.mkv');
     });
 
     test('Usenet lookups use their own endpoint', () async {

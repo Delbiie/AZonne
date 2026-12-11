@@ -195,6 +195,7 @@ class WellnessProvider extends ChangeNotifier {
     List<String> countries = const <String>[],
     int? networkBytes,
     bool syncImmediately = false,
+    bool notify = true,
   }) async {
     final now = DateTime.now();
     final segments = tracker.snapshot(now);
@@ -238,7 +239,11 @@ class WellnessProvider extends ChangeNotifier {
       synced: false,
     );
     await _database.upsertSession(session);
-    if (ownerAtWrite == _ownerId) {
+    // Re-reading every session and rebuilding listeners is for the screens
+    // that show them. A player saving its progress every 15 s asks for
+    // neither: the table read is the single most expensive thing here and it
+    // would run mid-film.
+    if (notify && ownerAtWrite == _ownerId) {
       _sessions = await _database.sessionsForOwner(_ownerId);
       notifyListeners();
     }

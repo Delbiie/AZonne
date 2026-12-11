@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/number_format.dart';
 import '../l10n/tx.dart';
+import '../desktop/playback_activity.dart';
 import 'bitrate.dart';
 import 'playback_prefs.dart';
 import 'pro_device.dart';
@@ -288,6 +289,9 @@ class SpeedTestService {
 
   /// Runs if due (or [force]); null when skipped or failed.
   Future<SpeedTestResult?> maybeRun({bool force = false}) async {
+    // Measuring the line downloads megabytes at full speed; not while a
+    // video is playing. The test runs on the next idle minute instead.
+    if (!force && PlaybackActivity.playing) return null;
     if (running.value || _busy > 0) return null;
     await load();
     await _prefs.ensureLoaded();

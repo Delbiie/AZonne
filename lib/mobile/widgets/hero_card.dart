@@ -1,5 +1,6 @@
 import '../../desktop/experience/streaming_hero.dart';
 import '../../desktop/experience/desktop_experience.dart';
+import '../../desktop/playback_activity.dart';
 import '../../gamepad/pad_nav.dart';
 import '../../gamepad/pad_tap.dart';
 import '../../l10n/content_language.dart';
@@ -943,6 +944,9 @@ class _HeroCarouselState extends State<HeroCarousel> {
   /// Whether a turn would be seen and welcome right now.
   bool get _canTurn {
     if (!mounted || _held || _focused) return false;
+    // The page under the player keeps its state, so its carousel would go on
+    // downloading and decoding backdrops behind the film.
+    if (PlaybackActivity.playing) return false;
     if (!TickerMode.of(context)) return false;
     if (MediaQuery.disableAnimationsOf(context)) return false;
     final page = Scrollable.maybeOf(context)?.position;

@@ -110,4 +110,58 @@ void main() {
       expect(jsonDecode(addon.shareManifestJson), _configuredManifest());
     });
   });
+
+  group('installUrl', () {
+    test('the configured manifest address is the install link', () {
+      const url = 'https://torrentio.test/configure/eyJkZQ/manifest.json';
+      expect(_stremio(url: url).installUrl, url);
+    });
+
+    test('always ends in .json, even from a query or a bare directory', () {
+      expect(
+        _stremio(url: 'https://addon.test/config/abc/manifest.json?x=1')
+            .installUrl,
+        'https://addon.test/config/abc/manifest.json',
+      );
+      expect(
+        _stremio(url: 'https://addon.test/config/abc').installUrl,
+        'https://addon.test/config/abc/manifest.json',
+      );
+      expect(
+        _stremio(url: 'https://addon.test/').installUrl,
+        'https://addon.test/manifest.json',
+      );
+    });
+
+    test('a secret add-on still has one: that is what makes it the same setup',
+        () {
+      final addon = _stremio(
+        url: 'https://addon.test/hunter2/manifest.json',
+        setup: const AddonSetup(
+          baseManifestUrl: 'https://addon.test/manifest.json',
+          values: <String, String>{'password': 'hunter2'},
+          secretKeys: <String>{'password'},
+        ),
+      );
+      expect(addon.hasSecrets, isTrue);
+      expect(addon.installUrl, 'https://addon.test/hunter2/manifest.json');
+    });
+
+    test('a pasted AZonne add-on has no link, and junk is ignored', () {
+      expect(
+        InstalledAddon(
+          kind: AddonKind.flixquest,
+          json: <String, dynamic>{
+            'flixquest': 1,
+            'id': 'azonne.look.test',
+            'name': 'Test Look',
+          },
+        ).installUrl,
+        isNull,
+      );
+      expect(_stremio().installUrl, isNull);
+      expect(_stremio(url: '  ').installUrl, isNull);
+      expect(_stremio(url: 'not a url').installUrl, isNull);
+    });
+  });
 }

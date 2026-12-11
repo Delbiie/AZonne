@@ -182,3 +182,12 @@ de: Manifest-JSON kopieren
 
 en: Copied
 de: Kopiert
+
+en: Copy install link
+de: Install-Link kopieren
+
+en: Copy install link (with keys)
+de: Install-Link kopieren (mit Keys)
+
+en: The install link contains those keys: sharing it shares them.
+de: Der Install-Link enthält diese Keys: Wer ihn bekommt, bekommt sie mit.

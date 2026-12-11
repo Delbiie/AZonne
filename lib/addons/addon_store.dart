@@ -128,6 +128,37 @@ class InstalledAddon {
   String get shareManifestJson =>
       const JsonEncoder.withIndent('  ').convert(json);
 
+  /// The link this add-on was installed from, as one URL that ends in `.json`.
+  ///
+  /// For a Stremio add-on the address already points at the configured
+  /// manifest (`…/manifest.json`), which is what another AZonne (or Stremio)
+  /// needs to install exactly this setup. A link that stops at the
+  /// configuration page - or carries a query/fragment after the file - is
+  /// trimmed to the manifest itself, so the shared link always opens JSON.
+  ///
+  /// It may contain the keys the user configured (that is what makes it the
+  /// *same* setup), so the UI only offers it behind a clear label. A AZonne
+  /// add-on is pasted JSON with no address: null.
+  String? get installUrl {
+    if (kind != AddonKind.stremio) return null;
+    final raw = url?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.host.isEmpty) return null;
+    final path = uri.path.toLowerCase().endsWith('.json')
+        ? uri.path
+        : '${uri.path.isEmpty || uri.path.endsWith('/') ? uri.path : '${uri.path}/'}manifest.json';
+    // A clean address: the manifest itself, without a query or fragment
+    // behind it, so the link ends in .json on every share.
+    return Uri(
+      scheme: uri.scheme.isEmpty ? 'https' : uri.scheme,
+      userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: path,
+    ).toString();
+  }
+
   InstalledAddon copyWith({String? url, AddonSetup? setup}) => InstalledAddon(
         kind: kind,
         json: json,

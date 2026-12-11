@@ -2,6 +2,7 @@ import '../cloud/account_addon_cloud.dart';
 import '../cloud/azonne_account.dart';
 import '../cloud/profile_storage.dart';
 import '../desktop/platform.dart';
+import '../desktop/playback_activity.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
@@ -368,6 +369,10 @@ class AddonSyncService {
 
   /// A pull that skips itself when one ran a moment ago and nothing waits.
   Future<void> autoSync() async {
+    // A cloud-folder pull reads and decodes every device's snapshot. During
+    // playback that lands as a visible stutter, so the periodic timer stands
+    // down; pending changes still go out through the push timer and on exit.
+    if (PlaybackActivity.playing) return;
     final gap = _clock() - _lastPull;
     if (gap < minPullGap.inMilliseconds && !_hasDirty()) return;
     await syncNow();

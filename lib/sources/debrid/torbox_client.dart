@@ -30,8 +30,17 @@ class TorBoxClient implements DebridProvider {
             : baseUrl,
         _now = now ?? DateTime.now;
 
-  static const Duration cacheTtl = Duration(minutes: 5);
+  static const Duration cacheTtl = Duration(minutes: 10);
+
+  /// A "not cached" answer is re-asked soon: a torrent that was still
+  /// downloading lands in the cache minutes later, and the badge should
+  /// follow. Positive answers stay valid for [cacheTtl].
+  static const Duration missingTtl = Duration(minutes: 1);
   static const int maxCacheBatchSize = 80;
+
+  /// TorBox rate-limits its API; firing every search's batches at once got
+  /// whole lookups answered with 429. Requests start at most this often.
+  static const Duration minRequestGap = Duration(milliseconds: 110);
 
   final String _apiKey;
   final http.Client _client;
@@ -98,40 +107,99 @@ class TorBoxClient implements DebridProvider {
     Uri uri, {
     Duration? requestTimeout,
     bool bearerAuth = true,
-  }) async {
-    try {
-      final res = await _client
-          .get(uri, headers: bearerAuth ? _authHeaders : const {'Accept': 'application/json'})
-          .timeout(requestTimeout ?? timeout);
-      return _decodeResponse(res);
-    } on DebridException {
-      rethrow;
-    } on TimeoutException {
-      throw _error('TorBox request timed out');
-    } catch (e) {
-      throw _error('TorBox network error: $e');
+  }) =>
+      _send(
+        () => _client.get(uri,
+            headers:
+                bearerAuth ? _authHeaders : const {'Accept': 'application/json'}),
+        requestTimeout: requestTimeout,
+        what: 'request',
+      );
+
+  /// Requests start one after another, at most every [minRequestGap], so a
+  /// search with many add-ons does not trip TorBox's per-minute limit.
+  Future<void> _queue = Future<void>.value();
+  DateTime _nextRequestAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<void> _gate() {
+    final next = _queue.then((_) async {
+      final wait = _nextRequestAt.difference(DateTime.now());
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      _nextRequestAt = DateTime.now().add(minRequestGap);
+    });
+    _queue = next.catchError((Object _) {});
+    return next;
+  }
+
+  static Duration _backoff(int attempt) =>
+      Duration(milliseconds: 300 * (1 << attempt));
+
+  /// 429/5xx and dropped connections are retried twice instead of failing a
+  /// whole source list; `Retry-After` is honoured when TorBox sends it.
+  Duration _retryAfter(http.Response res, int attempt) {
+    final seconds = int.tryParse((res.headers['retry-after'] ?? '').trim());
+    if (seconds != null && seconds > 0 && seconds <= 10) {
+      return Duration(seconds: seconds);
     }
+    return _backoff(attempt);
+  }
+
+  Future<Map<String, dynamic>> _send(
+    Future<http.Response> Function() call, {
+    Duration? requestTimeout,
+    required String what,
+    int attempts = 3,
+  }) async {
+    final limit = requestTimeout ?? timeout;
+    Object? failure;
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      await _gate();
+      http.Response res;
+      try {
+        res = await call().timeout(limit);
+      } on TimeoutException {
+        failure = _error('TorBox $what timed out');
+        if (attempt == attempts - 1) break;
+        await Future<void>.delayed(_backoff(attempt));
+        continue;
+      } on DebridException {
+        rethrow;
+      } catch (e) {
+        failure = _error('TorBox network error: $e');
+        if (attempt == attempts - 1) break;
+        await Future<void>.delayed(_backoff(attempt));
+        continue;
+      }
+      if (res.statusCode == 429 || res.statusCode >= 500) {
+        failure = _error('TorBox is busy (HTTP ${res.statusCode})',
+            statusCode: res.statusCode);
+        if (attempt == attempts - 1) break;
+        await Future<void>.delayed(_retryAfter(res, attempt));
+        continue;
+      }
+      return _decodeResponse(res);
+    }
+    final last = failure;
+    if (last is DebridException) throw last;
+    throw _error('TorBox request failed');
   }
 
   Future<Map<String, dynamic>> _postMultipart(
     Uri uri,
     Map<String, String> fields,
-  ) async {
-    try {
-      final req = http.MultipartRequest('POST', uri)
-        ..headers.addAll(_authHeaders)
-        ..fields.addAll(fields);
-      final streamed = await _client.send(req).timeout(timeout);
-      final res = await http.Response.fromStream(streamed);
-      return _decodeResponse(res);
-    } on DebridException {
-      rethrow;
-    } on TimeoutException {
-      throw _error('TorBox upload timed out');
-    } catch (e) {
-      throw _error('TorBox network error: $e');
-    }
-  }
+  ) =>
+      _send(
+        () async {
+          final req = http.MultipartRequest('POST', uri)
+            ..headers.addAll(_authHeaders)
+            ..fields.addAll(fields);
+          final streamed = await _client.send(req);
+          return http.Response.fromStream(streamed);
+        },
+        what: 'upload',
+        // Creating an item twice would queue the same torrent again.
+        attempts: 2,
+      );
 
   @override
   Future<DebridAccountInfo> verifyAccount() async {
@@ -211,16 +279,25 @@ class TorBoxClient implements DebridProvider {
         queryParameters: <String, String>{
           'hash': chunk.join(','),
           'format': 'object',
-          if (!isUsenet) 'list_files': 'true',
         },
       );
-      final decoded = await _getJson(uri, requestTimeout: cacheCheckTimeout);
+      // One batch answering slowly must not throw away the others' hits:
+      // only an auth failure is worth aborting the lookup for.
+      Map<String, dynamic> decoded;
+      try {
+        decoded = await _getJson(uri, requestTimeout: cacheCheckTimeout);
+      } on DebridException catch (e) {
+        if (e.statusCode == 401 || e.statusCode == 403) rethrow;
+        continue;
+      }
       final parsed = _parseCacheData(decoded['data'], chunk, isUsenet: isUsenet);
-      final exp = _now().add(cacheTtl);
       for (final h in chunk) {
         final hit = parsed[h] ??
             DebridCacheHit(hash: h, cached: false, isUsenet: isUsenet);
-        memoryCache[h] = _CachedLookup(hit, exp);
+        memoryCache[h] = _CachedLookup(
+          hit,
+          _now().add(hit.cached ? cacheTtl : missingTtl),
+        );
         results[h] = hit;
       }
     }
@@ -322,7 +399,16 @@ class TorBoxClient implements DebridProvider {
         'allow_zip': 'false',
         if (instantOnly) 'add_only_if_cached': 'true',
       },
-    );
+    ).catchError((Object e) async {
+      // Already in the account (a second Play of the same release): reuse it
+      // instead of failing, which used to send the player to the next source.
+      final existing = await _existingItemId('torrents/mylist', hash);
+      if (existing == null) throw e;
+      return <String, dynamic>{
+        'success': true,
+        'data': <String, dynamic>{'torrent_id': existing},
+      };
+    });
     final cData = created['data'];
     final torrentId = cData is Map
         ? ((cData['torrent_id'] ?? cData['id']) as num?)?.toInt()
@@ -435,27 +521,49 @@ class TorBoxClient implements DebridProvider {
     );
   }
 
+  /// The account's item id for [hash], when it is already there.
+  Future<int?> _existingItemId(String listEndpoint, String hash) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/$listEndpoint')
+          .replace(queryParameters: <String, String>{'bypass_cache': 'true'});
+      final decoded = await _getJson(uri);
+      final data = decoded['data'];
+      if (data is! List) return null;
+      for (final item in data) {
+        if (item is! Map) continue;
+        if ((item['hash'] ?? '').toString().toLowerCase() != hash) continue;
+        return (item['id'] as num?)?.toInt();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<List<DebridFileInfo>> _waitForFiles({
     required String listEndpoint,
     required int itemId,
     required bool instantOnly,
   }) async {
+    // A cached item answers at once; one still packing needs a few seconds.
+    // Growing gaps keep the list calls (and the API quota) down.
     const delays = <Duration>[
       Duration.zero,
-      Duration(milliseconds: 500),
-      Duration(milliseconds: 1000),
+      Duration(milliseconds: 700),
       Duration(milliseconds: 1500),
-      Duration(milliseconds: 2000),
-      Duration(milliseconds: 2500),
+      Duration(seconds: 3),
+      Duration(seconds: 6),
     ];
+    var first = true;
     for (final d in delays) {
       if (d > Duration.zero) await Future<void>.delayed(d);
       final uri = Uri.parse('$_baseUrl/$listEndpoint').replace(
         queryParameters: <String, String>{
           'id': '$itemId',
-          'bypass_cache': 'true',
+          // Fresh on the first look only; the next ones take the cached list
+          // TorBox keeps, which is the newer one after an add.
+          if (first) 'bypass_cache': 'true',
         },
       );
+      first = false;
       final decoded = await _getJson(uri);
       final raw = decoded['data'];
       Map<dynamic, dynamic>? item;
@@ -468,7 +576,7 @@ class TorBoxClient implements DebridProvider {
         final files = _parseFiles(item['files']);
         if (files.isNotEmpty) return files;
       }
-      if (instantOnly && d >= const Duration(seconds: 1)) break;
+      if (instantOnly && d >= const Duration(milliseconds: 700)) break;
     }
     throw _error('No playable files available in TorBox item');
   }

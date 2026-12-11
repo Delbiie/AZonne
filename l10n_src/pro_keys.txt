@@ -207,7 +207,8 @@ Continue saving this video
 Controllers
 Controllers: a PS5 DualSense or PS4 controller over Bluetooth or USB is now read directly on the PC, so buttons, triggers and sticks respond reliably and keep working after sleep, reconnecting or switching windows; held directions speed up, the D-pad no longer gets stuck where a page has nothing to select, and on Android the D-pad and L2 / R2 also work when the phone reports them as axes.
 Copied
-Copy URL
+Copy install link
+Copy install link (with keys)
 Copy manifest JSON
 Copy report
 Copy stream link
@@ -934,6 +935,7 @@ The browser could not be opened
 The downloaded file is missing.
 The file plays and frames can be read.
 The file plays, but no frame could be read for recognition.
+The install link contains those keys: sharing it shares them.
 The player controls are laid out like each app: Netflix\'s labelled action row, Prime Video\'s X-Ray facts on pause, Apple TV\'s glass panel and Disney+\'s ringed play button, with the time left.
 The player could not open this file.
 The player has its own Language sheet in every design: the audio tracks, plus the best source in each other language, which plays from the same spot. Auto-play keeps to the app language, then English, also with few seeders.

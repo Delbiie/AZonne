@@ -17,7 +17,7 @@ if (-not (Test-Path $envFile)) { throw "Missing .env at $envFile" }
 if (-not (Test-Path $nativeDll)) { throw "Missing torrent engine DLL at $nativeDll" }
 
 $buildName = '5.1.0-nightly.20261211'
-$buildNumber = '2052'
+$buildNumber = '2053'
 Write-Host "Building AZonne $buildName+$buildNumber ..." -ForegroundColor Cyan
 & $flutter build windows --release --no-pub --build-name=$buildName --build-number=$buildNumber
 if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed ($LASTEXITCODE)" }
