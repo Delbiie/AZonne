@@ -18,7 +18,7 @@ import '../source_ranking.dart';
 import '../stream_quality.dart';
 
 /// Badge colours by meaning.
-enum BadgeTone { plain, accent, gold, torrent, debrid, muted }
+enum BadgeTone { plain, accent, gold, torrent, debrid, usenet, muted }
 
 /// One small label on a source row, drawn in the active design's style
 /// (the same looks as the rating strip).
@@ -53,6 +53,7 @@ class SourceBadge extends StatelessWidget {
       BadgeTone.gold => const Color(0xFFE8C252),
       BadgeTone.torrent => const Color(0xFF2E7D57),
       BadgeTone.debrid => const Color(0xFF8A5CF6),
+      BadgeTone.usenet => const Color(0xFF0EA5E9),
       BadgeTone.muted => const Color(0x1FFFFFFF),
       BadgeTone.plain => switch (look) {
           RatingLook.prime => const Color(0xFF232F3E),
@@ -96,6 +97,11 @@ class SourceBadge extends StatelessWidget {
   }
 }
 
+bool _isTorBox(String? service) {
+  final s = service?.trim().toLowerCase();
+  return s == 'tb' || s == 'torbox';
+}
+
 /// The badges for a candidate, best-first.
 List<SourceBadge> badgesFor(SourceCandidate c) {
   final q = c.quality;
@@ -114,10 +120,17 @@ List<SourceBadge> badgesFor(SourceCandidate c) {
           tone: q.source.isTheatrical ? BadgeTone.muted : BadgeTone.plain),
     if (q.threeD) const SourceBadge('3D'),
     switch (c.sourceType) {
+      SourceType.usenet => SourceBadge(
+          _isTorBox(q.debridService) || c.nativeDebridProvider == 'torbox'
+              ? 'TB Usenet'
+              : 'Usenet',
+          tone: BadgeTone.usenet),
       SourceType.torrent => SourceBadge(tx('Torrent'), tone: BadgeTone.torrent),
       SourceType.debrid => SourceBadge(
           q.debrid == DebridCache.cached
-              ? '⚡ ${q.debridService ?? 'Cached'}'
+              ? (_isTorBox(q.debridService)
+                  ? 'TorBox ⚡'
+                  : '⚡ ${q.debridService ?? 'Cached'}')
               : (q.debridService ?? tx('Debrid')),
           tone: BadgeTone.debrid),
       SourceType.direct => SourceBadge(
@@ -295,6 +308,7 @@ String demotionText(Demotion d) => switch (d) {
       Demotion.torrentsOff => tx('Torrents are off on this network'),
       Demotion.typeOff => tx('This kind of link is off in Settings'),
       Demotion.manualOnly => tx('Not used for auto-play (your choice)'),
+      Demotion.wrongEpisode => tx('Wrong episode or season'),
       Demotion.unplayable => tx('Cannot play in the app'),
     };
 

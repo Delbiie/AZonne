@@ -58,6 +58,7 @@ class StreamQuality {
     this.multiAudio = false,
     this.threeD = false,
     this.audio,
+    this.isUsenet = false,
     this.isPlaceholder = false,
   });
 
@@ -84,10 +85,40 @@ class StreamQuality {
   /// Atmos, TrueHD, DTS-HD, DTS, DD+, DD, AAC…
   final String? audio;
 
+  /// True when served via Usenet (TorBox Usenet, Easynews, NzbDav, NZB, etc.).
+  final bool isUsenet;
+
   /// An add-on's "please configure me" or error row, not a stream.
   final bool isPlaceholder;
 
   bool get anyHdr => hdr || hdr10Plus || dolbyVision;
+
+  StreamQuality copyWith({
+    DebridCache? debrid,
+    String? debridService,
+    bool? isUsenet,
+    Set<String>? languages,
+    bool? multiAudio,
+  }) =>
+      StreamQuality(
+        height: height,
+        hdr: hdr,
+        hdr10Plus: hdr10Plus,
+        dolbyVision: dolbyVision,
+        tenBit: tenBit,
+        codec: codec,
+        source: source,
+        sizeBytes: sizeBytes,
+        seeders: seeders,
+        debrid: debrid ?? this.debrid,
+        debridService: debridService ?? this.debridService,
+        languages: languages ?? this.languages,
+        multiAudio: multiAudio ?? this.multiAudio,
+        threeD: threeD,
+        audio: audio,
+        isUsenet: isUsenet ?? this.isUsenet,
+        isPlaceholder: isPlaceholder,
+      );
 
   String get resolutionLabel => switch (height) {
         null => '',
@@ -205,7 +236,7 @@ final _seeders = <RegExp>[
 
 // Debrid services and how add-ons mark cached links.
 final _debridTag = RegExp(
-    r'\[\s*(RD|AD|PM|TB|DL|ED|OC|PKP|DLS|EN|EZ|ST|TRB|RD\+|AD\+|PM\+|TB\+|DL\+|ED\+|OC\+|PKP\+)\s*(\+|⚡|download|⏳|☁️?)?\s*\]',
+    r'\[\s*(RD|AD|PM|TB|DL|ED|OC|PKP|DLS|EN|EZ|ST|TRB|RD\+|AD\+|PM\+|TB\+|DL\+|ED\+|OC\+|PKP\+)\s*(\+|⚡|download|⏳|☁️?|Instant|Cached)?\s*\]',
     caseSensitive: false);
 final _cachedWords = RegExp(
     r'⚡|\binstant\b|\bcached\b|\[\w+\+\]|\+\s*\]|☁️ *cached|✅ *cached',
@@ -216,6 +247,20 @@ final _uncachedWords = RegExp(
 final _debridNames = RegExp(
     r'real-?debrid|alldebrid|premiumize|torbox|debrid-?link|easydebrid|offcloud|pikpak',
     caseSensitive: false);
+final _torboxCached = RegExp(
+    r'\[\s*TB(?:\s*(?:\+|⚡|Instant|Cached|✅)|\s+(?:⚡|\+|Instant|Cached)\s+Usenet)\s*\]|'
+    r'\b(?:TB\s+(?:Instant|Cached)|TorBox\s+(?:Instant|Cached|\(Cached\)))\b|'
+    r'(?:⚡|📦|✅)\s*(?:TB|TorBox)\b|'
+    r'\bYour\s+Media\b',
+    caseSensitive: false);
+final _torboxMention = RegExp(r'\[\s*TB\b|\bTorBox\b', caseSensitive: false);
+final _usenetSignal = RegExp(
+    r'\[\s*(?:TB\s*(?:⚡|\+|Pro)?\s*Usenet|Usenet|NZB|EN\+|EN\s*⚡)\s*\]|'
+    r'\b(?:TorBox\s+Usenet|TB\s+Pro\s+Usenet|Easynews|NzbDav|UsenetStreamer|SABnzbd|Newznab)\b|'
+    r'(?:⚡|📰)\s*Usenet|Your\s+Media\s*\(\s*Usenet\s*\)',
+    caseSensitive: false);
+final _usenetEnTag = RegExp(r'\[\s*EN\s*\]');
+final _nzbUrlPattern = RegExp(r'\.nzb(?:$|[?#])', caseSensitive: false);
 
 final _placeholder = RegExp(
     r'configure|configuration|set ?up|setup required|not configured|'
@@ -233,7 +278,16 @@ final _germanMl =
 final _titleCaseCodes =
     RegExp(r'(?<=[._\s\-\[(/])(Ger|Deu|Eng)(?=[._\s\-\])/]|$)');
 final _germanDub = RegExp(
-    r'(?<![A-Za-z0-9])(?:AC3D|DTSD|DD51D|DD5\.1D|EAC3D|GERMAN|GER ?DUB|German ?Dubbed|Ger(?:man)? ?AC3)(?![A-Za-z0-9])',
+    r'(?<![A-Za-z0-9])(?:AC3D|DTSD|DD51D|DD5\.1D|EAC3D|ATMOSD|TRUEHDD|GERMAN|'
+    r'GER ?DUB|GERMAN ?DUB|DE ?DUB|D ?DUB|German ?Dubbed|Ger(?:man)? ?AC3|'
+    r'LINE ?DUBBED)(?![A-Za-z0-9])',
+    caseSensitive: false);
+
+/// Subtitle-only markers (GerSub, EngSub, OmU, ...): the audio is the
+/// original, not a dub.
+final _subtitledOnly = RegExp(
+    r'(?<![a-z0-9])(?:ger|de|deu|eng|multi)[ ._-]?subs?(?:bed|title)?s?(?![a-z0-9])|'
+    r'(?<![a-z0-9])omu(?![a-z0-9])',
     caseSensitive: false);
 final _threeD = _w(r'3d|sbs|h-?sbs|half-?sbs|hou|h-?ou|3d-?sbs');
 final _multi = _w(
@@ -462,6 +516,7 @@ StreamQuality parseStreamQuality({
   int? seeders,
   String? language,
   String? addonName,
+  String? url,
 }) {
   // The add-on's own name in the name line ("Torrentio", "Comet 2160p")
   // can contain words that look like tags; strip it.
@@ -522,36 +577,89 @@ StreamQuality parseStreamQuality({
     source = ReleaseSource.webrip;
   }
 
+  // Usenet detection across TorBox Usenet, Easynews, NzbDav, UsenetStreamer & NZBs.
+  final rawUrl = (url ?? '').trim();
+  final lowerUrl = rawUrl.toLowerCase();
+  final urlUri = rawUrl.isEmpty ? null : Uri.tryParse(rawUrl);
+  final urlHost = urlUri?.host.toLowerCase() ?? '';
+  final urlIsUsenet = lowerUrl.startsWith('nzb://') ||
+      _nzbUrlPattern.hasMatch(lowerUrl) ||
+      lowerUrl.contains('/usenet/') ||
+      urlHost.contains('easynews') ||
+      urlHost.contains('nzbdav') ||
+      urlHost.contains('usenetstreamer') ||
+      lowerUrl.contains('torbox.app/v1/api/usenet');
+  final urlIsTorbox =
+      urlHost == 'torbox.app' || urlHost.endsWith('.torbox.app');
+  final addonAndRaw = '${addonName ?? ''}\n$n\n$body';
+  final isUsenet = urlIsUsenet ||
+      _usenetSignal.hasMatch(addonAndRaw) ||
+      _usenetSignal.hasMatch(binge) ||
+      (_usenetEnTag.hasMatch(addonAndRaw) &&
+          RegExp(r'easynews|usenet|nzb', caseSensitive: false)
+              .hasMatch(addonAndRaw));
+
   // Debrid cache markers.
   var debrid = DebridCache.none;
   String? service;
   final tag = _debridTag.firstMatch(n) ?? _debridTag.firstMatch(all);
-  if (tag != null) {
+  if (_uncachedWords.hasMatch(n) || _uncachedWords.hasMatch(body)) {
+    debrid = DebridCache.uncached;
+    if (tag != null) {
+      service = tag.group(1)!.replaceAll('+', '').toUpperCase();
+    }
+  } else if (tag != null) {
     service = tag.group(1)!.replaceAll('+', '').toUpperCase();
     final mark = (tag.group(2) ?? '').toLowerCase();
     final plusInside = tag.group(1)!.endsWith('+');
-    if (plusInside || mark == '+' || mark == '⚡') {
+    if (plusInside ||
+        mark == '+' ||
+        mark == '⚡' ||
+        mark == 'instant' ||
+        mark == 'cached') {
       debrid = DebridCache.cached;
     } else if (mark == 'download' || mark == '⏳') {
       debrid = DebridCache.uncached;
     } else {
       debrid = DebridCache.uncached;
     }
-  } else if (_uncachedWords.hasMatch(n) || _uncachedWords.hasMatch(body)) {
-    debrid = DebridCache.uncached;
+  } else if (_torboxCached.hasMatch(addonAndRaw) || _torboxCached.hasMatch(all)) {
+    debrid = DebridCache.cached;
+    service = _torboxMention.hasMatch(addonAndRaw) ? 'TB' : 'TorBox';
+  } else if (urlIsTorbox) {
+    debrid = DebridCache.cached;
+    service = 'TorBox';
   } else if (_cachedWords.hasMatch(n) ||
       (_debridNames.hasMatch(all) && _cachedWords.hasMatch(all))) {
     debrid = DebridCache.cached;
   }
   if (service == null) {
     final dn = _debridNames.firstMatch(all);
-    if (dn != null && debrid != DebridCache.none) service = dn.group(0);
+    if (dn != null && debrid != DebridCache.none) {
+      service = dn.group(0);
+    } else if (_torboxMention.hasMatch(addonAndRaw) &&
+        debrid != DebridCache.none) {
+      service = 'TB';
+    }
   }
 
   final langs = <String>{};
+  // Subtitle-only text never speaks for the audio track: "GerSub" / "OmU"
+  // releases carry the original audio with German subtitles, and a
+  // "Subtitles: German" line says nothing about the dub. Strip those lines
+  // and tags before any audio language is read.
+  final subtitleLine = RegExp(
+      r'^[ \t]*(?:subtitles?|subs?|untertitel|cc|closed captions?)[ \t]*:[^\n]*',
+      caseSensitive: false,
+      multiLine: true);
+  final audioBody =
+      body.replaceAll(subtitleLine, ' ').replaceAll(_subtitledOnly, ' ');
+  final audioFile = file.replaceAll(_subtitledOnly, ' ');
+  final langText = '$audioBody\n$audioFile';
+  final langTextWithName = '$n\n$langText';
   final flagLangs = <String>{
     for (final e in _flags.entries)
-      if (all.contains(e.key)) e.value,
+      if (langTextWithName.contains(e.key)) e.value,
   };
   // 4.5.1: Torrentio puts a long flag row ("🇬🇧 / 🇯🇵 / 🇷🇺 / ... 24
   // flags") on YTS/PSA releases with one English track: that row lists
@@ -559,11 +667,11 @@ StreamQuality parseStreamQuality({
   // A short row is the audio (dubs, "Multi Audio / 🇩🇪 / 🇬🇧").
   if (flagLangs.length <= _maxAudioFlags) langs.addAll(flagLangs);
   for (final (re, code) in _langWords) {
-    if (re.hasMatch('$body\n$file')) langs.add(code);
+    if (re.hasMatch(langText)) langs.add(code);
   }
-  for (final m in _isoCaps.allMatches('$body\n$file')) {
+  for (final m in _isoCaps.allMatches(langText)) {
     // Only in lists like "EN/ITA/FR" or "[ES-EN]".
-    final ctx = '$body\n$file';
+    final ctx = langText;
     final before = m.start > 0 ? ctx[m.start - 1] : ' ';
     final after = m.end < ctx.length ? ctx[m.end] : ' ';
     if ('/-[,+|'.contains(before) || '/-],+|'.contains(after)) {
@@ -573,22 +681,27 @@ StreamQuality parseStreamQuality({
   if (language != null && language.isNotEmpty) {
     langs.add(language.toLowerCase().split(RegExp('[-_]')).first);
   }
-  for (final m in _codeList.allMatches('$body\n$file')) {
+  for (final m in _codeList.allMatches(langText)) {
     for (final t in _codeTok.allMatches(m.group(0)!)) {
       final c = _listCodes[t.group(0)!.toLowerCase()];
       if (c != null) langs.add(c);
     }
   }
-  for (final m in _titleCaseCodes.allMatches('$body\n$file')) {
+  for (final m in _titleCaseCodes.allMatches(langText)) {
     langs.add(m.group(1) == 'Eng' ? 'en' : 'de');
+  }
+  // A "GerSub"/"OmU"-only release plays the original audio: no dub.
+  if (_subtitledOnly.hasMatch(langTextWithName) &&
+      !_germanDub.hasMatch(langTextWithName) &&
+      !_germanDl.hasMatch(langTextWithName)) {
+    langs.remove('de');
   }
   // A bare ".DL."/".ML." with no language named is a German scene
   // release (German + original audio).
   if (langs.isEmpty) {
-    final sceneText = '$body\n$file';
-    if (_germanDl.hasMatch(sceneText) &&
+    if (_germanDl.hasMatch(langText) &&
         !RegExp(r'(?<![A-Za-z0-9])DUAL(?![A-Za-z0-9])', caseSensitive: false)
-            .hasMatch(sceneText)) {
+            .hasMatch(langText)) {
       langs.add('de');
     }
   }
@@ -596,15 +709,15 @@ StreamQuality parseStreamQuality({
   // German scene names: "German.DL" is a dual-language (German + English)
   // release, "German.AC3D"/"DTSD"/"DD51D" a German dub track.
   var germanDual = false;
-  if (langs.contains('de') || _germanDub.hasMatch('$body\n$file')) {
+  if (langs.contains('de') || _germanDub.hasMatch(langText)) {
     langs.add('de');
-    if (_germanDl.hasMatch('$n\n$body\n$file') ||
-        _germanDlLower.hasMatch('$body\n$file')) {
+    if (_germanDl.hasMatch(langTextWithName) ||
+        _germanDlLower.hasMatch(langText)) {
       // ML: German plus several others; DL: German plus the original
       // (English for most titles). Either way more than one track.
-      if (!(_germanMl.hasMatch('$n\n$body\n$file') ||
+      if (!(_germanMl.hasMatch(langTextWithName) ||
               RegExp(r'german[ ._-]+ml(?![A-Za-z0-9])', caseSensitive: false)
-                  .hasMatch('$body\n$file')) ||
+                  .hasMatch(langText)) ||
           langs.length == 1) {
         langs.add('en');
       }
@@ -644,6 +757,7 @@ StreamQuality parseStreamQuality({
         germanDual || langs.length > 1 || _multi.hasMatch('$n\n$body\n$file'),
     threeD: _threeD.hasMatch('$n\n$body\n$file'),
     audio: audio,
+    isUsenet: isUsenet,
     isPlaceholder: placeholder,
   );
 }

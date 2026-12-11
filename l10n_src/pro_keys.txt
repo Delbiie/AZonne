@@ -103,6 +103,7 @@ Audio: {0}
 Auto
 Auto grows text and cards on big screens. Ctrl + / Ctrl − / Ctrl 0
 Auto-play
+Auto-play cached Debrid only
 Auto-play the best source
 Auto-play, quality, audio and subtitles
 Auto-skip credits
@@ -148,6 +149,7 @@ By URL
 C-dramas
 Cache location
 Cache size
+Cached Debrid links play first; the torrent stays as fallback
 Calculating size
 Can\'t be played on this device
 Cancel
@@ -157,6 +159,7 @@ Cannot play in the app
 Card buttons
 Cast
 Cast & crew
+Change
 Change settings
 Change your answers and save. Keys and passwords stay in this device\'s secure storage.
 Changing the app language updates every screen at once.
@@ -223,7 +226,9 @@ Country
 Ctrl
 DV
 Debrid
+Debrid & Usenet
 Debrid links
+Debrid service
 Decimal comma
 Deep navy surfaces, collection hubs, glowing poster cards and a sidebar that expands on TV focus.
 Delete
@@ -289,6 +294,8 @@ Filters ({0})
 Find
 Find any setting by typing. Poster quality now reads Original, High or Standard, and the accent colours are fewer and clearly different.
 Find ffmpeg automatically
+Find it at torbox.app → Settings → API key.
+Find it on the indexer under Profile → API key. The key stays on this PC.
 Find playlists
 Find streams
 Find them in Discover › Add-ons. Your list, history and settings stay on this device.
@@ -439,6 +446,7 @@ Local files
 MC
 Manage add-ons
 Manual
+Many German releases; played through your Debrid service (Usenet)
 Matched
 Maximise
 May buffer on this connection
@@ -499,6 +507,8 @@ Next episode in {0} s
 Next source when stuck
 Next: {0} (N)
 No API key
+No API key set
+No Usenet
 No add-ons installed. Add some in Add-ons.
 No add-ons yet
 No ads or tracking
@@ -535,6 +545,8 @@ Not found on TMDB.
 Not measured yet
 Not now
 Not set
+Not set – Usenet results need it
+Not set – cached torrents play as direct links once set
 Not signed in
 Not used for auto-play (your choice)
 Nothing else in the queue.
@@ -597,6 +609,7 @@ PC window
 PS5 DualSense, PS4 and Xbox controllers on Windows and Android: the D-pad moves through every screen, an on-screen keyboard for text, and the player on the buttons.
 Paste
 Paste JSON
+Paste your API key
 Patience with torrents
 Pause
 Pause (Space)
@@ -645,6 +658,8 @@ Portuguese
 Post Production
 Poster quality
 Posters only
+Prefer Debrid over direct torrents
+Prefer Usenet over everything
 Preferred audio
 Preferred audio languages
 Preparing export {0}%
@@ -664,6 +679,7 @@ Queued
 Quit
 RPDB posters
 RT
+Ranked above torrents, even with a Debrid service
 Rating posters (RPDB)
 Ratings
 Ratings on wide cards and heroes
@@ -701,6 +717,7 @@ Reorder
 Report copied
 Required
 Reset filters
+Resolving stream via TorBox…
 Restarting
 Restore
 Results
@@ -724,8 +741,10 @@ SETUP
 Same add-ons, order and settings on all your devices.
 Save
 Save a copy
+Saved
 Saved to {0}
 Saved {0}.
+Saved – enter a new key to replace it
 Saved. Enter a new key to replace it.
 Scan finished: {0} new, {1} changed, {2} missing
 Scan now
@@ -747,6 +766,7 @@ Search shows and channels
 Search shows, movies, add-ons…
 Search your add-ons
 Search {0}
+Search {0} for NZBs
 Search: asked when you press Play. Auto-play: may be picked without asking; off keeps it in the list for you to choose. {0} of {1} searched, {2} used for auto-play.
 Searching TMDB…
 Searching {0} of {1} sources · {2} streams found
@@ -764,6 +784,7 @@ Series
 Series by genre
 Server
 Services shown as monogram tiles instead of brand logos.
+Set
 Set up
 Set up again
 Set up again: its keys were not found
@@ -869,6 +890,7 @@ Suggested
 Swipe down on the full-screen video to keep watching in a small window while you browse
 Swipe down on the full-screen video to keep watching in a small window while you browse. Drag it to a corner, tap it to go back, swipe it away or tap X to close.
 Switch {0}
+Switching to {0} stream…
 Switching to {0}…
 Sync add-ons
 Synced at {0}
@@ -945,6 +967,10 @@ Top rated anime
 Top rated movies
 Top rated series
 Top searches
+TorBox API key
+TorBox connected: {0}
+TorBox connection failed: {0}
+TorBox is not configured
 Torrent
 Torrent cache
 Torrent declined
@@ -973,6 +999,7 @@ Turkish series
 Type
 Ukrainian
 Unavailable: {0}
+Uncached links never play automatically
 Under Local files you manage the watch folders, see every file with poster and confidence, filter what needs review, link a file to a film or episode by hand, re-run the recognition, remove a file from the library or (after a separate confirmation) delete it from the disk. API keys and sign-ins are stored encrypted with Windows (DPAPI) and never synced.
 Undo
 Undo rename (back to "{0}")
@@ -1002,6 +1029,9 @@ Use its setup page instead
 Use the standard folder
 Use this design
 Use this provider
+Usenet included
+Usenet streams
+Usenet wins over Debrid, direct links and torrents
 Uses up to 25 MB
 Uses your ChatGPT plan. Tokens are encrypted on this PC.
 Using your key (…{0})
@@ -1034,6 +1064,7 @@ Works without debrid
 Write .nfo for Kodi / Jellyfin
 Write MKV tags (mkvpropedit)
 Writer
+Wrong episode or season
 Year
 You are all set
 You can continue from the same point later
@@ -1059,6 +1090,7 @@ you
 {0}  •  Pick a show to watch
 {0} % watched
 {0} AI requests
+{0} API key
 {0} GB
 {0} Its own setup page may work instead.
 {0} KB
@@ -1068,6 +1100,7 @@ you
 {0} add-ons
 {0} add-ons · {1} of {2} sources{3}{4}
 {0} connected
+{0} connection failed: {1}
 {0} d ago
 {0} did not play ({1}). Trying {2}…
 {0} disconnected

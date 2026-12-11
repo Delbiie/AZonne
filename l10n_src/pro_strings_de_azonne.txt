@@ -58,3 +58,121 @@ de: Kinoreife Bilder, „Als Nächstes“ zuerst, Filmplakate und ruhige Glasfl�
 
 en: Deep navy surfaces, collection hubs, glowing poster cards and a sidebar that expands on TV focus.
 de: Tiefblaue Flächen, Sammlungs-Kacheln, leuchtende Posterkarten und eine Seitenleiste, die sich beim TV-Fokus öffnet.
+
+
+en: Debrid & Usenet
+de: Debrid & Usenet
+
+en: Debrid service
+de: Debrid-Dienst
+
+en: TorBox API key
+de: TorBox-API-Schlüssel
+
+en: Usenet streams
+de: Usenet-Streams
+
+en: Usenet
+de: Usenet
+
+en: TB Usenet
+de: TB Usenet
+
+en: Usenet included
+de: Usenet enthalten
+
+en: No Usenet
+de: Kein Usenet
+
+en: Search {0} for NZBs
+de: NZBs bei {0} suchen
+
+en: Many German releases; played through your Debrid service (Usenet)
+de: Viele deutsche Releases; laufen über deinen Debrid-Dienst (Usenet)
+
+en: {0} API key
+de: {0}-API-Schlüssel
+
+en: Find it on the indexer under Profile → API key. The key stays on this PC.
+de: Zu finden im Indexer unter Profil → API-Schlüssel. Der Schlüssel bleibt auf diesem PC.
+
+en: Find it at torbox.app → Settings → API key.
+de: Zu finden unter torbox.app → Einstellungen → API-Schlüssel.
+
+en: Saved – enter a new key to replace it
+de: Gespeichert – neuen Schlüssel eingeben zum Ersetzen
+
+en: Paste your API key
+de: API-Schlüssel einfügen
+
+en: Saved
+de: Gespeichert
+
+en: Set
+de: Setzen
+
+en: Change
+de: Ändern
+
+en: Remove
+de: Entfernen
+
+en: Save
+de: Speichern
+
+en: Not set – Usenet results need it
+de: Nicht gesetzt – Usenet-Ergebnisse brauchen ihn
+
+en: Not set – cached torrents play as direct links once set
+de: Nicht gesetzt – mit Schlüssel laufen gecachte Torrents als Direktlink
+
+en: Test connection
+de: Verbindung testen
+
+en: {0} connected
+de: {0} verbunden
+
+en: {0} connection failed: {1}
+de: {0}-Verbindung fehlgeschlagen: {1}
+
+en: TorBox connected: {0}
+de: TorBox verbunden: {0}
+
+en: TorBox connection failed: {0}
+de: TorBox-Verbindung fehlgeschlagen: {0}
+
+en: TorBox is not configured
+de: TorBox ist nicht eingerichtet
+
+en: No API key set
+de: Kein API-Schlüssel gesetzt
+
+en: Prefer Usenet over everything
+de: Usenet immer bevorzugen
+
+en: Ranked above torrents, even with a Debrid service
+de: Steht über Torrents, auch mit Debrid-Dienst
+
+en: Usenet wins over Debrid, direct links and torrents
+de: Usenet gewinnt vor Debrid, Direktlinks und Torrents
+
+en: Prefer Debrid over direct torrents
+de: Debrid vor direkten Torrents bevorzugen
+
+en: Cached Debrid links play first; the torrent stays as fallback
+de: Gecachte Debrid-Links laufen zuerst; der Torrent bleibt als Ausweichweg
+
+en: Auto-play cached Debrid only
+de: Nur gecachte Debrid-Links automatisch starten
+
+en: Uncached links never play automatically
+de: Nicht gecachte Links starten nie automatisch
+
+en: Resolving stream via TorBox…
+de: Stream wird über TorBox aufgelöst…
+
+en: Switching to {0} stream…
+de: Wechsle zu {0}-Stream…
+
+en: Wrong episode or season
+de: Falsche Folge oder Staffel

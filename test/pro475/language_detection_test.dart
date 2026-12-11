@@ -70,7 +70,9 @@ void main() {
           withPreferredLanguage(
               'https://torrentio.strem.fun/language=italian|qualityfilter=cam',
               'de'),
-          'https://torrentio.strem.fun/language=italian,german|qualityfilter=cam');
+          // 5.1.0: the app language goes first so Torrentio ranks German
+          // releases above the ones it already lists.
+          'https://torrentio.strem.fun/language=german,italian|qualityfilter=cam');
       const done = 'https://torrentio.strem.fun/language=german';
       expect(withPreferredLanguage(done, 'de'), done);
       expect(withPreferredLanguage('https://torrentio.strem.fun', 'en'),

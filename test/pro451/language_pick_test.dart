@@ -304,11 +304,18 @@ void main() {
               snap(<SourceCandidate>[e], addonPending: false), best, de),
           SearchReason.soft);
     });
-    test('... unless a built-in pick can still be upgraded', () {
+    test('... and an upgradable built-in still waits for the add-ons', () {
+      // 5.1.0: with the add-ons still answering, an English built-in pick
+      // never wins even though it could be upgraded later; once they are
+      // done, the upgrade path lets it start.
       final v = vixsrc();
       final best = bestCandidate(rankCandidates(<SourceCandidate>[v], de));
       expect(
           decideSearch(snap(<SourceCandidate>[v], addonPending: true), best, de,
+              upgradeLater: true),
+          SearchReason.wait);
+      expect(
+          decideSearch(snap(<SourceCandidate>[v], addonPending: false), best, de,
               upgradeLater: true),
           SearchReason.soft);
     });

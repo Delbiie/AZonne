@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../addons/addon_aggregate.dart';
+import '../addons/addon_circuit_breaker.dart';
 import '../addons/addon_store.dart';
 import '../addons/addon_taxonomy.dart';
+import '../addons/stremio_client.dart' show CancelToken;
 import '../addons/stremio_models.dart';
 import '../video_providers/common.dart';
 import '../video_providers/names.dart';
 import '../local/local_resolver.dart';
+import 'debrid/debrid_enricher.dart';
+import 'debrid/debrid_service.dart';
+import 'debrid/debrid_store.dart';
 import 'language_policy.dart';
 import 'playback_prefs.dart';
 import 'pro_device.dart';
@@ -19,6 +24,8 @@ import 'source_gatherer.dart';
 import 'source_ranking.dart';
 import 'source_search.dart';
 import 'ui/source_chooser.dart';
+import 'usenet/usenet_jobs.dart';
+import 'usenet/usenet_store.dart';
 
 class SmartPlayOutcome {
   const SmartPlayOutcome(this.choice, this.prefetched, this.subtitles,
@@ -71,6 +78,10 @@ Future<RankingPrefs> currentRankingPrefs(PlaybackPrefs p) async {
     allowTorrents: torrentsAllowed,
     allowDirect: p.allowDirect,
     allowDebrid: p.allowDebrid,
+    allowUsenet: p.allowUsenet,
+    preferUsenet: p.preferUsenet,
+    preferDebrid: p.preferDebrid,
+    debridCachedOnly: p.debridCachedOnly,
     autoPlayOff: Set<String>.of(p.autoPlayOff),
     capabilities: caps,
   );
@@ -114,33 +125,86 @@ List<SourceJob> addonStreamJobs(
   int? episode,
   Duration? timeout,
   List<String>? knownIds,
+  AddonCircuitBreaker? breaker,
 }) {
+  final cb = breaker ?? AddonCircuitBreaker.instance;
+  final fallbackIds = knownIds ??
+      stremioIdsFor(
+          tmdbId: tmdbId, season: season, episode: episode);
   final shapes = knownIds ??
       stremioIdsFor(
           imdbId: 'tt0000000',
           tmdbId: tmdbId,
           season: season,
           episode: episode);
+  // Resolve IDs once with a bounded 4s timeout so a slow IMDb lookup never
+  // burns every add-on's individual stream timeout.
+  final sharedIds = ids.timeout(
+    const Duration(seconds: 4),
+    onTimeout: () => fallbackIds,
+  );
+  Future<List<SourceCandidate>> loadAddon(
+    InstalledAddon a,
+    String key,
+    CancelToken? token,
+  ) async {
+    final resolvedIds = await sharedIds;
+    final id = idForAddon(a, type, resolvedIds);
+    if (id == null) return const <SourceCandidate>[];
+    final effective =
+        timeout == null ? null : cb.effectiveTimeout(key, timeout);
+    try {
+      final streams = await store.client.streams(
+        a.baseUrl!,
+        type,
+        id,
+        addonName: a.name,
+        preferLanguage: AppLanguage.current,
+        cancelToken: token,
+        timeoutOverride: effective,
+      );
+      cb.recordSuccess(key);
+      final list = <SourceCandidate>[
+        for (final s in streams)
+          if (!isPlaceholderStream(s)) SourceCandidate.addon(s),
+      ];
+      // Native Debrid (TorBox): cached torrents/NZBs become direct links,
+      // the P2P candidate stays as the fallback.
+      final provider = await _activeDebridProvider();
+      if (provider == null || token?.isCancelled == true) return list;
+      return enrichWithNativeDebrid(list, provider: provider);
+    } catch (e) {
+      if (token?.isCancelled != true) {
+        cb.recordFailure(key);
+      }
+      rethrow;
+    }
+  }
+
   return <SourceJob>[
     for (final a in store.enabledStremio)
-      if (idForAddon(a, type, shapes) != null)
+      if (idForAddon(a, type, shapes) != null && !cb.isOpen('addon:${a.id}'))
         SourceJob(
           key: 'addon:${a.id}',
           name: a.name,
           isAddon: true,
-          timeout: timeout,
-          fetch: () async {
-            final id = idForAddon(a, type, await ids);
-            if (id == null) return const <SourceCandidate>[];
-            final streams = await store.client.streams(a.baseUrl!, type, id,
-                addonName: a.name, preferLanguage: AppLanguage.current);
-            return <SourceCandidate>[
-              for (final s in streams)
-                if (!isPlaceholderStream(s)) SourceCandidate.addon(s),
-            ];
-          },
+          timeout: timeout == null
+              ? null
+              : cb.effectiveTimeout('addon:${a.id}', timeout),
+          fetch: () => loadAddon(a, 'addon:${a.id}', null),
+          fetchWithCancel: (token) => loadAddon(a, 'addon:${a.id}', token),
         ),
   ];
+}
+
+/// The configured native Debrid provider (TorBox), or null; never throws.
+Future<DebridProvider?> _activeDebridProvider() async {
+  try {
+    await DebridStore.instance.ensureLoaded();
+    return DebridStore.instance.activeProvider();
+  } catch (_) {
+    return null;
+  }
 }
 
 /// The jobs the user wants asked: sources switched off for search go.
@@ -165,6 +229,8 @@ SearchSession openSearchSession({
   required PlaybackPrefs prefs,
   List<String>? knownIds,
   SourceSearchCache? cache,
+  String? title,
+  int? year,
 }) {
   final timeout = Duration(seconds: prefs.sourceTimeoutSeconds);
   final prefetched = <String, Future<ProviderLoadResult>>{};
@@ -176,6 +242,16 @@ SearchSession openSearchSession({
         episode: episode,
         timeout: timeout,
         knownIds: knownIds),
+    // Native NZB indexer (treasure-maps.com): German-heavy catalogue.
+    usenetJob(
+      stremioType: stremioType,
+      ids: ids,
+      title: title,
+      year: year,
+      season: season,
+      episode: episode,
+      timeout: timeout,
+    ),
   ];
   unawaited(prefs.noteSources(<String, String>{
     for (final j in every) j.key: j.name,
@@ -208,8 +284,23 @@ SearchSession openSearchSession({
           season: season,
           episode: episode,
           knownIds: knownIds,
-          jobKeys: jobs.map((j) => j.key)),
+          jobKeys: jobs.map((j) => j.key),
+          languageKey: AppLanguage.current,
+          debridKey: _deliveryKey(prefs)),
       create);
+}
+
+/// Salt for [searchKey]: the Debrid/NZB setup and delivery preferences that
+/// change what the sources answer.
+String? _deliveryKey(PlaybackPrefs p) {
+  final parts = <String>[
+    if (DebridStore.instance.activeKeySignature case final s?) s,
+    if (UsenetStore.instance.signature case final s?) s,
+    if (p.preferUsenet) 'usenet',
+    if (p.preferDebrid) 'debrid',
+    if (p.debridCachedOnly) 'cached',
+  ];
+  return parts.isEmpty ? null : parts.join('+');
 }
 
 /// Gathers built-in and add-on sources for a title in parallel and lets
@@ -255,6 +346,9 @@ Future<SmartPlayOutcome?> smartPick(
       knownIds: knownIds,
       ids: ids);
   if (!context.mounted) return null;
+  await DebridStore.instance.ensureLoaded();
+  await UsenetStore.instance.ensureLoaded();
+  if (!context.mounted) return null;
   final session = openSearchSession(
     stremioType: stremioType,
     ids: ids,
@@ -267,13 +361,18 @@ Future<SmartPlayOutcome?> smartPick(
     prefs: p,
     knownIds: knownIds,
     cache: cache,
+    title: title,
   );
   final gatherer = session.gatherer;
   final jobs = gatherer.jobs;
   final prefetched = session.prefetched;
   onGatherer?.call(gatherer);
-  final rankingFuture = currentRankingPrefs(p)
-      .then((r) => r.copyWith(originalLanguage: originalLanguage));
+  final rankingFuture = currentRankingPrefs(p).then((r) => r.copyWith(
+        originalLanguage: originalLanguage,
+        expectedType: stremioType,
+        expectedSeason: season,
+        expectedEpisode: episode,
+      ));
   final subtitles = session.subtitles;
   final all = gatherer.run();
   final later = Future.wait<Object>(<Future<Object>>[all, rankingFuture]).then(
@@ -297,10 +396,23 @@ Future<SmartPlayOutcome?> smartPick(
         resumed: true);
   }
 
-  // Continue Watching (4.5.0 item 6): the last source, at once.
+  // Continue Watching (4.5.0 item 6): the last source, at once — unless
+  // the app language changed and that source is proven to lack it (the
+  // German search must run and pick a German stream instead).
   if (last != null) {
     final ranking = await rankingFuture;
-    final resumed = await resumeCandidate(last, gatherer);
+    final wantFirst = ranking.preferredLanguages.isEmpty
+        ? null
+        : ranking.preferredLanguages.first;
+    final lastCandidate = last.toCandidate();
+    final lastLangs = lastCandidate == null
+        ? const <String>{}
+        : candidateLanguages(lastCandidate, ranking.originalLanguage);
+    final wrongLanguage = wantFirst != null &&
+        lastLangs.isNotEmpty &&
+        !lastLangs.contains(wantFirst);
+    final resumed =
+        wrongLanguage ? null : await resumeCandidate(last, gatherer);
     if (!context.mounted) return null;
     if (resumed != null) {
       final r = rankCandidates(<SourceCandidate>[resumed], ranking).first;

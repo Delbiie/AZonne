@@ -12,11 +12,16 @@ import 'package:better_player_plus/better_player_plus.dart';
 import '../torrent/torrent_runtime.dart';
 import '../torrent/torrent_session.dart';
 import 'bitrate.dart';
+import 'audio_evidence.dart';
+import 'debrid/debrid_store.dart';
 import 'playback_prefs.dart';
 import 'resume_cache.dart';
 import 'source_candidate.dart';
 import 'source_gatherer.dart';
 import 'source_ranking.dart';
+import 'source_list.dart' show languageLabel;
+import 'torrent_aggregator.dart'
+    show extractInfoHashFromMagnet, normalizeInfoHash;
 import 'language_alternatives.dart';
 import 'torrent_health.dart';
 import 'prebuffer.dart';
@@ -193,6 +198,7 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
   late final TorrentRuntime _runtime =
       widget.runtime ?? TorrentRuntime.instance;
   final Set<String> _failed = <String>{};
+  final Set<String> _failedHashes = <String>{};
   late SourceCandidate _current = widget.choice.chosen!.candidate;
   int _attempt = 0;
   Duration? _resumeAt;
@@ -237,6 +243,11 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
 
   /// "Source too slow – checking the next one" on the buffering view.
   String? _notice;
+
+  /// One automatic source switch when the file turns out to have no audio in
+  /// the first wanted language (the ranking cannot know before it plays).
+  int _languageSwitches = 0;
+  Timer? _languageTimer;
 
   // 4.7.5 fast start: the best torrent keeps downloading in the background
   // while a lighter source plays; it takes over at the same spot.
@@ -303,8 +314,13 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
       _maybeStartPendingUpgrade();
       return;
     }
+    if (c.isNativeDebrid) {
+      await _resolveNativeDebrid(c);
+      return;
+    }
     if (!c.isTorrent) {
       setState(() => _url = c.stream!.url);
+      _scheduleLanguageCheck(c);
       _maybeStartPendingUpgrade();
       return;
     }
@@ -360,6 +376,7 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
         _url = url;
         _notice = null;
       });
+      _scheduleLanguageCheck(c);
       _maybeStartPendingUpgrade();
     } on TorrentRejectedException catch (e) {
       if (!mounted || _current != c || (opened != null && _session != opened)) {
@@ -390,6 +407,97 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
     }
   }
 
+  /// Native Debrid (TorBox): resolves the cached torrent/NZB to a direct
+  /// HTTPS link; no torrent notice and no torrent engine. On any failure the
+  /// next candidate plays (often the same torrent over P2P).
+  Future<void> _resolveNativeDebrid(SourceCandidate c) async {
+    setState(() => _notice = tx('Resolving stream via TorBox…'));
+    try {
+      await DebridStore.instance.ensureLoaded();
+      final provider = DebridStore.instance.activeProvider();
+      if (provider == null) {
+        throw StateError(tx('TorBox is not configured'));
+      }
+      final s = c.stream!;
+      final runtime = widget.upgrade?.runtime;
+      final resolved = (c.isUsenet && c.nzbUrl != null)
+          ? await provider.resolveUsenet(
+              nzbUrl: c.nzbUrl!,
+              fileName: s.fileName,
+              season: s.requestSeason,
+              episode: s.requestEpisode,
+              runtime: runtime,
+              height: c.quality.height,
+            )
+          : await provider.resolveTorrent(
+              infoHash: s.infoHash ?? '',
+              magnet: s.url,
+              fileIdx: s.fileIdx,
+              fileName: s.fileName,
+              season: s.requestSeason,
+              episode: s.requestEpisode,
+              runtime: runtime,
+              height: c.quality.height,
+              instantOnly: true,
+            );
+      if (!mounted || _current != c) return;
+      setState(() {
+        _url = resolved.url;
+        _notice = null;
+      });
+      _scheduleLanguageCheck(c);
+      _maybeStartPendingUpgrade();
+    } catch (e) {
+      if (!mounted || _current != c) return;
+      upgradeLog('native debrid failed for ${c.originName}: $e');
+      _notice = null;
+      await _advance(e.toString(), _resumeAt, quiet: true);
+    }
+  }
+
+  /// One switch to a stream that advertises the app language when the file
+  /// playing has no audio track in it at all (proven tracks, not tags).
+  void _scheduleLanguageCheck(SourceCandidate c) {
+    if (_languageSwitches > 0) return;
+    final wanted = _prefs.preferredLanguages.isNotEmpty
+        ? _prefs.preferredLanguages.first
+        : (widget.choice.prefs.preferredLanguages.isEmpty
+            ? null
+            : widget.choice.prefs.preferredLanguages.first);
+    if (wanted == null) return;
+    _languageTimer?.cancel();
+    _languageTimer = Timer(const Duration(seconds: 10), () async {
+      if (!mounted || _current.id != c.id) return;
+      final proven = AudioEvidence.instance.ofCandidate(c);
+      if (proven == null || proven.isEmpty || proven.contains(wanted)) return;
+      RankedCandidate? target;
+      for (final r in _ranked) {
+        if (r.candidate.id == c.id) continue;
+        if (_failed.contains(r.candidate.id)) continue;
+        if (!r.candidate.playable) continue;
+        if (!r.candidate.quality.languages.contains(wanted)) continue;
+        if (!(r.autoPlayable || r.candidate.isDebrid || r.candidate.isUsenet)) {
+          continue;
+        }
+        target = r;
+        break;
+      }
+      if (target == null) return;
+      _languageSwitches++;
+      showPlayerToast(
+          context, tx('Switching to {0} stream…', [languageLabel(wanted)]),
+          icon: Icons.translate_rounded);
+      if (_handle.position > Duration.zero) _resumeAt = _handle.position;
+      setState(() {
+        _current = target!.candidate;
+        _attempt++;
+        _playerKey = '${target.candidate.id}#$_attempt';
+        _notice = null;
+      });
+      await _prepare();
+    });
+  }
+
   /// Progress of the torrent [s] that buffers or plays as [c].
   void _onProgress(SourceCandidate c, TorrentSession s, TorrentProgress p) {
     final speed = p.status?.downSpeed ?? 0;
@@ -416,6 +524,26 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
   /// (cancelled during the warm-up: nothing lingers in the engine).
   final Set<SourceCandidate> _warmedHere = <SourceCandidate>{};
 
+  String? _hashOf(SourceCandidate c) {
+    final s = c.stream;
+    if (s == null) return null;
+    return normalizeInfoHash(s.infoHash) ?? extractInfoHashFromMagnet(s.url);
+  }
+
+  void _recordFailedCandidate(SourceCandidate c, {bool recordHash = false}) {
+    _failed.add(c.id);
+    if (recordHash && c.isTorrent && !c.isDebrid) {
+      final h = _hashOf(c);
+      if (h != null) _failedHashes.add(h);
+    }
+  }
+
+  bool _isHashFailed(SourceCandidate c) {
+    if (!c.isTorrent || c.isDebrid) return false;
+    final h = _hashOf(c);
+    return h != null && _failedHashes.contains(h);
+  }
+
   /// 4.7.5 W: while [current] warms up, the next torrents find their
   /// peers and details in the background (no payload), so a switch is
   /// quick if [current] fails. [current] is never given up early for it.
@@ -426,7 +554,11 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
     for (final r in fallbackOrder(_ranked, failed: _failed)) {
       if (n >= prewarmNextCount) break;
       final c = r.candidate;
-      if (!c.isTorrent || c.id == current.id || _slow.containsKey(c.id)) {
+      if (!c.isTorrent ||
+          c.isDebrid ||
+          c.id == current.id ||
+          _slow.containsKey(c.id) ||
+          _isHashFailed(c)) {
         continue;
       }
       if (hash != null && c.stream?.infoHash == hash) continue;
@@ -612,7 +744,7 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
   /// when none is left or enough were checked, play the best slow one.
   Future<void> _advanceSlow(SourceCandidate c, TorrentHealth h) async {
     _slow[c.id] = h;
-    _failed.add(c.id);
+    _recordFailedCandidate(c, recordHash: true);
     await _closeSession();
     if (!mounted) return;
     final more = widget.fallbackRanked;
@@ -624,7 +756,9 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
     }
     final next = _healthChecks >= maxHealthChecks
         ? null
-        : fallbackOrder(_ranked, failed: _failed).firstOrNull;
+        : fallbackOrder(_ranked, failed: _failed)
+            .where((r) => !_isHashFailed(r.candidate))
+            .firstOrNull;
     SourceCandidate? pick = next?.candidate;
     if (pick == null || (pick.isTorrent && _healthChecks >= maxHealthChecks)) {
       if (_pending != null) {
@@ -708,7 +842,7 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
       return true;
     }
     _cancelUpgrade();
-    _failed.add(failedOne.id);
+    _recordFailedCandidate(failedOne, recordHash: true);
     await _closeSession();
     if (!mounted) return false;
     // 4.7.5 G: the fast start's torrent waits no longer for this one.
@@ -728,10 +862,14 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
             failed: _failed, prefs: widget.choice.prefs)
         : null;
     final next =
-        (lighter != null && !(skipTorrents && lighter.candidate.isTorrent))
+        (lighter != null &&
+                !(skipTorrents && lighter.candidate.isTorrent) &&
+                !_isHashFailed(lighter.candidate))
             ? lighter
             : fallbackOrder(_ranked, failed: _failed)
-                .where((r) => !(skipTorrents && r.candidate.isTorrent))
+                .where((r) =>
+                    !(skipTorrents && r.candidate.isTorrent) &&
+                    !_isHashFailed(r.candidate))
                 .firstOrNull;
     if (next == null) {
       if (_pending != null) return _playPending();
@@ -1030,6 +1168,7 @@ class SmartPlaybackHostState extends State<SmartPlaybackHost> {
   @override
   void dispose() {
     SpeedTestService.instance.idle();
+    _languageTimer?.cancel();
     _cancelUpgrade();
     _dropPending();
     unawaited(_stopAndRecord());

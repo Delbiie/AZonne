@@ -10,6 +10,7 @@ import '../sources/bitrate.dart';
 import '../sources/playback_prefs.dart';
 import '../sources/pro_device.dart';
 import '../sources/source_candidate.dart';
+import '../sources/torrent_aggregator.dart';
 import 'torrent_engine.dart';
 import 'torrent_session.dart';
 
@@ -45,12 +46,22 @@ class TorrentRuntime {
   /// The engine request for [s], with its estimated bitrate.
   static TorrentRequest requestFor(StremioStream s) {
     final magnet = (s.url?.startsWith('magnet:') ?? false) ? s.url : null;
+    final trackers = mergeTorrentTrackers(
+      s.sources,
+      magnetUrl: s.url,
+      includeFallback: true,
+    );
+    final enrichedSources = <String>[
+      for (final src in s.sources)
+        if (!src.startsWith('tracker:')) src,
+      for (final t in trackers) 'tracker:$t',
+    ];
     return TorrentRequest(
-      infoHash: magnet == null ? s.infoHash : null,
+      infoHash: magnet == null ? (normalizeInfoHash(s.infoHash) ?? s.infoHash) : null,
       magnet: magnet,
       fileIdx: s.fileIdx,
       fileName: s.fileName,
-      sources: s.sources,
+      sources: enrichedSources,
       torrentUrl: s.torrentUrl,
       bitrateKbps: estimateBitrate(SourceCandidate.addon(s)).kbps,
     );

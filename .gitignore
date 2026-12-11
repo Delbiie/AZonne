@@ -100,3 +100,5 @@ GoogleService-Info.plist
 *.pdb
 .gradle/
 .cxx/
+# Nightly build artifacts (installer, staging, screenshots)
+outputs/

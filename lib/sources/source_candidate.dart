@@ -4,6 +4,8 @@ import '../video_providers/common.dart';
 import '../video_providers/names.dart';
 import 'language_policy.dart';
 import 'stream_quality.dart';
+import 'torrent_aggregator.dart'
+    show extractInfoHashFromMagnet, normalizeInfoHash;
 
 enum CandidateOrigin { builtIn, addon }
 
@@ -14,15 +16,17 @@ enum CandidateTransport { direct, torrent }
 
 /// What kind of link a candidate is, as the user thinks of it.
 enum SourceType {
+  usenet,
+  debrid,
   direct,
-  torrent,
-  debrid;
+  torrent;
 
   /// In the app language (the chooser's type filter).
   String get label => switch (this) {
+        usenet => 'Usenet',
+        debrid => 'Debrid',
         direct => tx('Direct'),
         torrent => 'Torrent',
-        debrid => 'Debrid',
       };
 }
 
@@ -41,6 +45,9 @@ class SourceCandidate {
     this.stream,
     this.order = 0,
     this.isLocal = false,
+    this.mergedOrigins = const <String>[],
+    this.nativeDebridProvider,
+    this.nzbUrl,
   });
 
   /// A built-in AZonne provider's answer: every quality it returned is
@@ -95,7 +102,14 @@ class SourceCandidate {
       seeders: s.seeders,
       language: s.language,
       addonName: s.addonName,
+      url: s.url,
     );
+    final rawUrl = s.url?.trim() ?? '';
+    final lowerUrl = rawUrl.toLowerCase();
+    final nzbUrl = (lowerUrl.startsWith('nzb://') ||
+            RegExp(r'\.nzb(?:$|[?#])', caseSensitive: false).hasMatch(lowerUrl))
+        ? rawUrl
+        : null;
     final key = s.infoHash != null
         ? '${s.infoHash}:${s.fileIdx ?? -1}'
         : (s.url ?? s.externalUrl ?? s.ytId ?? '');
@@ -111,7 +125,90 @@ class SourceCandidate {
       quality: q,
       stream: s,
       order: order,
+      nzbUrl: nzbUrl,
     );
+  }
+
+  /// A Usenet release from a native Newznab indexer (treasure-maps.com).
+  /// It becomes playable once a native Debrid provider (TorBox) resolves the
+  /// NZB; until then it lists with the Usenet badge.
+  factory SourceCandidate.usenetRelease({
+    required String id,
+    required String nzbUrl,
+    required String title,
+    required String originName,
+    int? sizeBytes,
+    String? fileName,
+    String? requestId,
+    int order = 0,
+  }) {
+    final q = parseStreamQuality(
+      name: originName,
+      title: title,
+      fileName: fileName,
+      videoSize: sizeBytes,
+      addonName: originName,
+    ).copyWith(isUsenet: true);
+    return SourceCandidate._(
+      id: 'usenet:$originName:$id',
+      origin: CandidateOrigin.addon,
+      transport: CandidateTransport.direct,
+      originName: originName,
+      label: title,
+      detail: q.summary(),
+      quality: q,
+      stream: StremioStream(
+        url: nzbUrl,
+        name: originName,
+        title: title,
+        addonName: originName,
+        fileName: fileName,
+        videoSize: sizeBytes,
+        requestId: requestId,
+      ),
+      order: order,
+      nzbUrl: nzbUrl,
+    );
+  }
+
+  /// Creates a native Debrid (e.g., TorBox) playable view of an existing
+  /// P2P torrent or NZB candidate.
+  factory SourceCandidate.nativeDebrid(
+    SourceCandidate base, {
+    required String providerId,
+    required String providerName,
+    DebridCache cache = DebridCache.cached,
+  }) {
+    final s = base.stream;
+    final hash = s == null
+        ? null
+        : (normalizeInfoHash(s.infoHash) ?? extractInfoHashFromMagnet(s.url));
+    final idx = s?.fileIdx ?? -1;
+    final nativeId = hash != null
+        ? 'native:$providerId:bt:$hash:$idx'
+        : 'native:$providerId:${base.id}';
+    return SourceCandidate._(
+      id: nativeId,
+      origin: base.origin,
+      transport: CandidateTransport.direct,
+      originName: base.originName,
+      label: '$providerName ⚡ ${base.label}'.trim(),
+      detail: base.detail,
+      quality: base.quality.copyWith(
+        debrid: cache,
+        debridService: providerName,
+      ),
+      provider: base.provider,
+      providerResult: base.providerResult,
+      stream: base.stream,
+      order: base.order,
+      isLocal: base.isLocal,
+      mergedOrigins: base.mergedOrigins,
+      nativeDebridProvider: providerId,
+      nzbUrl: base.nzbUrl,
+    )
+      ..sourceKey = base.sourceKey
+      ..adaptive = base.adaptive;
   }
 
   /// A file on this PC (4.8.0 local library): plays the path directly,
@@ -176,12 +273,53 @@ class SourceCandidate {
   /// gatherer), for per-source settings.
   String? sourceKey;
 
-  /// Built-in server, plain direct link, debrid link or torrent.
-  SourceType get sourceType => isTorrent
-      ? SourceType.torrent
+  /// Add-on names combined into this candidate when identical torrent hashes
+  /// were merged across multiple add-ons.
+  final List<String> mergedOrigins;
+
+  /// Native Debrid provider id when resolved directly by AZonne (e.g. 'torbox').
+  final String? nativeDebridProvider;
+
+  /// Raw `.nzb` or `nzb://` URL when this Usenet stream requires native Debrid resolution.
+  final String? nzbUrl;
+
+  SourceCandidate copyWith({
+    String? label,
+    String? detail,
+    StreamQuality? quality,
+    StremioStream? stream,
+    List<String>? mergedOrigins,
+    String? nativeDebridProvider,
+    String? nzbUrl,
+  }) =>
+      SourceCandidate._(
+        id: id,
+        origin: origin,
+        transport: transport,
+        originName: originName,
+        label: label ?? this.label,
+        detail: detail ?? this.detail,
+        quality: quality ?? this.quality,
+        provider: provider,
+        providerResult: providerResult,
+        stream: stream ?? this.stream,
+        order: order,
+        isLocal: isLocal,
+        mergedOrigins: mergedOrigins ?? this.mergedOrigins,
+        nativeDebridProvider: nativeDebridProvider ?? this.nativeDebridProvider,
+        nzbUrl: nzbUrl ?? this.nzbUrl,
+      )
+        ..sourceKey = sourceKey
+        ..adaptive = adaptive;
+
+  /// Built-in server, Usenet, Debrid link, plain direct link, or torrent.
+  SourceType get sourceType => isUsenet
+      ? SourceType.usenet
       : isDebrid
           ? SourceType.debrid
-          : SourceType.direct;
+          : isTorrent
+              ? SourceType.torrent
+              : SourceType.direct;
 
   /// A built-in HLS/DASH answer with no labelled qualities (the player
   /// picks the rendition).
@@ -189,8 +327,12 @@ class SourceCandidate {
 
   bool get isTorrent => transport == CandidateTransport.torrent;
 
-  /// Can this app play it at all: http(s) links and torrents through the
-  /// engine. YouTube/external rows are not.
+  bool get isUsenet => quality.isUsenet || nzbUrl != null;
+
+  bool get isNativeDebrid => nativeDebridProvider != null;
+
+  /// Can this app play it at all: http(s) links, native Debrid links, and
+  /// torrents through the engine. YouTube/external rows and raw unenriched NZBs are not.
   bool get playable {
     if (origin == CandidateOrigin.builtIn) {
       return providerResult?.videoLinks?.isNotEmpty == true;
@@ -198,16 +340,19 @@ class SourceCandidate {
     if (isLocal) return true;
     final s = stream!;
     if (quality.isPlaceholder) return false;
+    if (isNativeDebrid) return true;
+    if (nzbUrl != null) return false;
     return switch (s.kind) {
       StreamKind.http => true,
       StreamKind.torrent =>
-        s.infoHash != null || (s.url?.startsWith('magnet:') ?? false),
+        normalizeInfoHash(s.infoHash) != null ||
+            extractInfoHashFromMagnet(s.url) != null,
       _ => false,
     };
   }
 
-  /// A debrid link (cached or not) rather than a plain direct link.
-  bool get isDebrid => quality.debrid != DebridCache.none;
+  /// A debrid link (cached, native, or uncached) rather than a plain link.
+  bool get isDebrid => quality.debrid != DebridCache.none || isNativeDebrid;
 
   @override
   String toString() =>

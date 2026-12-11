@@ -16,8 +16,10 @@ import '../playback_prefs.dart';
 import '../stream_quality.dart';
 import 'source_selection_screen.dart';
 import '../source_list.dart';
+import 'debrid_settings_rows.dart';
 import 'tmdb_key_tile.dart';
 import 'torrent_notice.dart';
+import 'usenet_settings_rows.dart';
 
 String heightLabel(int? h) =>
     h == null ? tx('No limit') : (h >= 2160 ? '4K (2160p)' : '${h}p');
@@ -348,6 +350,51 @@ class _SourcesSettingsPanelState extends State<SourcesSettingsPanel> {
               ),
               value: p.autoUpgrade,
               onChanged: (v) => _set((p) => p.autoUpgrade = v),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          title: tx('Debrid & Usenet'),
+          children: <Widget>[
+            if (p.allowDebrid) const DebridServiceRows(),
+            if (p.allowUsenet) const UsenetIndexerRows(),
+            SwitchRow(
+              key: const ValueKey<String>('pref-usenet'),
+              icon: PhosphorIcons.newspaper(),
+              label: tx('Usenet streams'),
+              subtitle: tx(
+                'Ranked above torrents, even with a Debrid service',
+              ),
+              value: p.allowUsenet,
+              onChanged: (v) => _set((p) => p.allowUsenet = v),
+            ),
+            SwitchRow(
+              key: const ValueKey<String>('pref-prefer-usenet'),
+              icon: PhosphorIcons.arrowFatLinesUp(),
+              label: tx('Prefer Usenet over everything'),
+              subtitle: tx(
+                'Usenet wins over Debrid, direct links and torrents',
+              ),
+              value: p.preferUsenet,
+              onChanged: (v) => _set((p) => p.preferUsenet = v),
+            ),
+            SwitchRow(
+              key: const ValueKey<String>('pref-prefer-debrid'),
+              icon: PhosphorIcons.cloudCheck(),
+              label: tx('Prefer Debrid over direct torrents'),
+              subtitle: tx(
+                'Cached Debrid links play first; the torrent stays as fallback',
+              ),
+              value: p.preferDebrid,
+              onChanged: (v) => _set((p) => p.preferDebrid = v),
+            ),
+            SwitchRow(
+              key: const ValueKey<String>('pref-debrid-cached-only'),
+              icon: PhosphorIcons.lightning(),
+              label: tx('Auto-play cached Debrid only'),
+              subtitle: tx('Uncached links never play automatically'),
+              value: p.debridCachedOnly,
+              onChanged: (v) => _set((p) => p.debridCachedOnly = v),
             ),
           ],
         ),

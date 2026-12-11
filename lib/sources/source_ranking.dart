@@ -1,5 +1,6 @@
 import 'audio_evidence.dart';
 import 'source_candidate.dart';
+import 'stream_identity.dart';
 import 'stream_quality.dart';
 
 /// What this device can decode and show, from MediaCodec and the display's
@@ -81,9 +82,16 @@ class RankingPrefs {
     this.allowTorrents = true,
     this.allowDirect = true,
     this.allowDebrid = true,
+    this.allowUsenet = true,
+    this.preferUsenet = true,
+    this.preferDebrid = true,
+    this.debridCachedOnly = true,
     this.autoPlayOff = const <String>{},
     this.capabilities = DeviceCapabilities.unknown,
     this.originalLanguage,
+    this.expectedType,
+    this.expectedSeason,
+    this.expectedEpisode,
   });
 
   /// The highest resolution to pick (null: no cap). Streams above it rank
@@ -111,6 +119,18 @@ class RankingPrefs {
   /// Debrid links are on.
   final bool allowDebrid;
 
+  /// Usenet streams (Easynews, NzbDav, TorBox Usenet ...) are on.
+  final bool allowUsenet;
+
+  /// Usenet ranks above every other delivery (even TorBox torrents).
+  final bool preferUsenet;
+
+  /// Cached Debrid (TorBox, RD, ...) ranks above direct links and P2P.
+  final bool preferDebrid;
+
+  /// Only cached Debrid links are auto-played.
+  final bool debridCachedOnly;
+
   /// Source keys listed but never auto-played.
   final Set<String> autoPlayOff;
   final DeviceCapabilities capabilities;
@@ -119,8 +139,17 @@ class RankingPrefs {
   /// language tags most likely carries (built-in servers, untagged
   /// releases).
   final String? originalLanguage;
+  final String? expectedType;
+  final int? expectedSeason;
+  final int? expectedEpisode;
 
-  RankingPrefs copyWith({String? originalLanguage}) => RankingPrefs(
+  RankingPrefs copyWith({
+    String? originalLanguage,
+    String? expectedType,
+    int? expectedSeason,
+    int? expectedEpisode,
+  }) =>
+      RankingPrefs(
         maxHeight: maxHeight,
         excludeTheatrical: excludeTheatrical,
         minSeeders: minSeeders,
@@ -129,9 +158,16 @@ class RankingPrefs {
         allowTorrents: allowTorrents,
         allowDirect: allowDirect,
         allowDebrid: allowDebrid,
+        allowUsenet: allowUsenet,
+        preferUsenet: preferUsenet,
+        preferDebrid: preferDebrid,
+        debridCachedOnly: debridCachedOnly,
         autoPlayOff: autoPlayOff,
         capabilities: capabilities,
         originalLanguage: originalLanguage ?? this.originalLanguage,
+        expectedType: expectedType ?? this.expectedType,
+        expectedSeason: expectedSeason ?? this.expectedSeason,
+        expectedEpisode: expectedEpisode ?? this.expectedEpisode,
       );
 }
 
@@ -151,6 +187,7 @@ enum Demotion {
 
   /// From a source the user keeps out of auto-play: listed, never picked.
   manualOnly,
+  wrongEpisode,
   unplayable,
 }
 
@@ -178,7 +215,12 @@ int effectiveHeight(SourceCandidate c) {
 
 Demotion demotionOf(SourceCandidate c, RankingPrefs p) {
   if (!c.playable) return Demotion.unplayable;
-  if (c.isTorrent && !p.allowTorrents) return Demotion.torrentsOff;
+  final identityDemotion = inspectStreamIdentity(c, p);
+  if (identityDemotion != null) return identityDemotion;
+  if (c.isUsenet && !p.allowUsenet) return Demotion.typeOff;
+  if (c.isTorrent && !c.isNativeDebrid && !p.allowTorrents) {
+    return Demotion.torrentsOff;
+  }
   if (c.sourceType == SourceType.direct && !p.allowDirect) {
     return Demotion.typeOff;
   }
@@ -191,8 +233,11 @@ Demotion demotionOf(SourceCandidate c, RankingPrefs p) {
           c.quality.source == ReleaseSource.screener)) {
     return Demotion.theatrical;
   }
-  if (c.quality.debrid == DebridCache.uncached) return Demotion.uncachedDebrid;
-  if (c.isTorrent && !c.isDebrid) {
+  if (c.quality.debrid == DebridCache.uncached &&
+      (p.debridCachedOnly || !c.isUsenet)) {
+    return Demotion.uncachedDebrid;
+  }
+  if (c.isTorrent && !c.isDebrid && !c.isUsenet) {
     final s = c.quality.seeders;
     // 4.7.5: German releases often list 1-2 seeders; the minimum hid
     // every one of them behind English. A stream in the app language is
@@ -232,7 +277,8 @@ int _demotionRank(Demotion d) => switch (d) {
       Demotion.theatrical => 5,
       Demotion.cannotDecode => 6,
       Demotion.torrentsOff || Demotion.typeOff => 7,
-      Demotion.unplayable => 8,
+      Demotion.wrongEpisode => 8,
+      Demotion.unplayable => 9,
     };
 
 /// The audio languages [c] most likely has: its tags, else the title's
@@ -296,6 +342,27 @@ int _builtInGroupOf(RankedCandidate r, int minSeeders) {
   return 1;
 }
 
+/// Delivery tier (lower is better):
+///  0 Usenet (direct or via TorBox) when [RankingPrefs.preferUsenet];
+///  1 cached Debrid (native TorBox or add-on debrid) when
+///    [RankingPrefs.preferDebrid];
+///  2 built-in / plain direct / healthy P2P torrent;
+///  3 P2P torrent short of seeders for its bitrate.
+int deliveryTierOf(SourceCandidate c, RankingPrefs p) {
+  if (c.isUsenet && p.preferUsenet) return 0;
+  if (c.isDebrid &&
+      !c.isUsenet &&
+      c.quality.debrid != DebridCache.uncached &&
+      p.preferDebrid) {
+    return 1;
+  }
+  if (c.isTorrent && !c.isDebrid && !c.isUsenet) {
+    final s = c.quality.seeders;
+    if (s != null && s < seedersNeeded(c, p.minSeeders)) return 3;
+  }
+  return 2;
+}
+
 /// Resolution tier: 0 SD/unknown, 1 720p, 2 1080p, 3 1440p, 4 2160p+.
 int qualityTier(int height) => height >= 2000
     ? 4
@@ -345,8 +412,20 @@ List<RankedCandidate> rankCandidates(
     if (r != 0) return r;
     r = langRank(a).compareTo(langRank(b));
     if (r != 0) return r;
-    r = builtInGroup(a).compareTo(builtInGroup(b));
+    // HD first, so an SD Usenet/Debrid link never beats an HD stream.
+    final hdA = a.effectiveHeight >= 720 ? 0 : 1;
+    final hdB = b.effectiveHeight >= 720 ? 0 : 1;
+    r = hdA.compareTo(hdB);
     if (r != 0) return r;
+    // Usenet > cached Debrid (TorBox) > direct/built-in/torrent > weak torrent.
+    final tA = deliveryTierOf(a.candidate, prefs);
+    final tB = deliveryTierOf(b.candidate, prefs);
+    r = tA.compareTo(tB);
+    if (r != 0) return r;
+    if (tA == 2) {
+      r = builtInGroup(a).compareTo(builtInGroup(b));
+      if (r != 0) return r;
+    }
     r = b.effectiveHeight.compareTo(a.effectiveHeight);
     if (r != 0) return r;
     if (prefs.preferDirect && a.candidate.isTorrent != b.candidate.isTorrent) {

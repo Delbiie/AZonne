@@ -4,6 +4,8 @@
 // throws on a missing or oddly typed field except a manifest with no id.
 
 import 'addon_config.dart';
+import '../sources/torrent_aggregator.dart'
+    show extractInfoHashFromMagnet, mergeTorrentTrackers, normalizeInfoHash;
 
 String? _str(Object? v) {
   if (v == null) return null;
@@ -476,9 +478,14 @@ class StremioStream {
     final m = _map(json);
     final hints = _map(m['behaviorHints']);
     final proxy = _map(_map(hints['proxyHeaders'])['request']);
+    final rawUrl = _str(m['url']);
+    final rawHash = _str(m['infoHash']);
+    final normHash = normalizeInfoHash(rawHash) ??
+        extractInfoHashFromMagnet(rawUrl) ??
+        rawHash?.toLowerCase();
     return StremioStream(
-      url: _str(m['url']),
-      infoHash: _str(m['infoHash'])?.toLowerCase(),
+      url: rawUrl,
+      infoHash: normHash,
       fileIdx: _int(m['fileIdx']),
       ytId: _str(m['ytId']),
       externalUrl: _str(m['externalUrl']),
@@ -506,6 +513,51 @@ class StremioStream {
       requestId: requestId,
     );
   }
+
+  StremioStream copyWith({
+    String? url,
+    String? infoHash,
+    int? fileIdx,
+    String? ytId,
+    String? externalUrl,
+    String? name,
+    String? title,
+    String? description,
+    Map<String, String>? headers,
+    bool? notWebReady,
+    String? bingeGroup,
+    List<String>? sources,
+    List<StremioSubtitle>? subtitles,
+    String? addonName,
+    String? fileName,
+    int? videoSize,
+    int? seeders,
+    String? language,
+    String? torrentUrl,
+    String? requestId,
+  }) =>
+      StremioStream(
+        url: url ?? this.url,
+        infoHash: infoHash ?? this.infoHash,
+        fileIdx: fileIdx ?? this.fileIdx,
+        ytId: ytId ?? this.ytId,
+        externalUrl: externalUrl ?? this.externalUrl,
+        name: name ?? this.name,
+        title: title ?? this.title,
+        description: description ?? this.description,
+        headers: headers ?? this.headers,
+        notWebReady: notWebReady ?? this.notWebReady,
+        bingeGroup: bingeGroup ?? this.bingeGroup,
+        sources: sources ?? this.sources,
+        subtitles: subtitles ?? this.subtitles,
+        addonName: addonName ?? this.addonName,
+        fileName: fileName ?? this.fileName,
+        videoSize: videoSize ?? this.videoSize,
+        seeders: seeders ?? this.seeders,
+        language: language ?? this.language,
+        torrentUrl: torrentUrl ?? this.torrentUrl,
+        requestId: requestId ?? this.requestId,
+      );
 
   /// 4.7.5: the stream request's id ("tt123:1:2" for S01E02): which file
   /// of a season pack is wanted.
@@ -577,9 +629,8 @@ class StremioStream {
     if (url != null && url!.startsWith('magnet:')) return url;
     final h = infoHash;
     if (h == null) return null;
-    final trackers = sources
-        .where((s) => s.startsWith('tracker:'))
-        .map((s) => '&tr=${Uri.encodeComponent(s.substring(8))}')
+    final trackers = mergeTorrentTrackers(sources, includeFallback: false)
+        .map((s) => '&tr=${Uri.encodeComponent(s)}')
         .join();
     final dn = name == null ? '' : '&dn=${Uri.encodeComponent(name!)}';
     return 'magnet:?xt=urn:btih:$h$dn$trackers';

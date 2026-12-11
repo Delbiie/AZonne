@@ -6,6 +6,7 @@
 // upgrade language rule and the flags in the source picker).
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,13 +14,24 @@ import 'language_policy.dart';
 import 'source_candidate.dart';
 
 /// The key a candidate's evidence is kept under: the torrent file
-/// (`bt:<infohash>:<fileIdx>`, the same file from any add-on), or null for
-/// direct links (built-in providers report their HLS audio renditions
-/// up front; add-on URLs are one-off).
+/// (`bt:<infohash>:<fileIdx>`, the same file from any add-on), the stream
+/// URL for Debrid/Usenet/direct links, or null when neither is known.
 String? audioEvidenceKey(SourceCandidate c) {
   final s = c.stream;
-  if (!c.isTorrent || s?.infoHash == null) return null;
-  return 'bt:${s!.infoHash!.toLowerCase()}:${s.fileIdx ?? -1}';
+  if (s == null) return null;
+  final hash = s.infoHash?.toLowerCase();
+  if (hash != null && hash.isNotEmpty) {
+    return 'bt:$hash:${s.fileIdx ?? -1}';
+  }
+  final url = s.url;
+  if (url != null && url.isNotEmpty) {
+    // TorBox links rotate; the NZB/torrent behind them is the stable part
+    // when the candidate keeps it.
+    final stable = c.nzbUrl;
+    final digest = sha256.convert(utf8.encode(stable ?? url));
+    return 'stream:${digest.toString().substring(0, 16)}';
+  }
+  return null;
 }
 
 /// The languages [tracks] prove: the ISO codes of the playable tracks.

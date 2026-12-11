@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -9,6 +10,37 @@ import 'package:http/io_client.dart';
 import 'addon_language.dart';
 import 'local/local_host.dart';
 import 'stremio_models.dart';
+
+class CancelToken {
+  bool _cancelled = false;
+  final List<void Function()> _listeners = <void Function()>[];
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final copy = List<void Function()>.of(_listeners);
+    _listeners.clear();
+    for (final cb in copy) {
+      try {
+        cb();
+      } catch (_) {}
+    }
+  }
+
+  void addListener(void Function() cb) {
+    if (_cancelled) {
+      cb();
+      return;
+    }
+    _listeners.add(cb);
+  }
+
+  void removeListener(void Function() cb) {
+    _listeners.remove(cb);
+  }
+}
 
 class AddonHttpException implements Exception {
   AddonHttpException(this.url, this.statusCode, [this.reason]);
@@ -107,16 +139,20 @@ class StremioClient {
       {http.Client? client,
       this.timeout = const Duration(seconds: 15),
       this.cacheResponses = false})
-      : _client = client ?? keepAliveClient();
+      : _client = client,
+        _nativeHttp = client == null ? _createHttpClient() : null;
+
+  static HttpClient _createHttpClient() => HttpClient()
+    ..idleTimeout = const Duration(seconds: 30)
+    ..maxConnectionsPerHost = 6
+    ..connectionTimeout = const Duration(seconds: 10);
 
   /// One pooled, kept-alive connection set for every add-on (TLS set up
   /// once per host, up to 6 parallel requests per host).
-  static http.Client keepAliveClient() => IOClient(HttpClient()
-    ..idleTimeout = const Duration(seconds: 30)
-    ..maxConnectionsPerHost = 6
-    ..connectionTimeout = const Duration(seconds: 10));
+  static http.Client keepAliveClient() => IOClient(_createHttpClient());
 
-  final http.Client _client;
+  final http.Client? _client;
+  final HttpClient? _nativeHttp;
   final Duration timeout;
 
   /// Remember answers (the app's shared client): catalogs, metas and
@@ -125,7 +161,13 @@ class StremioClient {
   final bool cacheResponses;
 
   /// Bodies larger than this are decoded on a background isolate.
-  static const isolateDecodeBytes = 48 * 1024;
+  static const isolateDecodeBytes = 16 * 1024;
+
+  /// Hard cap per add-on response payload (4 MiB) to avoid OOM/stalls.
+  static const maxResponseBytes = 4 * 1024 * 1024;
+
+  /// Cap parsed streams per add-on so bloated responses do not freeze UI.
+  static const maxStreamsPerAddon = 150;
 
   final Map<String, _CacheEntry> _cache = <String, _CacheEntry>{};
   final Map<String, Future<Object?>> _inflight = <String, Future<Object?>>{};
@@ -145,12 +187,22 @@ class StremioClient {
   int get cachedCount => _cache.length;
   void clearCache() => _cache.clear();
 
-  Future<Object?> getJson(String url) async {
+  Future<Object?> getJson(
+    String url, {
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
+  }) async {
+    if (cancelToken?.isCancelled == true) {
+      throw AddonHttpException(url, null, 'cancelled');
+    }
     // Built-in add-ons answer in-process.
     if (LocalAddonHost.isLocal(url)) {
       return LocalAddonHost.instance.getJson(url);
     }
-    if (!cacheResponses) return _fetch(url);
+    if (!cacheResponses) {
+      return _fetch(url,
+          cancelToken: cancelToken, timeoutOverride: timeoutOverride);
+    }
     final now = DateTime.now();
     final hit = _cache[url];
     if (hit != null) {
@@ -163,39 +215,176 @@ class StremioClient {
         return hit.json;
       }
     }
-    return _shared(url);
+    if (cancelToken != null) {
+      final json = await _fetch(url,
+          cancelToken: cancelToken, timeoutOverride: timeoutOverride);
+      _storeCache(url, json);
+      return json;
+    }
+    return _shared(url, timeoutOverride: timeoutOverride);
   }
 
-  Future<Object?> _shared(String url) {
+  void _storeCache(String url, Object? json) {
+    _cache.remove(url);
+    _cache[url] = _CacheEntry(json, DateTime.now());
+    if (_cache.length > _maxEntries) _cache.remove(_cache.keys.first);
+  }
+
+  Future<Object?> _shared(String url, {Duration? timeoutOverride}) {
     final running = _inflight[url];
     if (running != null) return running;
-    final f = _fetch(url).then((json) {
-      _cache.remove(url);
-      _cache[url] = _CacheEntry(json, DateTime.now());
-      if (_cache.length > _maxEntries) _cache.remove(_cache.keys.first);
+    final f = _fetch(url, timeoutOverride: timeoutOverride).then((json) {
+      _storeCache(url, json);
       return json;
     });
     _inflight[url] = f;
     return f.whenComplete(() => _inflight.remove(url));
   }
 
-  Future<Object?> _fetch(String url) async {
+  Future<Object?> _fetch(
+    String url, {
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
+  }) async {
+    if (cancelToken?.isCancelled == true) {
+      throw AddonHttpException(url, null, 'cancelled');
+    }
+    final effectiveTimeout = timeoutOverride ?? timeout;
+    final native = _nativeHttp;
+    if (native != null) {
+      return _fetchNative(native, url, effectiveTimeout, cancelToken);
+    }
+    final client = _client!;
     final http.Response res;
     try {
-      res = await _client.get(Uri.parse(url),
-          headers: const {'Accept': 'application/json'}).timeout(timeout);
+      final reqFuture = client
+          .get(Uri.parse(url), headers: const {'Accept': 'application/json'})
+          .timeout(effectiveTimeout);
+      if (cancelToken == null) {
+        res = await reqFuture;
+      } else {
+        final cancelComp = Completer<http.Response>();
+        void onCancel() {
+          if (!cancelComp.isCompleted) {
+            cancelComp.completeError(AddonHttpException(url, null, 'cancelled'));
+          }
+        }
+
+        cancelToken.addListener(onCancel);
+        try {
+          res = await Future.any<http.Response>(
+              <Future<http.Response>>[reqFuture, cancelComp.future]);
+        } finally {
+          cancelToken.removeListener(onCancel);
+        }
+      }
     } on TimeoutException {
       throw AddonHttpException(url, null, 'timeout');
+    } on AddonHttpException {
+      rethrow;
     } catch (e) {
       throw AddonHttpException(url, null, e.toString());
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw AddonHttpException(url, res.statusCode);
     }
+    if (res.bodyBytes.length > maxResponseBytes) {
+      throw AddonHttpException(url, res.statusCode, 'response too large');
+    }
     try {
       return await decodeBytes(res.bodyBytes);
     } on FormatException {
       throw AddonHttpException(url, res.statusCode, 'not JSON');
+    }
+  }
+
+  Future<Object?> _fetchNative(
+    HttpClient client,
+    String url,
+    Duration effectiveTimeout,
+    CancelToken? cancelToken,
+  ) async {
+    HttpClientRequest? req;
+    StreamSubscription<List<int>>? sub;
+    var aborted = false;
+    String? abortReason;
+    final completer = Completer<List<int>>();
+    int? statusCode;
+
+    void abort(String reason) {
+      if (aborted) return;
+      aborted = true;
+      abortReason = reason;
+      try {
+        req?.abort();
+      } catch (_) {}
+      unawaited(sub?.cancel());
+      if (!completer.isCompleted) {
+        completer.completeError(AddonHttpException(url, statusCode, reason));
+      }
+    }
+
+    final timer = Timer(effectiveTimeout, () => abort('timeout'));
+    void onCancel() => abort('cancelled');
+    cancelToken?.addListener(onCancel);
+
+    try {
+      req = await client.getUrl(Uri.parse(url));
+      if (aborted) {
+        req.abort();
+        throw AddonHttpException(url, null, abortReason ?? 'cancelled');
+      }
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final res = await req.close();
+      statusCode = res.statusCode;
+      if (aborted) {
+        throw AddonHttpException(url, statusCode, abortReason ?? 'cancelled');
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        await res.drain<void>().catchError((Object _) {});
+        throw AddonHttpException(url, res.statusCode);
+      }
+      final contentLen = res.contentLength;
+      if (contentLen > maxResponseBytes) {
+        req.abort();
+        throw AddonHttpException(url, res.statusCode, 'response too large');
+      }
+      final builder = BytesBuilder(copy: false);
+      sub = res.listen(
+        (chunk) {
+          if (builder.length + chunk.length > maxResponseBytes) {
+            abort('response too large');
+            return;
+          }
+          builder.add(chunk);
+        },
+        onDone: () {
+          if (!completer.isCompleted) {
+            completer.complete(builder.takeBytes());
+          }
+        },
+        onError: (Object e) {
+          if (!completer.isCompleted) {
+            completer.completeError(
+              AddonHttpException(url, statusCode, abortReason ?? e.toString()),
+            );
+          }
+        },
+        cancelOnError: true,
+      );
+      final bytes = await completer.future;
+      try {
+        return await decodeBytes(bytes);
+      } on FormatException {
+        throw AddonHttpException(url, res.statusCode, 'not JSON');
+      }
+    } on AddonHttpException {
+      rethrow;
+    } catch (e) {
+      throw AddonHttpException(url, statusCode, abortReason ?? e.toString());
+    } finally {
+      timer.cancel();
+      cancelToken?.removeListener(onCancel);
     }
   }
 
@@ -216,16 +405,27 @@ class StremioClient {
     }
   }
 
-  Future<StremioManifest> manifest(String manifestUrl) async =>
-      StremioManifest.fromJson(await getJson(manifestUrl));
+  Future<StremioManifest> manifest(
+    String manifestUrl, {
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
+  }) async =>
+      StremioManifest.fromJson(await getJson(manifestUrl,
+          cancelToken: cancelToken, timeoutOverride: timeoutOverride));
 
   Future<List<StremioMeta>> catalog(
     String base,
     String type,
     String id, {
     Map<String, String> extra = const <String, String>{},
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
   }) async {
-    final json = await getJson(resourceUrl(base, 'catalog', type, id, extra));
+    final json = await getJson(
+      resourceUrl(base, 'catalog', type, id, extra),
+      cancelToken: cancelToken,
+      timeoutOverride: timeoutOverride,
+    );
     final metas = json is Map ? json['metas'] : null;
     if (metas is! List) return const <StremioMeta>[];
     return metas
@@ -250,8 +450,18 @@ class StremioClient {
         .toList(growable: false);
   }
 
-  Future<StremioMeta?> meta(String base, String type, String id) async {
-    final json = await getJson(resourceUrl(base, 'meta', type, id));
+  Future<StremioMeta?> meta(
+    String base,
+    String type,
+    String id, {
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
+  }) async {
+    final json = await getJson(
+      resourceUrl(base, 'meta', type, id),
+      cancelToken: cancelToken,
+      timeoutOverride: timeoutOverride,
+    );
     final meta = json is Map ? json['meta'] : null;
     if (meta is! Map) return null;
     return StremioMeta.fromJson(meta);
@@ -263,15 +473,22 @@ class StremioClient {
     String id, {
     String addonName = '',
     String? preferLanguage,
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
   }) async {
-    final json = await getJson(resourceUrl(
-        withPreferredLanguage(base, preferLanguage), 'stream', type, id));
+    final json = await getJson(
+      resourceUrl(
+          withPreferredLanguage(base, preferLanguage), 'stream', type, id),
+      cancelToken: cancelToken,
+      timeoutOverride: timeoutOverride,
+    );
     final streams = json is Map ? json['streams'] : null;
     if (streams is! List) return const <StremioStream>[];
     return streams
         .map((s) =>
             StremioStream.fromJson(s, addonName: addonName, requestId: id))
         .where((s) => s.kind != StreamKind.unknown)
+        .take(maxStreamsPerAddon)
         .toList(growable: false);
   }
 
@@ -281,8 +498,14 @@ class StremioClient {
     String id, {
     Map<String, String> extra = const <String, String>{},
     String addonName = '',
+    CancelToken? cancelToken,
+    Duration? timeoutOverride,
   }) async {
-    final json = await getJson(resourceUrl(base, 'subtitles', type, id, extra));
+    final json = await getJson(
+      resourceUrl(base, 'subtitles', type, id, extra),
+      cancelToken: cancelToken,
+      timeoutOverride: timeoutOverride,
+    );
     final subs = json is Map ? json['subtitles'] : null;
     if (subs is! List) return const <StremioSubtitle>[];
     return subs
@@ -291,7 +514,10 @@ class StremioClient {
         .toList(growable: false);
   }
 
-  void close() => _client.close();
+  void close() {
+    _client?.close();
+    _nativeHttp?.close(force: true);
+  }
 }
 
 /// [addonBaseUrl], or the input when it is not a URL.

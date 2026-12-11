@@ -30,6 +30,10 @@ class PlaybackPrefs extends ChangeNotifier {
     'torrentsEnabled',
     'allowDirect',
     'allowDebrid',
+    'allowUsenet',
+    'preferUsenet',
+    'preferDebrid',
+    'debridCachedOnly',
     'searchOff',
     'autoPlayOff',
     'seenSources',
@@ -105,6 +109,10 @@ class PlaybackPrefs extends ChangeNotifier {
   /// Kinds of link to use at all (torrents: [torrentsEnabled]).
   bool allowDirect = true;
   bool allowDebrid = true;
+  bool allowUsenet = true;
+  bool preferUsenet = true;
+  bool preferDebrid = true;
+  bool debridCachedOnly = true;
 
   /// Source keys (`builtin:<code>`, `addon:<id>`) left out of the search.
   Set<String> searchOff = <String>{};
@@ -148,6 +156,10 @@ class PlaybackPrefs extends ChangeNotifier {
     'maxConnections': maxConnections,
     'allowDirect': allowDirect,
     'allowDebrid': allowDebrid,
+    'allowUsenet': allowUsenet,
+    'preferUsenet': preferUsenet,
+    'preferDebrid': preferDebrid,
+    'debridCachedOnly': debridCachedOnly,
     'searchOff': searchOff.toList()..sort(),
     'autoPlayOff': autoPlayOff.toList()..sort(),
     'seenSources': seenSources,
@@ -202,6 +214,10 @@ class PlaybackPrefs extends ChangeNotifier {
     maxConnections = v('maxConnections', maxConnections).clamp(5, 200);
     allowDirect = v('allowDirect', allowDirect);
     allowDebrid = v('allowDebrid', allowDebrid);
+    allowUsenet = v('allowUsenet', allowUsenet);
+    preferUsenet = v('preferUsenet', preferUsenet);
+    preferDebrid = v('preferDebrid', preferDebrid);
+    debridCachedOnly = v('debridCachedOnly', debridCachedOnly);
     Set<String> keys(Object? l) => <String>{
       if (l is List)
         for (final k in l)

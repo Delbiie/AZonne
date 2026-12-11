@@ -28,6 +28,9 @@ const Set<String> allowedVideoExtensions = <String>{
 const Set<String> archiveExtensions = <String>{
   'rar', 'zip', '7z', 'iso', 'img', 'bin', 'r00', 'r01', 'tar', 'gz', //
 };
+const Set<String> incompleteExtensions = <String>{
+  'part', '!qb', 'bc!', 'crdownload', 'tmp',
+};
 const Set<String> dangerousExtensions = <String>{
   'exe', 'scr', 'lnk', 'bat', 'cmd', 'com', 'msi', 'vbs', 'vbe', 'js', //
   'jse', 'ps1', 'pif', 'hta', 'jar', 'apk', 'cpl', 'wsf', 'reg', 'dll', //
@@ -114,8 +117,8 @@ final RegExp _extraDir = RegExp(
 List<(int?, int)> episodesIn(String name) {
   final out = <(int?, int)>[];
   final n = _base(name);
-  for (final m
-      in RegExp(r'[Ss](\d{1,2})[ ._-]?((?:[Ee]\d{1,3}[-]?)+)').allMatches(n)) {
+  for (final m in RegExp(r'[Ss](\d{1,2})[ ._-]?((?:[Ee]\d{1,3}[-]?)+)')
+      .allMatches(n)) {
     final s = int.parse(m.group(1)!);
     for (final e in RegExp(r'\d{1,3}').allMatches(m.group(2)!)) {
       out.add((s, int.parse(e.group(0)!)));
@@ -130,6 +133,15 @@ List<(int?, int)> episodesIn(String name) {
     }
   }
   if (out.isNotEmpty) return out;
+  final deSeasonEp = RegExp(
+          r'(?<![a-z0-9])(?:staffel|st\.?)[ ._-]?(\d{1,2})[ ._-]+(?:folge|episode|ep\.?)[ ._-]?(\d{1,3})(?![0-9])',
+          caseSensitive: false)
+      .firstMatch(n);
+  if (deSeasonEp != null) {
+    return <(int?, int)>[
+      (int.parse(deSeasonEp.group(1)!), int.parse(deSeasonEp.group(2)!)),
+    ];
+  }
   final x = RegExp(r'(?<![0-9])(\d{1,2})x(\d{2,3})(?![0-9])').firstMatch(n);
   if (x != null) {
     return <(int?, int)>[(int.parse(x.group(1)!), int.parse(x.group(2)!))];
@@ -198,6 +210,9 @@ FileVerdict pickVideoFile(
 
   FileCheck check(TorrentFileInfo f) {
     final ext = _ext(f.path);
+    if (incompleteExtensions.contains(ext)) {
+      return FileCheck(f, FileRejection.notVideo, ext);
+    }
     if (archiveExtensions.contains(ext) ||
         RegExp(r'^r\d\d$').hasMatch(ext) ||
         RegExp(r'^\d{3}$').hasMatch(ext)) {
@@ -243,6 +258,19 @@ FileVerdict pickVideoFile(
                 ? FileCheck(f, FileRejection.program)
                 : check(f)
         ],
+        false,
+        false);
+  }
+  final passwordHint = files.where((f) {
+    final b = _base(f.path).toLowerCase();
+    return b.contains('password') && (b.endsWith('.txt') || b.endsWith('.url'));
+  });
+  if (passwordHint.isNotEmpty &&
+      files.any((f) => archiveExtensions.contains(_ext(f.path)))) {
+    return FileVerdict._(
+        null,
+        'password-protected archive (${_base(passwordHint.first.path)})',
+        <FileCheck>[for (final f in files) check(f)],
         false,
         false);
   }

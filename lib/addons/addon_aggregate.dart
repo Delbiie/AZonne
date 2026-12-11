@@ -38,16 +38,18 @@ List<String> stremioIdsFor({
 }
 
 /// Asks each add-on that serves [resource] for [type] with the first of
-/// [ids] it accepts, all in parallel. One add-on failing does not affect
-/// the others. Results keep load order.
+/// [ids] it accepts, with bounded concurrency. One add-on failing does not
+/// affect the others. Results keep load order.
 Future<List<AddonAnswer<T>>> askAll<T>(
   AddonStore store,
   String resource,
   String type,
   List<String> ids,
-  Future<List<T>> Function(InstalledAddon addon, String id) fetch,
-) async {
-  final jobs = <Future<AddonAnswer<T>>>[];
+  Future<List<T>> Function(InstalledAddon addon, String id) fetch, {
+  int maxConcurrency = 6,
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final targets = <(InstalledAddon, String)>[];
   for (final addon in store.enabledStremio) {
     final m = addon.stremio!;
     String? id;
@@ -57,13 +59,34 @@ Future<List<AddonAnswer<T>>> askAll<T>(
         break;
       }
     }
-    if (id == null) continue;
-    final chosen = id;
-    jobs.add(fetch(addon, chosen)
-        .then((items) => AddonAnswer<T>(addon, items))
-        .catchError((Object e) => AddonAnswer<T>(addon, <T>[], e)));
+    if (id != null) targets.add((addon, id));
   }
-  return Future.wait(jobs);
+  if (targets.isEmpty) return const [];
+
+  final results = List<AddonAnswer<T>?>.filled(targets.length, null);
+  var nextIndex = 0;
+  final workerCount = maxConcurrency < 1
+      ? targets.length
+      : (targets.length < maxConcurrency ? targets.length : maxConcurrency);
+
+  Future<void> worker() async {
+    while (true) {
+      final i = nextIndex++;
+      if (i >= targets.length) return;
+      final (addon, chosen) = targets[i];
+      try {
+        final items = await fetch(addon, chosen).timeout(timeout);
+        results[i] = AddonAnswer<T>(addon, items);
+      } catch (e) {
+        results[i] = AddonAnswer<T>(addon, <T>[], e);
+      }
+    }
+  }
+
+  await Future.wait(<Future<void>>[
+    for (var w = 0; w < workerCount; w++) worker(),
+  ]);
+  return <AddonAnswer<T>>[for (final r in results) r!];
 }
 
 Future<List<AddonAnswer<StremioStream>>> fetchStreams(

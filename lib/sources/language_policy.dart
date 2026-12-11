@@ -143,6 +143,12 @@ const _names = <String, String>{
   'brazilian': 'pt',
 };
 
+/// The two-letter codes AZonne recognises (the values of [_names]/[_three]).
+final Set<String> _isoCodes = <String>{
+  ..._names.values,
+  ..._three.values,
+};
+
 /// An audio track as the player reports it.
 class AudioTrackInfo {
   const AudioTrackInfo(
@@ -158,7 +164,35 @@ class AudioTrackInfo {
   /// out, and never picked).
   final bool supported;
 
-  String? get code => normalizeLanguage(language) ?? normalizeLanguage(label);
+  /// The ISO code of the track: its language field, else the first language
+  /// token in the label ("DTS-HD MA 5.1 Deutsch", "AC3 (ger)",
+  /// "Audio 2 - Deutsch"). Codec and number tokens never count.
+  String? get code {
+    final direct = normalizeLanguage(language);
+    if (direct != null) return direct;
+    final raw = label;
+    if (raw == null || raw.isEmpty) return null;
+    final tokens = raw
+        .split(RegExp(r'[^A-Za-z\u00C0-\u024F]+'))
+        .where((t) => t.isNotEmpty);
+    for (final t in tokens) {
+      final lower = t.toLowerCase();
+      if (lower.length > 3) {
+        // Full language names ("Deutsch", "English", "Español") are how
+        // MPV/ffmpeg print most track titles; codec and quality words
+        // ("TrueHD", "Atmos", "Master") are not in the name table.
+        final named = _names[lower];
+        if (named != null) return named;
+        continue;
+      }
+      // Codec/quality fragments ("HD", "MA", "DTS") are two/three letters
+      // too: only real ISO codes count.
+      if (lower.length == 2 && !_isoCodes.contains(lower)) continue;
+      final c = normalizeLanguage(lower);
+      if (c != null) return c;
+    }
+    return null;
+  }
 }
 
 /// What the stream says about its audio, besides the player's tracks.

@@ -133,6 +133,11 @@ RankedCandidate? pickUpgrade(
     upgradeLog('no upgrade: torrents are off');
     return null;
   }
+  // Never trade a Usenet or Debrid stream for a P2P torrent.
+  if (current.candidate.isUsenet || current.candidate.isDebrid) {
+    upgradeLog('no upgrade: Usenet/Debrid stream already playing');
+    return null;
+  }
   var lower = 0, sameTier = 0, fewSeeders = 0, slow = 0, tried = 0;
   String name(RankedCandidate r) =>
       '${r.candidate.originName} ${r.candidate.quality.summary()}';

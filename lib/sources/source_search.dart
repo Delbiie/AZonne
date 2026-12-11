@@ -65,15 +65,25 @@ SearchReason decideSearch(
     // still out: wait for the stream add-ons (where dubbed releases come
     // from), up to the hard limit, rather than start in the wrong
     // language. A slow built-in server does not hold it up.
-    final lang = languageRankOf(
-        best.candidate, prefs.preferredLanguages, prefs.originalLanguage);
     // With [upgradeLater] a built-in pick switches to a stream in the
     // wanted language once one turns up (see pickUpgrade), so it can start.
-    final upgradable =
+    final updatable =
         upgradeLater && best.candidate.origin == CandidateOrigin.builtIn;
-    if (lang > 0 &&
-        !upgradable &&
-        snap.jobs.any((j) => j.job.isAddon && !j.finished)) {
+    final lang = languageRankOf(
+        best.candidate, prefs.preferredLanguages, prefs.originalLanguage);
+    final pendingAddons = snap.jobs.any((j) => j.job.isAddon && !j.finished);
+    // With the app in German: never lock onto an English stream while the
+    // stream add-ons (where the German dubs come from) are still answering,
+    // even when an upgrade could follow later.
+    if (lang > 0 && pendingAddons) return SearchReason.wait;
+    // A P2P torrent stays a fallback: fast Usenet/Debrid/TorBox answers may
+    // still arrive before the last add-on does.
+    final c = best.candidate;
+    if (c.isTorrent &&
+        !c.isDebrid &&
+        !c.isUsenet &&
+        !updatable &&
+        pendingAddons) {
       return SearchReason.wait;
     }
     return SearchReason.soft;
@@ -142,7 +152,20 @@ class SourceSearchCache {
   bool _usable(SearchSession s) {
     if (_now().difference(s.created) >= ttl) return false;
     final snap = s.gatherer.snapshot;
-    return !(snap.complete && !snap.candidates.any((c) => c.playable));
+    if (!snap.complete) return true;
+    final playable = snap.candidates.where((c) => c.playable).toList();
+    if (playable.isEmpty) return false;
+    // A search where most sources failed (a network hiccup) is retried
+    // instead of replayed from the cache.
+    final jobs = snap.jobs;
+    if (jobs.isNotEmpty) {
+      final failed = jobs
+          .where((j) =>
+              j.state == JobState.failed || j.state == JobState.timedOut)
+          .length;
+      if (failed * 2 > jobs.length) return false;
+    }
+    return true;
   }
 
   void _sweep() {
@@ -165,7 +188,8 @@ class SourceSearchCache {
   }
 }
 
-/// The cache key: the title and exactly which sources are asked.
+/// The cache key: the title, exactly which sources are asked, and the
+/// settings that change what they answer (app language, Debrid setup).
 String searchKey({
   required String type,
   int? tmdbId,
@@ -173,9 +197,13 @@ String searchKey({
   int? episode,
   List<String>? knownIds,
   required Iterable<String> jobKeys,
+  String? languageKey,
+  String? debridKey,
 }) =>
     '$type:${tmdbId ?? knownIds?.join('+') ?? ''}:${season ?? ''}:'
-    '${episode ?? ''}|${(jobKeys.toList()..sort()).join(',')}';
+    '${episode ?? ''}|${(jobKeys.toList()..sort()).join(',')}'
+    '${languageKey == null ? '' : '|lang:$languageKey'}'
+    '${debridKey == null ? '' : '|debrid:$debridKey'}';
 
 /// The built-in provider list changes rarely: remembered for ten minutes,
 /// so Play does not wait for it in front of the search.

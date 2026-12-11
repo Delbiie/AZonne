@@ -134,7 +134,8 @@ class NetworkMeter {
 /// What [c] could get, kbit/s; null when unknown (assume it fits).
 int? throughputKbps(SourceCandidate c, NetworkMeter m) {
   final link = m.linkKbps;
-  if (c.isTorrent && !c.isDebrid) {
+  // Usenet and Debrid (incl. native TorBox) stream over the plain link.
+  if (c.isTorrent && !c.isDebrid && !c.isUsenet) {
     final swarm = swarmKbps(seeders: c.quality.seeders);
     // Measured engine speed is for some other swarm: blend it in.
     final measured = m.torrentKbps;

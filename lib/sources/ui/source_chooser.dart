@@ -127,7 +127,10 @@ class SourceChooser extends StatefulWidget {
 
 class SourceChooserState extends State<SourceChooser> {
   late GatherSnapshot _snap = widget.initial;
-  late List<RankedCandidate> _ranked = _rank(_snap);
+  late List<RankedCandidate> _ranked;
+  late List<RankedCandidate> _playable;
+  late SourceFacets _facets;
+  late List<RankedCandidate> _shown;
   StreamSubscription<GatherSnapshot>? _sub;
   Timer? _timer;
   int? _remaining;
@@ -155,15 +158,33 @@ class SourceChooserState extends State<SourceChooser> {
   SearchReason? _decidedBy;
   bool get listMode => _list;
 
+  void _recomputeDerived({required bool rankChanged}) {
+    if (rankChanged) {
+      _ranked = _rank(_snap);
+      _playable = _ranked.where((r) => r.candidate.playable).toList();
+      _facets = SourceFacets(_playable);
+    }
+    _shown = applySourceFilter(_playable, _filter,
+        runtime: widget.runtime, autoPickId: best?.candidate.id);
+  }
+
+  void _setFilter(SourceFilter f) {
+    setState(() {
+      _filter = f;
+      _recomputeDerived(rankChanged: false);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _recomputeDerived(rankChanged: true);
     SpeedTestService.instance.busy();
     _sub = widget.updates?.listen((s) {
       if (!mounted) return;
       setState(() {
         _snap = s;
-        _ranked = _rank(s);
+        _recomputeDerived(rankChanged: true);
       });
       _maybeCountdown();
       // Still counting down and a better pick came in: warm that one.
@@ -355,39 +376,49 @@ class SourceChooserState extends State<SourceChooser> {
       );
     }
 
-    final playable = _ranked.where((r) => r.candidate.playable).toList();
+    final playable = _playable;
     final hidden = _ranked.length - playable.length;
     final meter = widget.meter;
     final bestId = best?.candidate.id;
-    final shown = applySourceFilter(playable, _filter,
-        runtime: widget.runtime, autoPickId: bestId);
+    final shown = _shown;
     return AdaptiveSheetBody(
       expand: false,
       initialChildSize: .75,
       maxChildSize: .95,
-      builder: (context, scroll) => ListView(
+      builder: (context, scroll) => CustomScrollView(
         controller: scroll,
-        children: <Widget>[
-          ...header,
-          if (playable.length > 1)
-            _SourceFilterBar(
-              facets: SourceFacets(playable),
-              filter: _filter,
-              onChanged: (f) => setState(() => _filter = f),
-            ),
-          if (!searching && best == null && playable.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: Text(tx(
-                  'Nothing fits your source settings for auto-play. Pick one:')),
-            ),
-          const SizedBox(height: 4),
-          if (shown.isNotEmpty)
-            _Grouped(
-              look: look,
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (final r in shown)
-                  SourceTile(
+                ...header,
+                if (playable.length > 1)
+                  _SourceFilterBar(
+                    facets: _facets,
+                    filter: _filter,
+                    onChanged: _setFilter,
+                  ),
+                if (!searching && best == null && playable.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Text(tx(
+                        'Nothing fits your source settings for auto-play. Pick one:')),
+                  ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+          if (shown.isNotEmpty)
+            SliverPadding(
+              padding: look.insetGroups
+                  ? const EdgeInsets.symmetric(horizontal: 16)
+                  : EdgeInsets.zero,
+              sliver: SliverList.builder(
+                itemCount: shown.length,
+                itemBuilder: (context, index) {
+                  final r = shown[index];
+                  final tile = SourceTile(
                     ranked: r,
                     highlight: r.candidate.id == bestId,
                     runtime: widget.runtime,
@@ -396,44 +427,76 @@ class SourceChooserState extends State<SourceChooser> {
                         : fitsThroughput(r.candidate, meter,
                             runtime: widget.runtime),
                     onTap: () => _finish(r),
+                  );
+                  if (!look.insetGroups) return tile;
+                  final isFirst = index == 0;
+                  final isLast = index == shown.length - 1;
+                  final radius = BorderRadius.vertical(
+                    top: isFirst ? const Radius.circular(12) : Radius.zero,
+                    bottom: isLast ? const Radius.circular(12) : Radius.zero,
+                  );
+                  return ClipRRect(
+                    borderRadius: radius,
+                    child: ColoredBox(
+                      color: look.group,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (!isFirst)
+                            const Padding(
+                              padding: EdgeInsetsDirectional.only(start: 86),
+                              child: Divider(height: .5, thickness: .5),
+                            ),
+                          tile,
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (shown.isEmpty && playable.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(children: <Widget>[
+                      Text(tx('No source matches these filters.')),
+                      TextButton(
+                        key: const ValueKey<String>('src-clear-empty'),
+                        onPressed: () => _setFilter(_filter.cleared()),
+                        child: Text(tx('Clear filters')),
+                      ),
+                    ]),
                   ),
+                if (!searching && playable.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(tx('No playable streams were found.')),
+                  ),
+                if (hidden > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: Text(
+                        tx('{0} more can\'t play in the app (YouTube, external links or add-on notices).',
+                            [hidden]),
+                        style: theme.textTheme.bodySmall),
+                  ),
+                for (final j in jobs.where((j) =>
+                    j.state == JobState.failed || j.state == JobState.timedOut))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.error_outline_rounded, size: 20),
+                    title: Text(j.job.name),
+                    subtitle: Text(j.error ?? tx('Failed'),
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
               ],
             ),
-          if (shown.isEmpty && playable.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(children: <Widget>[
-                Text(tx('No source matches these filters.')),
-                TextButton(
-                  key: const ValueKey<String>('src-clear-empty'),
-                  onPressed: () => setState(() => _filter = _filter.cleared()),
-                  child: Text(tx('Clear filters')),
-                ),
-              ]),
-            ),
-          if (!searching && playable.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(tx('No playable streams were found.')),
-            ),
-          if (hidden > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Text(
-                  tx('{0} more can\'t play in the app (YouTube, external links or add-on notices).',
-                      [hidden]),
-                  style: theme.textTheme.bodySmall),
-            ),
-          for (final j in jobs.where((j) =>
-              j.state == JobState.failed || j.state == JobState.timedOut))
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.error_outline_rounded, size: 20),
-              title: Text(j.job.name),
-              subtitle: Text(j.error ?? tx('Failed'),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-            ),
-          SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
+          ),
         ],
       ),
     );

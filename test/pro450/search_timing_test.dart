@@ -180,15 +180,25 @@ void main() {
           ' | ${_s(warm.decision)} / ${_s(warm.handoff)} s | ${cold.pick} |');
       expect(cold.decision, lessThan(before.decision), reason: '${sc['id']}');
       expect(warm.handoff, lessThanOrEqualTo(cold.handoff));
-      // Cold: the provider list (350 ms) comes first, then 4 s at most.
-      expect(
-          cold.decision, lessThanOrEqualTo(const Duration(milliseconds: 4400)),
-          reason: 'soft deadline');
+      // 5.1.0: when the best stream so far is not in the app language the
+      // chooser waits for the stream add-ons (where the dubs come from)
+      // instead of giving up at the 4 s soft deadline, so a German start is
+      // never missed. The wait stays bounded by the gatherer's 8 s hard
+      // limit; a first-language pick still decides at once.
+      final bound = cold.reason == 'good'
+          ? const Duration(milliseconds: 4400)
+          : const Duration(milliseconds: 8100);
+      expect(cold.decision, lessThanOrEqualTo(bound),
+          reason: '${sc['id']} (${cold.reason})');
     }
     final table = rows.join('\n');
     // ignore: avoid_print
     print(table);
-    File('/workspace/450-search-timings.md').writeAsStringSync(
+    // Written into the (ignored) build folder, so the report also works on
+    // Windows and Linux checkouts alike.
+    final report = File('build/450-search-timings.md')
+      ..parent.createSync(recursive: true);
+    report.writeAsStringSync(
         '# 4.5.0 search timings (recorded answer times, fake clock)\n\n'
         'decide = Play pressed to source chosen; hand-off = to the player '
         'opening, with the default 5 s countdown and the subtitle wait.\n\n'
@@ -205,12 +215,16 @@ void main() {
     expect(r.decision.inMilliseconds, inInclusiveRange(2900, 3000));
   });
 
-  test('nothing in the app language: decided at the soft deadline', () {
+  test('nothing in the app language: decided when the add-ons are in', () {
     final sc = (_rec['scenarios'] as List)
         .cast<Map<String, dynamic>>()
         .firstWhere((s) => s['id'] == 'de_app_no_german');
     final r = simulate(sc, after: true);
+    // 5.1.0: the 4 s soft deadline no longer ends the search while stream
+    // add-ons are still answering (the last one lands at ~6.8 s, the hard
+    // limit is 8 s); the pick is then the best English stream.
     expect(r.reason, 'soft');
-    expect(r.decision.inMilliseconds, inInclusiveRange(4300, 4400));
+    expect(r.decision.inMilliseconds, inInclusiveRange(7100, 7250));
+    expect(r.pick, isNot(contains('German')));
   });
 }

@@ -1,5 +1,8 @@
 import '../l10n/content_language.dart';
-import '../sources/language_policy.dart' show AppLanguage;
+import '../sources/language_policy.dart'
+    show AppLanguage, normalizeLanguage;
+import '../sources/source_search.dart'
+    show ProviderListCache, SourceSearchCache;
 import 'package:flutter/material.dart';
 import '../functions/subtitle_style.dart';
 import '../models/app_mode.dart';
@@ -295,10 +298,18 @@ class SettingsProvider with ChangeNotifier {
   }
 
   set appLanguage(String value) {
-    _appLanguage = value;
-    AppLanguage.current = value;
-    ContentLanguage.app.value = value;
-    _settingsPreferences.setAppLanguage(value);
+    final next = normalizeLanguage(value) ?? value;
+    final changed = next != _appLanguage;
+    _appLanguage = next;
+    AppLanguage.current = next;
+    ContentLanguage.app.value = next;
+    _settingsPreferences.setAppLanguage(next);
+    if (changed) {
+      // Streams from the old language are stale: drop the cached searches so
+      // the next Play asks the add-ons again with the new language first.
+      SourceSearchCache.instance.clear();
+      ProviderListCache.instance.clear();
+    }
     notifyListeners();
   }
 

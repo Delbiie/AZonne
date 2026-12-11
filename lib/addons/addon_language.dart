@@ -53,10 +53,14 @@ String withPreferredLanguage(String base, String? language) {
   final parts = hasConfig ? segs.first.split('|') : <String>[];
   final i = parts.indexWhere((p) => p.startsWith('language='));
   if (i >= 0) {
-    final langs = parts[i].substring('language='.length).split(',');
-    if (langs.contains(name)) return base;
-    parts[i] =
-        'language=${[...langs.where((l) => l.isNotEmpty), name].join(',')}';
+    final langs = parts[i]
+        .substring('language='.length)
+        .split(',')
+        .where((l) => l.isNotEmpty && l != name)
+        .toList();
+    // The app language goes first so Torrentio ranks German releases from
+    // its foreign trackers above the English ones it would list anyway.
+    parts[i] = 'language=${[name, ...langs].join(',')}';
   } else {
     parts.add('language=$name');
   }
