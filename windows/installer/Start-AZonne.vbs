@@ -16,9 +16,10 @@ If Not fso.FolderExists(userData) Then fso.CreateFolder(userData)
 Dim tmp: tmp = fso.BuildPath(userData, "tmp")
 If Not fso.FolderExists(tmp) Then fso.CreateFolder(tmp)
 
-Set shell.Environment("PROCESS")("AZONNE_PORTABLE_DIR") = here
-Set shell.Environment("PROCESS")("TEMP") = tmp
-Set shell.Environment("PROCESS")("TMP") = tmp
+' WshEnvironment items are strings, not objects: assign without Set.
+shell.Environment("PROCESS")("AZONNE_PORTABLE_DIR") = here
+shell.Environment("PROCESS")("TEMP") = tmp
+shell.Environment("PROCESS")("TMP") = tmp
 
 shell.CurrentDirectory = here
 shell.Run """" & exePath & """", 1, False
